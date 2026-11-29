@@ -18,6 +18,24 @@ import { LAKE, NX, NY, NZ, OPEN, OX, OY, OZ, TDN, VS } from './math.js';
 import { DEER_WGSL } from './deer.js';
 import { SN } from './water.js';
 import { LIMB_TIPS, PICS, SLOTS, STEM_B, STEM_T, STEM_W } from './sprigs.js';
+import { ASH } from './biome.js';
+
+// What the ash forest's leaf kinds add to the leaf shaders (biome.js; 8 a gum, 9 a wattle, 10 a shrub or a herb), as
+// WGSL: the atlas cell
+// of a limb's end (a gum's 11; a wattle and a shrub borrow the birch's), of a cluster of leaves (a gum's 12 and
+// 13), and which kinds are leaves, each of its own hue, and not needles. LITTER: the colours of what lies fallen on
+// the ash forest's floor, by a leaf's own number (ft.y): gum leaves gone tan, grey and straw, and from .78 up strips
+// of bark, cinnamon (leafL draws those long)
+const LIMB_END = ASH
+    ? 'select(select(select(select(6 + alt, 8, kd == 3 || kd == 9), 9, kd == 4), 11, kd == 8), 8, y.lay > .5)'
+    : 'select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5)',
+  CLUSTER = ASH
+    ? 'select(select(select(4, 6, kd == 3 || kd >= 9), 12, kd == 8) + i32(step(.5, s2)), 8, kd == 4)'
+    : 'select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)',
+  LEAFY = ASH ? '(kd >= 2 && kd <= 4) || kd >= 8' : 'kd >= 2 && kd <= 4',
+  LITTER = ASH
+    ? '\n      fc = mix(mix(mix(vec3f(.34, .27, .15), vec3f(.25, .19, .12), ss(.3, .4, ft.y)), vec3f(.40, .34, .22), ss(.6, .7, ft.y)), vec3f(.34, .19, .10), ss(.78, .82, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);'
+    : '';
 
 // ============================================================================
 // WGSL sources
@@ -326,7 +344,7 @@ fn hazeC(rd: vec3f) -> vec3f {
   let toSun = .5 + .5 * dot(normalize(rd.xz + vec2f(1e-4)), normalize(g.sun.xz));
   // (in the rain cooler, and no warmer toward the sun)
   // (thick fog is an even cool grey, the sun hardly through it)
-  return mix(mix(vec3f(.78, .9, .92), vec3f(.8, .88, .98), sat(g.wx.z * 2.)), vec3f(1.18, 1., .76), pow(toSun, 3.) * (1. - sat(g.wx.z * 3.)) * (1. - .8 * g.st.y)) * lum * (.78 - .2 * g.st.y) * (1. - .3 * g.st.x);
+  return mix(mix(${ASH ? 'vec3f(.76, .89, 1.)' : 'vec3f(.78, .9, .92)'}, vec3f(.8, .88, .98), sat(g.wx.z * 2.)), ${ASH ? 'vec3f(1.12, 1., .84)' : 'vec3f(1.18, 1., .76)'}, pow(toSun, 3.) * (1. - sat(g.wx.z * 3.)) * (1. - .8 * g.st.y)) * lum * (.78 - .2 * g.st.y) * (1. - .3 * g.st.x);
 }
 // How much light comes through d metres of fog along a ray that climbs ry a metre (the fog thins upward). Squared
 // in the exponent: what is near stays clear, and it closes in fast around 1 / wx.w metres. oy is unused. Then the
@@ -497,12 +515,27 @@ fn stoneAt(gq: vec2f) -> vec3f {
   return vec3f(1. - ss(.82, 1., r), h.y, sat(1. - r));
 }
 // A big fallen leaf with lobes (a maple's or an oak's), one to most cells of a grid, turned its own way; as leafAt
+${
+  ASH
+    ? `// (the ash forest: a gum's leaf, long, narrow and curved, or, its number over .78, a strip of shed bark, longer,
+// blunt and wavy)
 fn leafL(gq: vec2f) -> vec4f {
+  let c = floor(gq);
+  let h = fract(sin(vec2f(dot(c, vec2f(127.1, 311.7)), dot(c, vec2f(269.5, 183.3)))) * 43758.5453);
+  let q0 = fract(gq) - .5 - (h - .5) * .25; let an = h.x * TAU;
+  let q = vec2f(q0.x * cos(an) - q0.y * sin(an), q0.x * sin(an) + q0.y * cos(an));
+  let strip = h.y > .78; let u = q.x / select(.34, .42, strip);
+  let wd = select(.06 * (1. - u * u), .05, strip);
+  let mid = select(.1 * (u * u - 1.) * sign(h.x - .5), .03 * sin(u * 5. + h.y * 9.), strip);
+  return vec4f(step(abs(q.y - mid), wd) * step(abs(u), 1.) * step(.25, h.x), h.y, h.x, sat(abs(q.y - mid) / max(wd, 1e-3)));
+}`
+    : `fn leafL(gq: vec2f) -> vec4f {
   let c = floor(gq);
   let h = fract(sin(vec2f(dot(c, vec2f(127.1, 311.7)), dot(c, vec2f(269.5, 183.3)))) * 43758.5453);
   let q = fract(gq) - .5 - (h - .5) * .25; let r = length(q); let th = atan2(q.y, q.x) + h.x * TAU;
   let rim = select(.2 + .12 * abs(cos(th * 2.5)), .17 + .05 * cos(th * 7.) + .1 * abs(cos(th)), h.y > .55);
   return vec4f(step(r, rim) * step(.3, h.x), h.y, h.x, sat(r / rim));
+}`
 }
 // a twig or a stick lying on the ground, in some cells of a grid: 1 on it
 fn twigAt(gq: vec2f) -> f32 {
@@ -527,6 +560,22 @@ fn folC(kind: i32, h: f32, j: f32) -> vec3f {
   }
   if (kind == 3) { c = mix(vec3f(.72, .52, .05), vec3f(.84, .68, .12), j); }
   if (kind == 4) { c = mix(vec3f(.36, .13, .04), vec3f(.54, .23, .05), j); }
+  ${
+    ASH
+      ? `// (the ash forest: 8 a gum, a deep olive green, a leaf here and there bronze with new growth; 9 a wattle,
+  // grey-green, its leaves of the higher hues in yellow flower)
+  if (kind == 8) {
+    c = mix(mix(vec3f(.050, .095, .045), vec3f(.095, .150, .060), ss(.2, .8, h)), vec3f(.20, .25, .10), j * .6);
+    if (h > .95) { c = mix(vec3f(.20, .13, .06), vec3f(.30, .20, .08), j); }
+  }
+  if (kind == 9) {
+    c = mix(vec3f(.075, .13, .085), vec3f(.14, .21, .13), j);
+    if (h > .5) { c = mix(vec3f(.62, .47, .04), vec3f(.78, .62, .08), j); }
+  }
+  // (10 a shrub of the understory or a herb: evergreen, every hue of it a green)
+  if (kind == 10) { c = mix(mix(vec3f(.055, .125, .035), vec3f(.11, .20, .05), ss(.2, .8, h)), vec3f(.20, .29, .08), j * .6); }`
+      : ''
+  }
   if (kind >= 2 && kind <= 4) { c *= .84; }
   return c;
 }
@@ -550,7 +599,7 @@ fn place(i: VI, grow: f32) -> VO {
   if (i.c.x < 1.5 && i.c.z > 1.5 && g.res.x > 0.) { sc *= 1. - ss(i.c.z * .7, i.c.z, cd); }
   var w = i.a.xyz + qrot(i.b, lp * sc);
   // living trees (bark of kinds 0-4 and 6) bend in the wind; snags, logs and stumps stand still
-  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < 7.))) { let sw = sway(i.a.xz, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
+  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < ${ASH ? '8.' : '7.'}))) { let sw = sway(i.a.xz, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
   w.y += sin(g.cam.w * .3 + i.c.y * 40.) * i.c.w;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w + i.c.y * 37.; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
@@ -668,7 +717,11 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       let lk = sat((gm.g * 1.5 - .25 + (big2 - .5) * .7) * (.5 + 1.1 * ss(.35, .65, A.c)) + ct * .5);
       let lh = fract(F.c * 7. + C.h * 5.);
       var lc = mix(vec3f(.46, .33, .08), vec3f(.44, .22, .06), ss(.3, .4, lh));
-      lc = mix(mix(lc, vec3f(.32, .10, .05), ss(.62, .7, lh)), vec3f(.22, .14, .07), ss(.8, .9, lh));
+      lc = mix(mix(lc, vec3f(.32, .10, .05), ss(.62, .7, lh)), vec3f(.22, .14, .07), ss(.8, .9, lh));${
+        ASH
+          ? '\n      lc = mix(mix(mix(vec3f(.30, .24, .14), vec3f(.22, .17, .11), ss(.3, .4, lh)), vec3f(.36, .31, .20), ss(.62, .7, lh)), vec3f(.30, .17, .09), ss(.8, .9, lh));'
+          : ''
+      }
       gr = mix(gr, lc * (.5 + .7 * C.h), ss(.56 - .3 * lk, .64 - .3 * lk, F.c * .6 + C.c * .4) * sat(lk * 4.));
       // Near the walker the floor is drawn leaf by leaf, three sizes of them over each other: herbs over the moss
       // in their patches, darker in the gaps; and where the litter lies, fallen leaves with a midrib each, dark
@@ -686,7 +739,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       gr = mix(gr, mix(vec3f(.05, .14, .025), vec3f(.15, .28, .05), ft.z) * (.6 + .6 * C.h) * (.7 + .3 * ft.w), herbs * herby);
       gr *= 1. - .4 * herbs * (1. - herby);
       var fc = mix(vec3f(.50, .36, .08), vec3f(.48, .22, .05), ss(.3, .4, ft.y));
-      fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);
+      fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);${LITTER}
       let litter = sat(lk * 2.5) * nearF;
       gr = mix(gr, vec3f(.045, .032, .024), litter * (1. - leafy) * .75);
       gr = mix(gr, fc, litter * leafy * .95);
@@ -777,11 +830,24 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     if (kind == 2 || kind == 4) { bk = mix(vec3f(.07, .065, .06), vec3f(.32, .30, .26), fur); }
     if (kind == 3) { bk = mix(vec3f(.80, .78, .72), vec3f(.08, .07, .065), ss(.60, .66, Wh.a) * .9) * (.85 + .25 * Wh.b); }
     if (kind == 5) { bk = mix(vec3f(.16, .15, .14), vec3f(.48, .46, .42), fur); }
+    ${
+      ASH
+        ? `// (the ash forest: 7 a gum: a stocking of rough brown bark on its foot, to a ragged height, and smooth
+    // above, cream streaked grey-green, tan where a strip has lately peeled; 10 a tree fern's trunk, dark fibre)
+    var gumK = 0.;
+    if (kind == 7) {
+      gumK = ss(.25, .6, (lp.y - 4.5) / 6. + (big2 - .5) * 1.1 + (Wd.b - .5) * .5);
+      let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + big2 * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + big * .5));
+      bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
+    }
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }`
+        : ''
+    }
     alb = bk * (.6 + .6 * B.h) * mix(1., .6 + .8 * F.h, fk);
     // a fallen log has shed its bark in plates: bare grey wood shows between them
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.h), ss(.44, .52, big2 * .55 + B.c * .5) * isLog);
-    grain = 3.2 * f32(kind != 3);
+    grain = 3.2 * f32(kind != 3)${ASH ? ' * (1. - .85 * gumK)' : ''};
     // Moss: on a standing trunk's foot, more on the side away from the sun and thinning out by 3 m up, in
     // patches; on whatever faces up (a log's back); none on birch. The bark shows everywhere else
     let shady = .3 + .7 * ss(.3, -.5, dot(normalize(n0.xz + vec2f(1e-4)), normalize(g.sun.xz)));
@@ -792,7 +858,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     // cut and broken wood (aux under .3) is pale; the inside of a hollow log or stump (aux near 0) dark and rotten
     alb = mix(alb, vec3f(.50, .40, .26) * (.6 + .5 * C.h), ss(.3, .2, abs(i.ao)));
     alb = mix(alb, vec3f(.05, .03, .02), ss(.11, .03, abs(i.ao)) * f32(kind >= 8));
-    gloss = .12; bump = 1.2;
+    gloss = .12; bump = 1.2${ASH ? ' * (1. - .7 * gumK)' : ''};
   } else if (mat == 3) {
     // Timber left out of doors (world.js woodwork): each piece carries in aux its own shade and the way its grain
     // runs. Silver grey where the sky sees it and browner where it is sheltered, split along the grain, its end
@@ -954,7 +1020,7 @@ fn low(o: VO) -> VL {
     let ft = select(select(fb, fa, fa.x > .5), fg, fg.x > .5);
     let leafy = max(fg.x, max(fa.x * step(.3, fa.z), fb.x * step(.35, fb.z))); let herby = max(fa.x, fb.x);
     var fc = mix(vec3f(.50, .36, .08), vec3f(.48, .22, .05), ss(.3, .4, ft.y));
-    fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);
+    fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);${LITTER}
     let herbs = n.g * nearF;
     alb = mix(alb, mix(vec3f(.05, .14, .025), vec3f(.15, .28, .05), ft.z) * (.6 + .6 * F) * (.7 + .3 * ft.w), herbs * herby);
     alb *= 1. - .4 * herbs * (1. - herby);
@@ -1030,6 +1096,17 @@ fn low(o: VO) -> VL {
       bk = mix(vec3f(.80, .78, .72), vec3f(.08, .07, .065), ss(.60, .66, Wh.a) * .9) * (.85 + .25 * Wh.b);
     }
     if (kind == 5) { bk = mix(vec3f(.16, .15, .14), vec3f(.48, .46, .42), fur); }
+    ${
+      ASH
+        ? `// (the ash forest's gum and tree fern, as fs has them)
+    if (kind == 7) {
+      let gumK = ss(.25, .6, (lp.y - 4.5) / 6. + (B.a - .5) * 1.1 + (Wd.b - .5) * .5);
+      let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + B.a * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + C.a * .5));
+      bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
+    }
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }`
+        : ''
+    }
     alb = bk * (.6 + .6 * B.b);
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.b), ss(.44, .52, B.a * .55 + C.a * .5) * isLog);
@@ -1139,7 +1216,19 @@ fn typeOf(ty: i32, s1: f32, s2: f32) -> TY {
     case 10 { o.col = folC(1, s1, s2); o.tl = .4; o.shp = vec2f(.42, .4); o.wav = .12; o.fls = .25; o.twk = .25; o.pat = 1.; o.ser = 8.; o.kind = 1.; o.crk = vec2f(1., .6); o.grow = 1.; o.rig = 1.; }
     case 11 { o.col = folC(2, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 2.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
     case 13 { o.col = vec3f(.2, .18, .15); o.tl = 0.; o.shp = vec2f(.42, .4); o.wav = .04; o.fls = .1; o.twk = 0.; o.pat = 1.; o.kind = 7.; o.crk = vec2f(0., .6); o.grow = 1.; o.rig = 1.; }
-    case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }
+    ${
+      ASH
+        ? `// (the ash forest: 14 a gum's leaves, 15 a wattle's, 16 a ribbon of shed bark hanging; a limb of hue over
+    // .75 is a gum's, pale)
+    case 14 { o.col = folC(8, s1, s2); o.tl = .8; o.shp = vec2f(.8, .4); o.wav = .7; o.fls = 1.5; o.pat = 2.; o.ser = 9.; o.kind = 8.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    case 15 { o.col = folC(9, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .6; o.fls = 1.6; o.pat = 2.; o.ser = 16.; o.kind = 9.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    case 16 { o.col = mix(vec3f(.30, .21, .13), vec3f(.50, .40, .28), s2); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .9; o.fls = 1.3; o.twk = 1.2; o.crk = vec2f(0., .4); }
+    // (17 a tree fern's frond, a dead one a dull brown; 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
+    case 17 { o.col = mix(mix(vec3f(.07, .20, .035), vec3f(.15, .31, .05), s1), vec3f(.17, .12, .07), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
+    case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
+    case 8 { o.col = mix(vec3f(.21, .16, .11), vec3f(.46, .43, .36), step(.75, s1)); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
+        : `case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
+    }
     default { o.col = folC(4, s1, s2); o.shp = vec2f(.8, .4); o.wav = .5; o.pat = 2.; o.ser = 12.; o.kind = 4.; o.crk = vec2f(1., .3); o.grow = 1.; }
   }
   return o;
@@ -1285,8 +1374,8 @@ export const W_LEAF =
   // A fern's frond and a herb's leaves are pictures of the atlas (atlas.js): one of four fronds, a cluster of the
   // herb's kind of leaf
   var pat = 0.; let kd = i32(y.kind + .5);
-  if (ty == 2) { pat = 7.; o.at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
-  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)); }
+  if (ty == 2) { pat = 7.; o.at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }${ASH ? '\n  else if (ty == 17) { pat = 7.; o.at = vec4f(.5 + floor(s2 * 3.99) * .0625, .75, .0625, .25); }' : ''}
+  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(${CLUSTER}); }
   o.col = y.col; o.pr = vec4f(y.tl, pat, 0., y.kind); o.sd = vec2f(s1, s2); o.fx = vec4f(0., 1., -1., 0.);
   return o;
 }
@@ -1318,7 +1407,7 @@ export const W_LEAF =
   let conifer = y.pat < 1.5; let kd = i32(y.kind + .5); let alt = i32(step(.5, hs(s2 * 13.7)));
   let br = select(select(select(alt, 4, kd == 1), 2 + alt, kd == 5), 5, kd == 7);
   let bo = select(select(alt, 3, kd == 1), 2, kd == 5);
-  let le = select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5);
+  let le = ${LIMB_END};
   // a bough (a young hemlock's short ones too: the bough's picture is the lacy one); any other short card of a
   // conifer is a branchlet itself. P: its picture in sprigs.js
   let isLong = len > 2.2 || ty == 9;
@@ -1405,11 +1494,15 @@ export const W_LEAF =
 // A whole tree's crown far off in the fog (world.js farT): one upright quad along the tree's lean that turns to
 // face the walker, with the picture of a far tree (atlas.js; which one: c.w). It is all there always, blended in
 // as its tree's cards thin out, from lf.x to lf.y metres (fx.w, fsFar)
-const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);
+${
+  ASH
+    ? '// (the ash forest: a second row of pictures: 8 and 9 a gum, 10 a wattle)\nconst FARKIND = array<f32, 16>(0., 0., 0., 1., 6., 2., 3., 4., 8., 8., 9., 0., 0., 0., 0., 0.);'
+    : 'const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);'
+}
 @vertex fn vsFar(@builtin(vertex_index) vi: u32, i: LI) -> LO {
   var o: LO;
   let q = vec2f(f32(vi & 1u) * 2. - 1., f32(vi >> 1u));
-  let s1 = i.c.y; let s2 = i.c.z; let pic = floor(i.c.w * 8.);
+  let s1 = i.c.y; let s2 = i.c.z; let pic = floor(i.c.w * ${ASH ? '16.' : '8.'});
   let inK = sat((distance(i.a.xz, g.cam.xz) - g.lf.x) / (g.lf.y - g.lf.x));
   o.cp = vec4f(0., 0., 2., 1.); o.wp = i.a.xyz; o.n = vec3f(0., 1., 0.); o.uv = q;
   if (inK <= 0. || isoOut(i.a.xyz) || isoSkip(true)) { return o; }
@@ -1421,7 +1514,7 @@ const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);
   p.x += sw.x; p.z += sw.y;
   let kd = FARKIND[i32(pic)];
   o.col = folC(i32(kd), s1, s2) * .85; o.sd = vec2f(s1, s2);
-  o.pr = vec4f(.3, 7., 2., kd); o.at = vec4f(pic * .125, .5, .125, .25); o.fx = vec4f(0., 1., -1., inK);
+  o.pr = vec4f(.3, 7., 2., kd); o.at = ${ASH ? 'vec4f((pic % 8.) * .125, .5 + floor(pic / 8.) * .25, .125, .25)' : 'vec4f(pic * .125, .5, .125, .25)'}; o.fx = vec4f(0., 1., -1., inK);
   o.cp = clipAt(p); o.wp = p;
   o.n = normalize(vec3f(g.cam.x - i.a.x, 0., g.cam.z - i.a.z)) * .6 + vec3f(0., .8, 0.);
   return o;
@@ -1463,7 +1556,7 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
     // with gaps, not a mist of specks)
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.w + .5);
-    if (kd >= 2 && kd <= 4) {
+    if (${LEAFY}) {
       // leaves: each of its own hue (on a maple yellow, orange, red and still green on one twig); seen from the
       // other side paler and duller
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * (i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3));
@@ -1557,7 +1650,7 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   let conifer = y.pat < 1.5; let kd = i32(y.kind + .5); let alt = i32(step(.5, hs(s2 * 13.7)));
   let br = select(select(select(alt, 4, kd == 1), 2 + alt, kd == 5), 5, kd == 7);
   let bo = select(select(alt, 3, kd == 1), 2, kd == 5);
-  let le = select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5);
+  let le = ${LIMB_END};
   let isLong = len > 2.2 || ty == 9; let sheet = conifer && ty != 6;
   var layer = 1.; var at = cell4(le); var yS = 1.;
   if (sheet) { layer = select(1., 2., isLong); yS = select(1., .5, isLong); at = select(cell4(br), vec4f(f32(bo) * .25, 0., .25, .5), isLong); }
@@ -1598,8 +1691,8 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   if (ty == 8) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }
   let p = cv.c + S * (u * i.b.z * .5 * shape * th);
   var pat = 0.; var at = vec4f(0., 0., .0625, .25); let kd = i32(y.kind + .5);
-  if (ty == 2) { pat = 7.; at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
-  else if (y.pat > 1.5) { pat = 7.; at = cell4(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)); }
+  if (ty == 2) { pat = 7.; at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }${ASH ? '\n  else if (ty == 17) { pat = 7.; at = vec4f(.5 + floor(s2 * 3.99) * .0625, .75, .0625, .25); }' : ''}
+  else if (y.pat > 1.5) { pat = 7.; at = cell4(${CLUSTER}); }
   return endL(p, litN(cv, y, hA, own, .35), vec2f(u, v), at, lr, y, y.col, vec2f(s1, s2), 0., pat, 0.);
 }
 // fs at Low: one read of the atlas, the cut, the colour (fs's), the light and fog from the vertex
@@ -1610,7 +1703,7 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   if (i.pr.y > 6.5) {
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.z + .5);
-    if (kd >= 2 && kd <= 4) {
+    if (${LEAFY}) {
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * i.pr.w;
       if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .35) * 1.12; }
     } else {
@@ -1946,7 +2039,7 @@ fn mirror(p: vec3f, R: vec3f) -> vec2f {
   let la = leafAt(lq * 3.4 + 5.); let lb = leafAt(lq * 6.7 + 9.);
   let lf = select(lb, la, la.x * step(.62, la.y) > .5);
   let leaf = max(la.x * step(.62, la.y), lb.x * step(.55, lb.y)) * drift;
-  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), folC(2, fract(lf.z * 3.7), .5), step(.8, fract(lf.z * 9.1)));
+  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), ${ASH ? 'vec3f(.36, .30, .18)' : 'folC(2, fract(lf.z * 3.7), .5)'}, step(.8, fract(lf.z * 9.1)));
   c = mix(c, leafC * (amb(vec3f(0., 1., 0.), 1.) + sunE() * shadow1(i.wp) * g.sun.y) * (.7 + .7 * lf.z), leaf * .9); a = max(a, leaf * .9 * ss(0., .02, depth));
   c = fog(c, i.wp);
   return vec4f(min(max(c * a, vec3f(0.)), vec3f(40.)), a);
@@ -2109,7 +2202,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a
   let leaf = max(la.x * step(.6, la.y), lb.x * step(.5, lb.y)) * drift;
   let shade = ls.x * step(.6, ls.y) * drift * (1. - leaf) * .45;
   c *= 1. - shade; a = max(a, shade);
-  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), folC(2, fract(lf.z * 3.7), .5), step(.8, fract(lf.z * 9.1)));
+  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), ${ASH ? 'vec3f(.36, .30, .18)' : 'folC(2, fract(lf.z * 3.7), .5)'}, step(.8, fract(lf.z * 9.1)));
   c = mix(c, leafC * lit * (.7 + .7 * lf.z), leaf * .9); a = max(a, leaf * .9);
   // (its mesh reaches into the bank, so the ground cuts the waterline where it really rises; where a bank lies
   // too low for that, by a bridge, the mesh's own rim fades out raggedly)
@@ -2281,7 +2374,7 @@ struct FO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
   let sz = .06 * (.7 + .6 * a.y) * ss(B.x * .5, B.x * .4, d) * ss(1.2, 3., d);
   let w = p + (ax * q.x + bx * q.y) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
-  o.col = folC(2, a.w, a.y) * (sunE() * shadowV(p) * .8 + amb(vec3f(0., 1., 0.), vol(p).g) * 1.4);
+  o.col = ${ASH ? 'mix(mix(vec3f(.30, .24, .13), vec3f(.40, .33, .20), a.y), vec3f(.16, .22, .08), step(.7, a.w))' : 'folC(2, a.w, a.y)'} * (sunE() * shadowV(p) * .8 + amb(vec3f(0., 1., 0.), vol(p).g) * 1.4);
   return o;
 }
 @fragment fn fsFall(i: FO) -> @location(0) vec4f {

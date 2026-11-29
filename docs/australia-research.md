@@ -415,6 +415,13 @@ loader's painting is a 720 x 1280 portrait sheet. A tier above High for
 desktop GPUs: 60 fps, a longer view, finer shadows. Sound must start on the
 first click or key.
 
+**Built since** (v14, see `tik.yaml` summary): keys at a desk in every
+build, a click that captures the mouse to look (its button then walks), the
+hint in a desk's words, the loader's painting framed for a wide screen, and
+an Ultra tier over High with a view a third longer, which a desk earns by
+measurement and loses for good if it runs slow. None of it has been tried on
+a real desktop GPU or inside Codetik's own web player.
+
 **The platform question.** A tik is "portrait, full-screen, touch-only", with
 "no hover states, no keyboard, no mouse", and one publish reaches iOS, Android,
 the web and embeds [40]. `codetik dev` shows it in a phone frame. How the
@@ -459,20 +466,32 @@ against several biomes at all: one Mountain Ash forest finished to the
 standard of the original, with weather and season variants, may be a better
 thing than five thin ones.
 
-## 12. Decisions still open
+## 12. Decisions
 
-- **Where the desktop version lives:** inside the tik only, or a standalone
-  landscape build as well (which also raises the licence question).
-- **How many forests in the first release,** and whether today's northern
-  forest stays as one of them or only as the regression check.
-- **Composite places or named ones,** and who is asked about Country.
+Made on 29 November 2026:
+
+- **Desktop** means the same tik looking right on a landscape screen, and
+  allowed to draw more where the machine can. No second, standalone build.
+- **Mountain Ash first.**
+- **Composite, invented places,** not copies of named sites.
+- **Today's northern forest stays only as the regression check** (`north` in
+  `src/scene/biome.js`), not as a walk on offer. This is a fork.
+
+Still open:
+
+- **Who is asked about Country,** and the wording of an acknowledgement.
 - **One fixed season per forest, or the real calendar** (the device's date
-  could pick wattle in August, fagus in May, the wet in January).
+  could pick wattle in August, fagus in May, the wet in January). The ash
+  forest is built as a winter morning for now.
 - **How far to go on animals:** wombat by rig reuse first, or the hop rig
-  that wallabies and kangaroos need.
-- **How a forest is chosen:** a chooser on the loader, a signpost in the
-  world, or the host's slides (at most ten [40]; `AGENTS.md` says slides boot
-  before they are reached, so memory needs checking first).
+  that wallabies and kangaroos need. Until then the ash forest still has the
+  deer, which is accurate (Sambar) and unwelcome.
+- **How a forest is chosen** once there is a second one: a chooser on the
+  loader, a signpost in the world, or the host's slides (at most ten [40];
+  `AGENTS.md` says slides boot before they are reached, so memory needs
+  checking first).
+- **The name, the loading screen's painting and the logo,** which are still
+  the northern forest's.
 
 ## 13. Gaps and next research
 

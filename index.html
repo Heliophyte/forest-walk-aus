@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -156,6 +156,35 @@
         font-size: 12px;
         letter-spacing: 0.12em;
         text-transform: uppercase;
+      }
+
+      /* A wide screen: the painting at full width would be all hill and no sky, its trees behind the title. It
+         stands in the middle instead, 72 percent of the height wide, so its trees end below the title, its sides
+         fading into the page's sky; the title a little higher */
+      @media (min-aspect-ratio: 1/1) {
+        #art {
+          left: 50%;
+          right: auto;
+          width: 72vh;
+          translate: -50% 0;
+          -webkit-mask-image: linear-gradient(
+            90deg,
+            transparent,
+            #000 24%,
+            #000 76%,
+            transparent
+          );
+          mask-image: linear-gradient(
+            90deg,
+            transparent,
+            #000 24%,
+            #000 76%,
+            transparent
+          );
+        }
+        #heading {
+          top: 24%;
+        }
       }
 
       /* a problem: the message, then what is known about the run, selectable so it can be copied */

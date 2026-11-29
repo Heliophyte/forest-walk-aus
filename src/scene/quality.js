@@ -8,6 +8,12 @@
 // atlas. They differ only through the values set here and what reads HIGH or LOW (scene.js lv() and its branches,
 // world.js, deer.js, shaders.js). The phone is the reference: a change to the picture is checked at Low first, then
 // Medium and High.
+// Over High, Ultra, for a desk's GPU only (never a touch device): High with a view a third longer (scene.js FOG,
+// FOG_END, so about twice the trees drawn), small plants to further, a finer shadow map and more light-shaft
+// steps. HIGH is true on it too: whatever reads HIGH gives Ultra High's. Nobody starts on it: a High start at a
+// desk that has room earns it for its next start, as a Medium start earns High, and an Ultra that measures too
+// slow, crashes or loses the GPU goes back to High for good. (It has only ever been drawn in software: its
+// values are a first guess, to be tuned on real machines.)
 // The tier, in this order: the budget view's Try knob (forestTryTier, any build; the testing menu's tier row sets it
 // too); on a dev machine forestTier, set by hand; the tier this device was demoted to, for good (forestDemoted
 // "tier:why": High or Medium measured too slow (scene.js), or a High load crashed the tab or lost the GPU); High once
@@ -70,15 +76,20 @@ export const demote = (why, to = 'Medium') => {
   keep('forestPromoted', '');
 };
 const DEMOTED = {
+  'High:slow': 'Ultra measured too slow here',
+  'High:crash': 'an Ultra load crashed',
+  'High:gpu': 'Ultra lost the GPU',
   'Medium:slow': 'High measured too slow here',
   'Medium:crash': 'a High load crashed',
   'Medium:gpu': 'High lost the GPU',
   'Low:slow': 'Medium measured too slow here',
 };
 // the tiers a pick may name, lowest first
-export const TIERS = ['Low', 'Medium', 'High'];
-// Medium held the full render size with half its frame to spare (scene.js): this device runs High from its next load
-export const promote = () => keep('forestPromoted', 'room');
+export const TIERS = ['Low', 'Medium', 'High', 'Ultra'];
+// Medium held the full render size with half its frame to spare (scene.js): this device runs High from its next
+// load; and High at a desk, with more to spare: Ultra ('room' is High: the value of before there was an Ultra)
+export const promote = (to = 'High') =>
+  keep('forestPromoted', to === 'Ultra' ? 'Ultra' : 'room');
 
 // Is this device high-end, by what its browser tells? Every signal has to be there and say so, or it is Medium:
 // memory 8 GB or more (navigator.deviceMemory: Chrome and Android's WebView only, rounded, on Android 8 at most;
@@ -123,6 +134,7 @@ async function signals() {
 // is short. ATLAS: the foliage atlas's texels across each of its layers (atlas.js), ATLAS_MIPS its levels
 export let TIER = 'Medium',
   HIGH = false,
+  ULTRA = false,
   LOW = false,
   ATLAS = 1024,
   ATLAS_MIPS = 5,
@@ -164,6 +176,7 @@ export function guard(version) {
   LAST_FAILED = Boolean(failed);
   STEP = same ? Math.min(Number(kept) || 0, STEPS.length - 1) : 0;
   if (failed === 'High') demote('crash');
+  else if (failed === 'Ultra') demote('crash', 'High');
   else if (same && (failed === 'Medium' || failed === 'Low'))
     STEP = Math.min(STEP + 1, STEPS.length - 1);
   keep('forestStep', `${version}:${STEP}`);
@@ -195,15 +208,18 @@ export async function chooseLevel() {
       : 'Medium';
     WHY = `demoted: ${DEMOTED[demoted] || demoted}`;
   } else if (promoted) {
-    TIER = 'High';
-    WHY = 'promoted: Medium had room';
+    TIER = promoted === 'Ultra' && !mob ? 'Ultra' : 'High';
+    WHY = `promoted: ${TIER === 'Ultra' ? 'High' : 'Medium'} had room`;
+    PROMOTABLE = TIER === 'High' && !mob;
   } else {
     TIER = highEnd(s) ? 'High' : 'Medium';
-    PROMOTABLE = TIER === 'Medium';
+    // (a Medium start may earn High anywhere; a High start may earn Ultra at a desk)
+    PROMOTABLE = TIER === 'Medium' || !mob;
     const mib = s.maxBuffer && Math.round(s.maxBuffer / 1048576);
     WHY = `signals${s.sim ? ' (simulated)' : ''}: memory ${told(s.memory, ' GB')}, ${told(s.cores)} cores, GPU ${s.gpu || 'unnamed'}${s.fallback ? ' (fallback)' : ''}, buffers to ${told(mib, ' MiB')}`;
   }
-  HIGH = TIER === 'High';
+  ULTRA = TIER === 'Ultra';
+  HIGH = TIER === 'High' || ULTRA;
   LOW = TIER === 'Low';
   // (Low's atlas a quarter of the texels: its bake a quarter as long, and some 13 MB less)
   ATLAS = LOW ? 512 : 1024;
@@ -214,7 +230,8 @@ export async function chooseLevel() {
   THIN = HIGH ? 2 : 4;
   AA = HIGH ? 4 : 1;
   WATER = HIGH ? 512 : 256;
-  RAYN = HIGH ? 34 : 12;
+  RAYN = ULTRA ? 48 : HIGH ? 34 : 12;
+  SHADOW = ULTRA ? 4096 : 2048;
   NEAR_D = HIGH ? 18 : 10.5;
   SPRIGS = HIGH ? 14 : 5;
   TWIGQ = HIGH ? 2 : 0;

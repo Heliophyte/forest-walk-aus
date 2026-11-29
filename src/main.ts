@@ -76,9 +76,12 @@ const input: SceneInput = {
   fast: false,
 };
 // A dev machine (quality.js DEV): the tik served by `codetik dev` on this computer. Only there the scene is on
-// `forest` in the console, with keyboard walking. A published build has DEV false, so neither ships (the iOS app
-// serves tiks from 127.0.0.1 too: the hostname alone would not tell).
+// `forest` in the console. A published build has DEV false, so it does not ship (the iOS app serves tiks from
+// 127.0.0.1 too: the hostname alone would not tell).
 const ON_DEV_MACHINE = DEV;
+// A desk: a screen with a mouse that hovers, so most likely a keyboard too. There the keys walk (keys.ts) and the
+// hint names them; a phone or a tablet never loads them. (A touch laptop reports its mouse: the keys work there too.)
+const AT_A_DESK = matchMedia('(hover: hover) and (pointer: fine)').matches;
 // What is known about this run, printed under a problem; the scene adds its own lines (scene.js).
 const facts: Record<string, string> = {
   version: `v${VERSION}`,
@@ -220,10 +223,8 @@ async function start(): Promise<void> {
   budgetView?.attach(scene);
   if (menuWanted()) void attachMenu(scene);
   // on a dev machine: `forest.debug.view(3)` in the console jumps between the six viewpoints
-  if (ON_DEV_MACHINE) {
-    Object.assign(window, { forest: scene, budgetView });
-    void attachDevTools();
-  }
+  if (ON_DEV_MACHINE) Object.assign(window, { forest: scene, budgetView });
+  if (ON_DEV_MACHINE || AT_A_DESK) void attachKeyboard();
   // The scene runs behind the loader for a moment, so the resolution and draw distance settle (and the
   // resizes that takes) before anyone sees it.
   document.body.dataset.state = 'settling';
@@ -234,8 +235,8 @@ async function start(): Promise<void> {
   }, SETTLE_MS);
 }
 
-// The dev machine's tool, loaded only there: the keyboard (keys.ts)
-async function attachDevTools(): Promise<void> {
+// The keyboard (keys.ts), loaded only at a desk and on a dev machine
+async function attachKeyboard(): Promise<void> {
   const { attachKeys } = await import('./keys');
   keys = attachKeys(input, markWalked);
 }
@@ -345,6 +346,12 @@ function stopWatching(): void {
   leaveTimer = 0;
 }
 
+// (at a desk the hint's two lines name the keys and the mouse)
+if (AT_A_DESK) {
+  const [how, look] = document.querySelectorAll('#hint span');
+  how.textContent = 'W or ↑ to walk';
+  look.textContent = 'Drag to look around, or click to let the mouse look';
+}
 const controls = attachControls(
   canvas,
   walkButton,

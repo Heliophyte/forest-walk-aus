@@ -13,6 +13,8 @@ category:
 visibility: unlisted
 summary: |-
   ### IDEA
+  An Australian edition of Forest walk is being made here, one forest type at a time, for phones and for a landscape desktop screen (docs/australia-research.md has the research, the decisions and what is still open). The forest built by default is now a Mountain Ash gully of the Victorian ranges, an invented place on a misty winter morning: giant pale gums with a rough stocking and bark hanging in ribbons, tree ferns, wattle in flower, gum-leaf litter (src/scene/biome.js, 'ash'). The forest this was forked from, described next, is 'north': kept only as a check that shared machinery has not moved. Still the northern forest's: the name, the loader's painting and logo, the birds and their calls, the deer.
+
   A first-person walk through a misty autumn forest on a phone. Old conifers and golden broadleaf trees, ferns and leaf litter, a trail loop with side paths, a creek and brooks with bridges and log crossings, a lake with a boardwalk, a pier and a boat, signposts. The weather drifts (clear, fog, rain, storm with lightning and thunder). Jays and ravens fly the paths, deer graze at the meadow and now and then one leaps the path ahead. All sound is synthesised: steps by surface, rain, wind, thunder, water, birds. Hold the bottom-left corner to walk, drag anywhere to look. The loader is a painted forest that fills in with the progress bar.
 
   ### TECH
@@ -27,12 +29,17 @@ summary: |-
   - src/scene/shaders.js: all WGSL: W_SOLID (ground, rock, wood), W_LEAF (cards), W_POST; Low's light variants.
   - src/scene/world.js: the generator: trail, paths, streams, trees, plants, props, crossings, lake.
   - src/scene/quality.js: the tiers and their settings, the tier choice, the start guard.
+  - src/scene/biome.js: which forest is built, known before the scene's modules load. What differs reads ASH: branches in world.js (gum, wattle, treeFern, the planting mix), shader text left in or out in shaders.js and atlas.js, so north's shaders stay the text they were.
+  - scripts/shots.cjs (not shipped): stills at fixed views with the weather and clock held, and a fingerprint of everything a load hands the GPU. scripts/north-v13.json: the fingerprint north must keep.
   - atlas.js, sprigs.js: foliage pictures and near sub-cards. water.js: streams. math.js: noise, random streams.
   - birds.js, deer.js; sounds.js, audio.js.
   - src/loader.ts with public/assets/loader/loader.webp (one sprite sheet); src/controls.ts (walk corner, look drag, the four-tap gesture); src/budget.ts (debug view); src/debug-menu.ts (testing menu); src/version.ts.
   - index.html: loader, walk ring and label.
 
   ### GOTCHAS
+  - After a change to anything both forests share, run scripts/shots.cjs --biome north and compare its fingerprint and atlas with scripts/north-v13.json (the stills differ only by the leaves in the air). A new kind of tree, leaf or bark goes behind ASH.
+  - A card's type, hue, seed and bend are bytes (world.js pack): a value over 1 wraps round. The ash forest's far pictures are numbered over 16 for that reason.
+  - Desktop is the same tik on a landscape screen: at a desk (a mouse that hovers) the keys walk (keys.ts) and a click captures the mouse to look, where the frame allows it. Nothing here was measured on a real GPU or phone: stills were drawn in software.
   - Judge every change at Low on a phone first (reference: an Adreno 6xx Android). A desktop hides the problems.
   - No GPU job at load may run long: one 2 s job made Android drop the device. Bake in small pieces, each submitted and awaited, as the atlas tiles do.
   - Compile new pipelines with the async calls before the first frame, beside the others.

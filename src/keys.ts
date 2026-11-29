@@ -1,5 +1,5 @@
-// Keyboard walking for a dev machine (main.ts attaches it only there): W A S D or the arrows walk and step
-// sideways, Q and E turn, Shift doubles the pace. It feeds the same input the walk button does.
+// Keyboard walking, at a desk and on a dev machine (main.ts attaches it only there): W A S D or the arrows walk
+// and step sideways, Q and E turn, Shift doubles the pace. It feeds the same input the walk button does.
 import type { SceneInput } from './scene/scene.js';
 
 type Axis = 'forward' | 'strafe' | 'turn';

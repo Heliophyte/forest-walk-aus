@@ -41,6 +41,7 @@ import {
   LAST_FAILED,
   PROMOTABLE,
   promote,
+  ULTRA,
   SHADOW,
   SIZE,
   STEP,
@@ -115,6 +116,7 @@ import {
   meshLog,
   meshShroom,
   LABELS,
+  SHOWN,
   meshSlab,
   meshStick,
   meshStump,
@@ -172,8 +174,9 @@ const DRIFT = [
 // FOG: one over the distance at which the fog has taken two thirds of a thing on a dry day (hazeT in shaders.js:
 // clear up close, half left at 26 m, 6% at 60, 2% at 72). FOG_END: nothing but the ground is drawn beyond it. The
 // short view is the budget for the detail up close
-const FOG = 0.031,
-  FOG_END = 72;
+// (Ultra, quality.js: the same fog a third thinner, the view as much longer)
+const FOG = ULTRA ? 0.0228 : 0.031,
+  FOG_END = ULTRA ? 98 : 72;
 // No leaf may appear, vanish or change size while the fog still shows it. By V, what the fog lets through (hazeT):
 // a tree's cards stay whole down to the first, thin by rank to the second, then end between the last two; a
 // shrub's the same, ending from where its thinning ends to the last. The fog closes over V's CLOSE (by the
@@ -201,7 +204,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // Medium, and this device keeps to Medium (quality.js); lower, in the load, the next start goes a step down
   const stop = (m, retry, error) => {
     if (retry && HIGH) {
-      demote('gpu');
+      demote('gpu', ULTRA ? 'High' : 'Medium');
       location.reload();
       return;
     }
@@ -663,7 +666,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // Leaf pipelines. Each store thins with distance (W_LEAF thin: the share kept goes from K0 to KMIN): the trees'
   // and the shrubs' cards by distances that follow the fog (STORE 1 and 2, lodNow), the ground's plants by their
   // own (PD1, PD2) and ending at PLANT_END
-  const PLANT_END = HIGH ? 46 : 38;
+  const PLANT_END = ULTRA ? 60 : HIGH ? 46 : 38;
   const THIN_TREE = { STORE: 1, K0: 1.25, KMIN: 0.25 },
     THIN_SHRUB = { STORE: 2, K0: 1.25, KMIN: 0.25 },
     THIN_SMALL = { FAR: PLANT_END, PD1: 6, PD2: 28, K0: 1, KMIN: 0.15 };
@@ -782,7 +785,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pen.textBaseline = 'middle';
     pen.font = `600 ${row * 0.74}px Georgia, 'Times New Roman', serif`;
     LABELS.forEach((name, i) =>
-      pen.fillText(name, wide / 2, (i + 0.52) * row, wide * 0.96),
+      pen.fillText(
+        SHOWN[name] ?? name, // (world.js: what the ash forest calls it)
+        wide / 2,
+        (i + 0.52) * row,
+        wide * 0.96,
+      ),
     );
     Q.copyExternalImageToTexture(
       { source: sheet },
@@ -2577,7 +2585,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // smallest size as long, it is too slow, and this device runs the tier under from its next load on. A Medium start
   // that may be promoted (quality.js PROMOTABLE) is watched as long for room: holding the full render size (as much as
   // the screen has, to PIXMAX) with the GPU's time and this thread's both under half a frame's time for ROOM_FOR s in
-  // a row, it has room, and runs High from its next load on. decided: what came of either, for the budget view
+  // a row, it has room, and runs High from its next load on (a High start at a desk the same way, with more to
+  // spare: Ultra). decided: what came of either, for the budget view
   const JUDGE = 60,
     SLOW_SIZE = 0.7,
     SLOW_FOR = 5,
@@ -4583,8 +4592,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       if (judged < JUDGE) {
         const span = dynT / 1000,
           over = g ? g > 0.816 * slot : a > 1.056 * slot,
-          room = g && g < slot / 2 && dynC / dynN < slot / 2,
-          down = HIGH ? 'Medium' : 'Low';
+          // (room for the tier above: half the frame's time to spare; for Ultra, which draws twice the trees, more)
+          room = g && g < slot * (HIGH ? 0.36 : 0.5) && dynC / dynN < slot / 2,
+          down = ULTRA ? 'High' : HIGH ? 'Medium' : 'Low',
+          up = HIGH ? 'Ultra' : 'High';
         judged += span;
         smallFor = W * H < SLOW_SIZE * min(PIX0, DW * DH) ? smallFor + span : 0;
         starvedFor = over && pix <= pixMin ? starvedFor + span : 0;
@@ -4594,9 +4605,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
           judged = JUDGE;
           decided = `demoted: too slow here, ${down} from the next start`;
         } else if (roomFor >= ROOM_FOR) {
-          promote();
+          promote(up);
           judged = JUDGE;
-          decided = 'promoted: Medium had room, High from the next start';
+          decided = `promoted: ${LEVEL} had room, ${up} from the next start`;
         } else if (judged >= JUDGE) decided = `judged: ${LEVEL} kept`;
         else
           decided = `judging ${LEVEL}: ${judged.toFixed(0)} of ${JUDGE} s${PROMOTABLE ? `, room ${roomFor.toFixed(0)} of ${ROOM_FOR} s` : ''}`;

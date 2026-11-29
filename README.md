@@ -1,3 +1,39 @@
+# Forest walk, Australian edition (in progress)
+
+A fork of [Forest walk](https://github.com/alexshelkov/forest-walk) by Alex
+Shelkov, being remade as a walk through Australian forests, one forest type at
+a time, for phones and for a landscape desktop screen. The first is a Mountain
+Ash gully of the Victorian ranges: giant pale gums with bark in ribbons, tree
+ferns, wattle in flower, on a misty winter morning. It is an invented place,
+not a copy of a real one.
+
+<table>
+  <tr>
+    <td><img src="screenshots/ash-1.webp" width="200" alt="Pale gums in the mist at the footbridge"></td>
+    <td><img src="screenshots/ash-2.webp" width="200" alt="Looking up a giant gum, bark hanging in ribbons"></td>
+    <td><img src="screenshots/ash-3.webp" width="200" alt="Gums across the lake in the fog"></td>
+    <td><img src="screenshots/ash-4.webp" width="200" alt="Tree ferns under the gums"></td>
+  </tr>
+  <tr>
+    <td align="center">Footbridge</td>
+    <td align="center">A giant gum</td>
+    <td align="center">The lake</td>
+    <td align="center">Tree ferns</td>
+  </tr>
+</table>
+
+<img src="screenshots/ash-wide.webp" width="820" alt="The same forest on a landscape screen">
+
+Where it stands: the trees, tree ferns, bark, litter and haze are a first
+pass, drawn so far only in software and not yet judged on a phone or a real
+GPU. The name, the loading screen, the birds, their calls and the deer are
+still the northern forest's. `docs/australia-research.md` has the research
+behind it, the decisions made and what is open. Everything below this section
+describes the original.
+
+At a desk: W A S D or the arrows walk, Shift hurries, drag to look, or click
+to let the mouse look (Escape lets it go).
+
 # Forest walk
 
 <table>

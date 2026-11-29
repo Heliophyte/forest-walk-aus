@@ -11,7 +11,7 @@ type Weather = 'auto' | 'clear' | 'fog' | 'rain' | 'storm';
 
 const WEATHERS: Weather[] = ['auto', 'clear', 'fog', 'rain', 'storm'];
 const FLASHES = ['patch', 'sheet', 'bolt']; // the kinds of scene.debug.flash, in its order
-const LEVELS = ['High', 'Medium', 'Low']; // quality.js TIERS; picked as the Try knob picks (tryTier)
+const LEVELS = ['Ultra', 'High', 'Medium', 'Low']; // quality.js TIERS; picked as the Try knob picks (tryTier)
 // a place: a point of the trail and how many points ahead to look (scene.debug.trail)
 const PLACES: [string, number, number][] = [
   ['start', 0, 10],
