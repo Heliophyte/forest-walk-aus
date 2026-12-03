@@ -218,7 +218,7 @@ What follows for the build:
   bark is an object, curled and standing off the trunk, not a mark on it.
 - The floor is mostly fern. More ground fern, and in clumps.
 
-## Where the build stands (v17)
+## Where the build stands (v19)
 
 Every picture has its path into the forest, and all of them are in at full
 size: 17 chosen from 45 generated takes (`art/README.md` says which and why).
@@ -235,6 +235,9 @@ size: 17 chosen from 45 generated takes (`art/README.md` says which and why).
 - **Fronds and ribbons** (5 to 7, 11): each its own texture, drawn on the
   strips the painted ones used. A live tree fern frond is two strips folded
   along its stalk.
+- **Gums have real limbs.** Seven tree shapes, each a skeleton of curved
+  limbs that fork three times over, built as geometry; the leaf sprays hang
+  from its branch tips and the bark ribbons from its forks.
 
 A cut-out ships as two opaque pictures, its colour and its outline: a phone's
 decoder may multiply a picture's colour by its transparency, and what lies
@@ -255,8 +258,24 @@ Three things the pictures alone did not give, and what stands in for them:
   a spray is now leaf or sky by chance, weighted by how much of the spray its
   leaves fill, with a grain fixed to the card (hashed alpha testing).
 
-Still wanted: nothing new from the generator for now. What would help more is
-judging all of this on a real phone and a real GPU.
+Still wanted, a third round (tiling squares like 1 to 4, same rules):
+
+- **`ground-track`**: the surface of a walking track through this forest.
+  Compacted damp earth and fine gravel, a few stones pressed in flush, eucalypt
+  leaves and bark crumbs trodden into it. About 1.5 m across. No footprints,
+  no tyre marks, no puddles. It replaces the painted path, which reads as
+  terrazzo on a real screen.
+- **`ground-streambed`**: the bed and gravel bank of a mountain creek. Rounded
+  water-worn pebbles from 2 to 10 cm, grey mudstone, tan and rust, packed with
+  coarse sand between, wet and dark. About 1 m across. No water, no shine.
+- **`rock-mossy`**: the face of a boulder in wet forest. Dark grey mudstone or
+  granite with moss in the hollows and pale lichen on the high spots. About
+  1 m across.
+
+Three or four takes of each, 1254 px PNG, named as before
+(`14-walking-track-a.png` and so on). What makes one usable: flat overcast
+light with no cast shadows, seen straight on, nothing larger than a fifth of
+the frame, and a stated real-world width so its scale can be set.
 
 ## What changed in the engine
 

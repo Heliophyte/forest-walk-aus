@@ -131,8 +131,9 @@ export const OPEN = [
 // the grid (TDN cells a side, over the whole world) that holds the distance to the trail: world.js fills it, W_DENS reads it
 export const TDN = 256;
 // trunk meshes by kind: fir, cedar, maple, birch, oak, a dead snag, a thin pole; in the ash forest (biome.js) also
-// 7 a gum, 8 a giant gum, 9 a tree fern, 10 a short tree fern
-export const NTRUNK = ASH ? 11 : 7;
+// 7 a gum, 8 a giant gum, 9 a tree fern, 10 a short tree fern, 11 to 13 three more gums and 14, 15 two more giants
+// (world.js GUMS, GIANTS: each with limbs of its own)
+export const NTRUNK = ASH ? 16 : 7;
 
 // ---------------------------------------------------------------- world layout shared by the ground shader and the generator
 // Both use plain x and z here (no noise warp), so what world.js paints lies where W_DENS carved.

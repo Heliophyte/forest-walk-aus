@@ -10,13 +10,13 @@ not a copy of a real one.
 <table>
   <tr>
     <td><img src="screenshots/ash-1.webp" width="200" alt="Pale gums in the mist at the footbridge"></td>
-    <td><img src="screenshots/ash-2.webp" width="200" alt="Looking up a giant gum, bark hanging in ribbons"></td>
+    <td><img src="screenshots/ash-2.webp" width="200" alt="Looking up into the gums: limbs forking into open crowns"></td>
     <td><img src="screenshots/ash-3.webp" width="200" alt="Gums across the lake in the fog"></td>
     <td><img src="screenshots/ash-4.webp" width="200" alt="Tree ferns under the gums"></td>
   </tr>
   <tr>
     <td align="center">Footbridge</td>
-    <td align="center">A giant gum</td>
+    <td align="center">Gum crowns</td>
     <td align="center">The lake</td>
     <td align="center">Tree ferns</td>
   </tr>

@@ -42,6 +42,10 @@ const LIMB_END = ASH
 // dead frond is the tree fern's); a ribbon one of four side by side. Such a strip is a plain rectangle: the picture has the
 // outline (STRIP_SHAPE, but not in the shadow pass, which draws no picture: there the old lens stands in). So is a
 // strip showing a photographed spray
+// How high a tree's sway takes a point to be. The ash forest's gums stand 60 m and more, and a sway growing with
+// the height all the way up threw their crowns about by metres: over 16 m only a fifth of the height counts, and
+// all of it is less (a giant's top then moves a hand in a breeze, under a metre in a storm)
+const SWAY_H = ASH ? '(min(h, 16.) + max(h - 16., 0.) * .2) * .75' : 'h';
 const STRIP_AT = (at) =>
     ASH
       ? `
@@ -504,7 +508,7 @@ fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz,
 fn sway(p: vec2f, h: f32, t: f32) -> vec2f {
   let ph = dot(p, vec2f(.031, .017));
   let gust = .5 + .5 * sin(t * .45 - dot(p, vec2f(.045, .02)));
-  let a = pow(max(h, 0.), 1.3) * (.002 + .016 * g.wx.y * (.35 + .65 * gust));
+  let a = pow(max(${SWAY_H}, 0.), 1.3) * (.002 + .016 * g.wx.y * (.35 + .65 * gust));
   // the way it pushes wanders from place to place, so neighbours do not all lean alike
   let way = .46 + 1.1 * sin(dot(p, vec2f(.13, .09))) + .5 * sin(dot(p, vec2f(-.07, .21)));
   return a * g.kn.w * (vec2f(cos(way), sin(way)) * (.15 + .35 * gust) + .6 * vec2f(sin(t * .7 + ph * 9. + h * .09), cos(t * .53 + ph * 12. + h * .07)) + .2 * vec2f(sin(t * 1.9 + ph * 3. + h * .3), cos(t * 1.6 + ph * 2. + h * .23)));
@@ -675,8 +679,8 @@ fn place(i: VI, grow: f32) -> VO {
   let cd = distance(i.a.xyz, g.cam.xyz);
   if (i.c.x < 1.5 && i.c.z > 1.5 && g.res.x > 0.) { sc *= 1. - ss(i.c.z * .7, i.c.z, cd); }
   var w = i.a.xyz + qrot(i.b, lp * sc);
-  // living trees (bark of kinds 0-4 and 6) bend in the wind; snags, logs and stumps stand still
-  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < ${ASH ? '8.' : '7.'}))) { let sw = sway(i.a.xz, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
+  // living trees (bark of kinds 0-4 and 6) bend in the wind; snags, logs and stumps stand still${ASH ? "\n  // (the ash forest: by where each point of the mesh is, as a card does by its root: a gum's limbs reach metres from\n  // its trunk, and the leaves hung on their tips must move with them)" : ''}
+  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < ${ASH ? '8.' : '7.'}))) { let sw = sway(${ASH ? 'w.xz' : 'i.a.xz'}, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
   w.y += sin(g.cam.w * .3 + i.c.y * 40.) * i.c.w;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w + i.c.y * 37.; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
@@ -1374,14 +1378,14 @@ fn typeOf(ty: i32, s1: f32, s2: f32) -> TY {
       ASH
         ? `// (the ash forest: 14 a gum's leaves, 15 a wattle's, 16 a ribbon of shed bark hanging; a limb of hue over
     // .75 is a gum's, pale)
-    case 14 { o.col = folC(8, s1, s2); o.tl = .8; o.shp = vec2f(.8, .4); o.wav = .7; o.fls = 1.5; o.pat = 2.; o.ser = 9.; o.kind = 8.; o.crk = vec2f(1., .3); o.grow = 1.; }
-    case 15 { o.col = folC(9, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .6; o.fls = 1.6; o.pat = 2.; o.ser = 16.; o.kind = 9.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    case 14 { o.col = folC(8, s1, s2); o.tl = .8; o.shp = vec2f(.8, .4); o.wav = .22; o.fls = .5; o.pat = 2.; o.ser = 9.; o.kind = 8.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    case 15 { o.col = folC(9, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .28; o.fls = .7; o.pat = 2.; o.ser = 16.; o.kind = 9.; o.crk = vec2f(1., .3); o.grow = 1.; }
     // (a strip of the ash forest's that shows a photograph, 16, 17 and a fern's 2: col is what its picture's colour is times)
-    case 16 { o.col = vec3f(.62 + .3 * s1); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .9; o.fls = 1.3; o.twk = 1.2; o.crk = vec2f(0., .4); }
+    case 16 { o.col = vec3f(.62 + .3 * s1); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .5; o.fls = .8; o.twk = .7; o.crk = vec2f(0., .4); }
     // (17 a tree fern's frond, a dead one a dull brown; 19 and 20 the two sides of one folded along its stalk, FOLD;
     // 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
     case 17, 19, 20 { o.col = mix(mix(vec3f(.62, .64, .60), vec3f(.96, .96, .88), s1), vec3f(.78, .74, .70), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
-    case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
+    case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .35; o.fls = .7; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
     case 8 { o.col = mix(vec3f(.21, .16, .11), vec3f(.46, .43, .36), step(.75, s1)); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
         : `case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
     }
@@ -1407,7 +1411,7 @@ fn curve(i: LI, y: TY, v: f32, t: f32, len: f32) -> CV {
   let N = normalize(pe * cK - d * sl); o.T0 = normalize(d * cK + pe * sl);
   // (a sheet, rig, keeps the twist of its middle all along it, so each of its halves is flat: vsN lays sub-cards
   // on them)
-  let tw = ((hs(s2 * 7.7) - .5) * 2.4 + sin(t * .9 + s2 * 20.) * .25) * y.twk * select(v, .5, y.rig > .5);
+  let tw = ((hs(s2 * 7.7) - .5) * 2.4 + sin(t * .9 + s2 * 20.) * .25${ASH ? ' * select(1., .3, y.kind > 7.5)' : ''}) * y.twk * select(v, .5, y.rig > .5);
   o.S = sd * cos(tw) + select(N, pe, y.rig > .5) * sin(tw); o.N2 = N * cos(tw) - sd * sin(tw);
   o.d = d; o.head = vec3f(cy, 0., sy);
   return o;

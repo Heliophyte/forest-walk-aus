@@ -38,8 +38,8 @@ const views = opt('views', '0,1,2,3,4,5')
   .map(Number);
 const weather = opt('weather', 'clear');
 const up = Number(opt('up', '0')); // metres the eye's target is raised by, to look up into the crowns
-// --near trunk,young: for each kind (scene.d.ts debug.near) the one nearest the walk's start, from 7 m and from 3 m
-// looking up it: near-<kind>.png, near-<kind>-up.png
+// --near trunk,young: for each kind (scene.d.ts debug.near) the one nearest the walk's start, from 7 m, from 3 m
+// looking up it, and from 18 m looking at its crown: near-<kind>.png, near-<kind>-up.png, near-<kind>-crown.png
 const nears = opt('near', '').split(',').filter(Boolean);
 // --stand "x,z,tx,tz;...": more stills, stand<N>.png: on the ground at x, z, facing tx, tz (and raised by --up)
 const stands = opt('stand', '')
@@ -307,6 +307,7 @@ function fingerprintHook() {
     for (const [name, back, raise] of [
       ['', 7, 0.5],
       ['-up', 3, 9],
+      ['-crown', 18, 40],
     ]) {
       const found = await page.evaluate(
         ([kind, back, raise]) => {
