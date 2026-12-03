@@ -8,28 +8,27 @@ Each file is named for what it is (`docs/art-brief.md` has the list and the
 prompts). A second take of a cut-out is `NAME-2`; where there is none, the
 first is mirrored.
 
-## What is here now
+## Full-resolution sources
 
-Generated pictures, picked from the first batch of takes:
+The filenames in [all takes](src/takes/) follow the subject numbers and take letters on the contact sheets. The cut-outs retain their original PNG alpha channels. [Priority subjects](review/01-priority-contact-sheet.jpg) · [Supporting subjects](review/02-supporting-contact-sheet.jpg) · [Texture repeats](review/03-texture-repeat-check.jpg)
 
-| file                   | take       | size               |
-| ---------------------- | ---------- | ------------------ |
-| `bark-ash-smooth`      | 01 B       | full, 1254 px      |
-| `bark-ash-stocking`    | 02 D       | contact-sheet crop |
-| `bark-treefern`        | 03 B       | contact-sheet crop |
-| `ground-litter`        | 04 D       | contact-sheet crop |
-| `frond-treefern`, `-2` | 05 A, 05 D | contact-sheet crop |
-| `frond-treefern-dead`  | 06 C       | contact-sheet crop |
-| `frond-ground`         | 07 A       | contact-sheet crop |
-| `spray-gum`, `-2`      | 08 A, 08 B | contact-sheet crop |
-| `spray-shrub`, `-2`    | 09 B, 09 C | contact-sheet crop |
-| `spray-wattle`, `-2`   | 10 C, 10 A | contact-sheet crop |
-| `bark-ribbons`         | 11 A       | contact-sheet crop |
+The PNGs directly under `art/src/` are the v16 selections.
 
-The crops are about 270 px across, cut from the overview sheets, with the
-sheet's pale backdrop keyed out. They prove the path and are soft up close.
-Replace each with its full-size file under the same name (a transparent PNG
-for the cut-outs) and run:
+| Build filename | Take | Width × height |
+| --- | --- | --- |
+| `bark-ash-smooth` | 01 B | 1254 × 1254 |
+| `bark-ash-stocking` | 02 D | 1254 × 1254 |
+| `bark-treefern` | 03 B | 1254 × 1254 |
+| `ground-litter` | 04 D | 1254 × 1254 |
+| `frond-treefern`, `-2` | 05 A, 05 D | 724 × 2172 |
+| `frond-treefern-dead` | 06 C | 724 × 2172 |
+| `frond-ground` | 07 A | 724 × 2172 |
+| `spray-gum`, `-2` | 08 A, 08 B | 1254 × 1254 |
+| `spray-shrub`, `-2` | 09 B, 09 C | 1254 × 1254 |
+| `spray-wattle`, `-2` | 10 C, 10 A | 1254 × 1254 |
+| `bark-ribbons` | 11 A | 1024 × 1536 |
+
+To try a different take, copy its PNG over the corresponding build filename and run the texture script.
 
 ```bash
 python3 scripts/tex-build.py
