@@ -24,10 +24,13 @@ not a copy of a real one.
 
 <img src="screenshots/ash-wide.webp" width="820" alt="The same forest on a landscape screen">
 
-Where it stands: the trees, tree ferns, bark, litter and haze are a first
-pass, drawn so far only in software and not yet judged on a phone or a real
-GPU. The name, the loading screen, the birds, their calls and the deer are
-still the northern forest's. `docs/australia-research.md` has the research
+Where it stands: the bark, the forest floor, the leaf sprays, the fern fronds
+and the hanging bark ribbons are pictures now, not painted in code
+(`docs/art-brief.md` has the list and how they get in; `art/` holds the
+sources, most of them still small crops awaiting their full-size takes). All of
+it has been drawn so far only in software and not yet judged on a phone or a
+real GPU. The name, the loading screen, the birds, their calls and the deer
+are still the northern forest's. `docs/australia-research.md` has the research
 behind it, the decisions made and what is open. Everything below this section
 describes the original.
 

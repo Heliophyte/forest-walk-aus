@@ -3,8 +3,8 @@
 // stores sorted by culling cell), and the procedural meshes. scene.js calls it. Each part seeds the random stream
 // (rseed): a part that draws more or fewer numbers moves everything drawn after it up to the next rseed.
 import { ASH } from './biome.js';
-import { wraps } from './photo.js';
-import { HIGH, NEAR_D, THIN } from './quality.js';
+import { STRIP_WIDE, wraps } from './photo.js';
+import { HIGH, LOW, NEAR_D, THIN } from './quality.js';
 import {
   abs,
   atan2,
@@ -548,7 +548,15 @@ export function makeWorld(D, T) {
     // and is (or hangs) under 2.3 m over the ground is cut short to that, or left out. (Not short grass and the
     // leaves lying on the ground: a grass track is made of them)
     const room = trailD(x, z) - trailHalf(trailK(x, z)) - 0.5;
-    if (
+    // (The ash forest's bush stem is cut where its own curve first comes that near a path, and keeps the curve up
+    // to there (bend is the turn over its whole length): cut straight to `room` it bent elsewhere, and the leaf
+    // cards laid along it, each cut by the rule itself, hung in the air)
+    if (ASH && type === 8 && hA < 1) {
+      const f = stemKept(x, y, z, len, yaw, tilt, bend);
+      if (f < 0.15) return;
+      len *= f;
+      bend = 0.3 + (bend - 0.3) * f;
+    } else if (
       room < len &&
       !(type === 4 && len < 0.9) &&
       !(hA === 0 && len < 0.3) &&
@@ -558,6 +566,8 @@ export function makeWorld(D, T) {
       wid *= room / len;
       len = room;
     }
+    // (the ash forest's fern frond is a photograph: its card is as wide as the picture's frond is to its length)
+    if (ASH && type === 2) wid = len * STRIP_WIDE[3] * (0.9 + 0.2 * s2);
     L[cellOf(x, z)].push(x, y, z, len, yaw, tilt, wid, hA, type, s1, s2, bend);
     if (L === big)
       (hA < NEAR_D + 3 ? low : high)[cellOf(x, z)].push(
@@ -678,6 +688,16 @@ export function makeWorld(D, T) {
       y + ct * a - st * b,
       z + (st * a + ct * b) * sin(yaw),
     ];
+  };
+  // How much of a stem from its root stays clear of the paths: it ends where its curve first comes within 0.65 m
+  // of a path's edge under head height (leaf cuts the ash forest's bush stems there; bush drops the cards beyond)
+  const stemKept = (x, y, z, len, yaw, tilt, bend) => {
+    for (let v = 0.1; v < 1.05; v += 0.1) {
+      const p = onLeaf(x, y, z, len, yaw, tilt, bend, v);
+      if (trailD(p[0], p[2]) - trailHalf(trailK(p[0], p[2])) < 0.65 && p[1] - gy(p[0], p[2]) < 2.3)
+        return v - 0.1;
+    }
+    return 1;
   };
   // a crown's shade, into the cells of the light volume it fills
   const canopy = (x, y0, y1, z, r, k) => {
@@ -1227,24 +1247,29 @@ export function makeWorld(D, T) {
         rnd(),
         bend,
       );
+      // (the ash forest: a card rooted on the part of the stem a path cut away goes with it; its numbers are
+      // drawn all the same, so nothing after it moves)
+      const keep = ASH ? stemKept(x, y, z, ll, az, tilt, bend) : 1;
       for (let i = Math.ceil(nc / ns); i > 0; i--) {
-        const p = onLeaf(x, y, z, ll, az, tilt, bend, rr(0.4, 1)),
-          L = rr(0.6, 1.1);
-        leaf(
-          shrub,
-          p[0] + rr(-0.15, 0.15),
-          p[1] + rr(-0.05, 0.1),
-          p[2] + rr(-0.15, 0.15),
-          L,
-          az + rr(-1.1, 1.1),
-          PI / 2 + rr(-0.15, 0.25),
-          L * rr(0.75, 1),
-          max(p[1] - y, 0.05),
-          ASH ? 18 : 11,
-          clamp(hue + rr(-0.06, 0.06), 0, 0.999),
-          rnd(),
-          rr(0.3, 0.4),
-        );
+        const v = rr(0.4, 1),
+          p = onLeaf(x, y, z, ll, az, tilt, bend, v),
+          L = rr(0.6, 1.1),
+          card = [
+            shrub,
+            p[0] + rr(-0.15, 0.15),
+            p[1] + rr(-0.05, 0.1),
+            p[2] + rr(-0.15, 0.15),
+            L,
+            az + rr(-1.1, 1.1),
+            PI / 2 + rr(-0.15, 0.25),
+            L * rr(0.75, 1),
+            max(p[1] - y, 0.05),
+            ASH ? 18 : 11,
+            clamp(hue + rr(-0.06, 0.06), 0, 0.999),
+            rnd(),
+            rr(0.3, 0.4),
+          ];
+        if (v <= keep) leaf(...card);
       }
     }
   };
@@ -1401,7 +1426,9 @@ export function makeWorld(D, T) {
           L,
           a,
           PI - rr(0.02, 0.14),
-          rr(0.1, 0.22) * (giant ? 1.5 : 1),
+          // (its card is as wide as its picture's column is to its length, photo.js STRIP_WIDE, and half as wide
+          // again: the ribbon itself is a sixth of that, 5 to 20 cm, and wanders across the rest)
+          L * STRIP_WIDE[4] * (1 + rr(0.1, 0.22) * 3) * (giant ? 1.3 : 1),
           h,
           16,
           0.5,
@@ -1561,22 +1588,31 @@ export function makeWorld(D, T) {
       size = min(1, 0.4 + H * 0.2); // (a small one's fronds are shorter)
     // a frond from the rim of the trunk's top, heading a: len long, leaving at tilt from upright, turning over by
     // `turn` radians along its length
-    const frond = (a, len, tilt, turn, dead) =>
-      leaf(
-        limb,
-        tx + cos(a) * r * 0.7,
-        ty - (dead ? 0.12 : 0),
-        tz + sin(a) * r * 0.7,
-        len,
-        a,
-        tilt,
-        len * rr(0.26, 0.32),
-        H,
-        17,
-        rnd(),
-        dead ? 0.96 : rnd() * 0.9,
-        0.3 + turn / 3.4,
-      );
+    // (s2 says which picture it is, W_LEAF STRIP_AT: under .45 the first take, to .9 the second, .96 the dead one;
+    // its card is as wide as that picture's frond is, photo.js STRIP_WIDE)
+    // (a live frond above Low is two strips, one each side of its stalk, types 19 and 20: W_LEAF FOLD lifts them
+    // into a shallow V. Both are the same record but for the type, so they curve, sway and thin as one)
+    const frond = (a, len, tilt, turn, dead) => {
+      const s2 = dead ? 0.96 : rnd() * 0.9,
+        wid = len * STRIP_WIDE[dead ? 2 : s2 < 0.45 ? 0 : 1] * rr(0.92, 1.08),
+        s1 = rnd();
+      for (const type of dead || LOW ? [17] : [19, 20])
+        leaf(
+          limb,
+          tx + cos(a) * r * 0.7,
+          ty - (dead ? 0.12 : 0),
+          tz + sin(a) * r * 0.7,
+          len,
+          a,
+          tilt,
+          wid,
+          H,
+          type,
+          s1,
+          s2,
+          0.3 + turn / 3.4,
+        );
+    };
     // (in two rings: the inner leaves steeper and turns less, so the crown is a bowl, not a wheel)
     for (let j = 0; j < n; j++) {
       const inner = j % 3 === 0;

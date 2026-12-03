@@ -81,7 +81,7 @@ import {
   VS,
   OPEN,
 } from './math.js';
-import { W_ATLAS } from './atlas.js';
+import { W_ATLAS, W_CUT } from './atlas.js';
 import { slotTable } from './sprigs.js';
 import {
   W_ANIM,
@@ -140,7 +140,13 @@ import {
 import { bakeSounds, SURFACES } from './sounds.js';
 import { makeDeer } from './deer.js';
 import { ASH } from './biome.js';
-import { LAYERS, photoUrl } from './photo.js';
+import {
+  LAYERS,
+  STRIPS,
+  STRIP_PX,
+  cutUrl,
+  photoUrl,
+} from './photo.js';
 import {
   FIRST_JAY_AT,
   JAY_SPACING,
@@ -456,6 +462,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       }),
     tPhoto = ASH ? photoTex(PHOTO_PX, true) : null,
     tRelief = ASH ? photoTex(PHOTO_PX / 2, false) : null;
+  // its strips (photo.js STRIPS: fronds, ribbons of bark): a layer each, four times as long as wide, colour (read
+  // through an sRGB view, as the surfaces are) with the outline in alpha. W_CUT fills them during the load
+  const tCut = ASH
+    ? device.createTexture({
+        size: [STRIP_PX, STRIP_PX * 4, STRIPS.length],
+        format: 'rgba8unorm',
+        viewFormats: ['rgba8unorm-srgb'],
+        usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING,
+        mipLevelCount: Math.log2(STRIP_PX) + 3,
+      })
+    : null;
 
   // the scene's uniforms (struct G in shaders.js): two matrices and seventeen vec4, for the view and for the shadow
   // pass
@@ -489,7 +506,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       { binding: 12, visibility: SS.VERTEX, buffer: {} },
       // (the ash forest's photographed surfaces)
       ...(ASH
-        ? [13, 14].map((binding) => ({
+        ? [13, 14, 15].map((binding) => ({
             binding,
             visibility: SS.FRAGMENT,
             texture: { viewDimension: '2d-array' },
@@ -526,6 +543,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
               {
                 binding: 14,
                 resource: tRelief.createView({ dimension: '2d-array' }),
+              },
+              {
+                binding: 15,
+                resource: tCut.createView({
+                  dimension: '2d-array',
+                  format: 'rgba8unorm-srgb',
+                }),
               },
             ]
           : []),
@@ -2026,6 +2050,77 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // first tile clears the layer and the rest draw over it; the layer's small levels follow, a submit of their own
   const TILE_ROWS = 16,
     TILE_COLS = 2;
+  // a small level drawn from the one above it
+  const mipPass = (e, dst, src) => {
+    const r = e.beginRenderPass({ colorAttachments: [colorAtt(dst, true)] });
+    r.setPipeline(pMip8);
+    r.setBindGroup(0, blitBG(src));
+    r.draw(3);
+    r.end();
+  };
+  // The ash forest's cut-outs (photo.js): the picture `name` and its outline, each decoded to w by h texels in a
+  // texture of its own, drawn as one into `target` by W_CUT's `entry`; `more` adds its small levels to the same
+  // piece of the load
+  const mCut = ASH ? mod(W_CUT, 'CUT') : null,
+    cutPipes = {};
+  const pictureTex = async (url, w, h) => {
+    const got = await fetch(url);
+    if (!got.ok) throw new Error(`The picture ${url} did not load`);
+    const picture = await createImageBitmap(await got.blob(), {
+      resizeWidth: w,
+      resizeHeight: h,
+      resizeQuality: 'high',
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const t = device.createTexture({
+      size: [w, h],
+      format: 'rgba8unorm',
+      usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_DST,
+    });
+    Q.copyExternalImageToTexture({ source: picture }, { texture: t }, [w, h]);
+    picture.close();
+    return t;
+  };
+  const cutInto = async (name, entry, w, h, target, more) => {
+    cutPipes[entry] ||= (
+      await compiled([
+        rpipe({
+          layout: 'auto',
+          vertex: { module: mCut, entryPoint: 'vs' },
+          fragment: {
+            module: mCut,
+            entryPoint: entry,
+            targets: [{ format: 'rgba8unorm' }],
+          },
+        }),
+      ])
+    )[0];
+    const p = cutPipes[entry],
+      [tc, ta] = await Promise.all([
+        pictureTex(cutUrl(name, false), w, h),
+        pictureTex(cutUrl(name, true), w, h),
+      ]);
+    const e = device.createCommandEncoder();
+    const r = e.beginRenderPass({ colorAttachments: [colorAtt(target, false)] });
+    r.setPipeline(p);
+    r.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: p.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: tc.createView() },
+          { binding: 1, resource: ta.createView() },
+        ],
+      }),
+    );
+    r.draw(3);
+    r.end();
+    more(e);
+    await bakePiece('photo', e);
+    tc.destroy();
+    ta.destroy();
+  };
   let atlasMs = 0;
   {
     const t0 = performance.now(),
@@ -2056,6 +2151,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     );
     for (let l = 0; l < 3; l++) {
       const p = layerPipes[l];
+      // (the ash forest: the sheet of photographed sprays goes over layer 0 once it is drawn and before its small
+      // levels, so layer 1's limb ends are made of the photographs)
+      if (ASH && l === 1)
+        await cutInto('sprays', 'fsSprays', ATLAS, ATLAS, view(0, 0), (e) => {
+          for (let i = 1; i < ATLAS_MIPS; i++)
+            mipPass(e, view(0, i), view(0, i - 1));
+        });
       // (layer 0 reads nothing: it gets the last layer, which is not being drawn)
       const below = tAtlas.createView({
         dimension: '2d',
@@ -2143,6 +2245,22 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         }
         await bakePiece('photo', e);
       }
+  // and the strips: each a layer of their texture, with its small levels
+  if (ASH)
+    for (let l = 0; l < STRIPS.length; l++) {
+      const level = (mip) =>
+        tCut.createView({
+          dimension: '2d',
+          baseArrayLayer: l,
+          arrayLayerCount: 1,
+          baseMipLevel: mip,
+          mipLevelCount: 1,
+        });
+      await cutInto(STRIPS[l], 'fsStrip', STRIP_PX, STRIP_PX * 4, level(0), (e) => {
+        for (let mip = 1; mip < tCut.mipLevelCount; mip++)
+          mipPass(e, level(mip), level(mip - 1));
+      });
+    }
   {
     const m = mod(W_DETAIL, 'DETAIL'),
       [p] = await compiled([

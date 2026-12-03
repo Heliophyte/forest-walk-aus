@@ -34,8 +34,9 @@ For the cut-outs, a transparent background is best where the generator offers
 one. Otherwise the flat magenta the prompts ask for is removed afterwards.
 (Midjourney: add `--tile` to the four tiling prompts.)
 
-Attach the pictures in the chat, or commit them under `art/src/` in this
-repository (that folder is not published), named as below.
+Commit the pictures under `art/src/` in this repository (that folder is not
+published), named as below. Do not send them through a chat: an attachment is
+re-compressed on the way and loses its transparency.
 
 ## The pictures
 
@@ -217,30 +218,53 @@ What follows for the build:
   bark is an object, curled and standing off the trunk, not a mark on it.
 - The floor is mostly fern. More ground fern, and in clumps.
 
-## Where the build stands (v15)
+## Where the build stands (v16)
 
-Built, with painted stand-ins until the pictures arrive: bark wrapped round
-gum and tree fern trunks with its relief (pictures 1 to 3), the floor from a
-picture (4), and the tree fern rebuilt with arching fronds. Drop a picture
-into `art/src/` under its name and run `python3 scripts/tex-build.py`.
+Every picture has its path into the forest, and a first batch of generated
+takes is in (`art/README.md` says which, and at what size):
 
-Not built yet: the cut-outs (5 to 11). Their path into the foliage atlas is
-described below and is best finished against the real pictures.
+- **Bark and floor** (1 to 4): wrapped round gum and tree fern trunks with
+  their relief, and laid on the ground.
+- **Sprays** (8 to 10): two takes each of gum, shrub and wattle on one sheet,
+  loaded into the foliage atlas in place of the painted leaves. A limb's end
+  is composed of them at load, so a crown still unfolds into single sprays as
+  the walker comes near. Far trees stay painted.
+- **Fronds and ribbons** (5 to 7, 11): each its own texture, drawn on the
+  strips the painted ones used. A live tree fern frond is two strips folded
+  along its stalk.
 
-## What changes in the engine
+A cut-out ships as two opaque pictures, its colour and its outline: a phone's
+decoder may multiply a picture's colour by its transparency, and what lies
+under a soft edge is then lost. The outline is the same distance field the
+painted pictures use.
 
-1. **Pictures from files.** The foliage atlas is painted in code today and
-   holds shade, not colour. Photographic cells are loaded instead and hold
-   colour; their outlines are turned into the same distance field the painted
-   ones use, so they thin out in the distance the same way.
+`scripts/tex-build.py` brings each plant's leaves to a mean colour set in its
+`TONE` table, so two takes of one plant agree whatever their exposure. The
+picture supplies the structure, the table the palette.
+
+Most of what is in now are small crops from the overview sheets. Replacing a
+file in `art/src/` with its full-size take and running
+`python3 scripts/tex-build.py` is all a better picture needs.
+
+Still wanted: a wattle spray with leaves only (in flower the yellow takes
+over a whole tree), and a second floor to mix with the first so its repeat
+does not show.
+
+## What changed in the engine
+
+1. **Pictures from files.** The foliage atlas was painted in code and held
+   shade, not colour. Photographed cells are loaded over part of it and hold
+   colour; their outlines are the same distance field the painted ones use,
+   so they thin out in the distance the same way.
 2. **Bark as a wrapped texture.** A trunk is close to a cylinder, so a
    picture wraps round it by angle and height without the meshes changing.
    Colour, plus a surface-relief map worked out from the picture.
 3. **The floor from a picture,** blended with what the ground map already
    says is track, moss or litter.
 4. **Real fronds.** A tree fern built as above.
-5. **Finer edges.** On the tiers that anti-alias, leaf edges resolved by
-   coverage instead of a hard cut.
+
+Not done: finer edges. On the tiers that anti-alias, leaf edges could be
+resolved by coverage instead of a hard cut.
 
 The north forest stays as it is: everything here sits behind `ASH`.
 

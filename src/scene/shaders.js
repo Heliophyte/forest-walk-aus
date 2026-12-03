@@ -19,24 +19,53 @@ import { DEER_WGSL } from './deer.js';
 import { SN } from './water.js';
 import { LIMB_TIPS, PICS, SLOTS, STEM_B, STEM_T, STEM_W } from './sprigs.js';
 import { ASH } from './biome.js';
-import { TILE_M } from './photo.js';
+import { STRIP_PX, TILE_M } from './photo.js';
 
 // What the ash forest's leaf kinds add to the leaf shaders (biome.js; 8 a gum, 9 a wattle, 10 a shrub or a herb), as
-// WGSL: the atlas cell
-// of a limb's end (a gum's 11; a wattle and a shrub borrow the birch's), of a cluster of leaves (a gum's 12 and
-// 13), and which kinds are leaves, each of its own hue, and not needles. LITTER: the colours of what lies fallen on
+// WGSL: the atlas cell of a limb's end (a gum's 11, a wattle's 12, a shrub's 13) and of a spray of leaves (a gum's
+// 12 and 13, a wattle's 11 and 14, a shrub's 10 and 15: photographs, photo.js SPRAY_CELLS), and which kinds are
+// leaves, each of its own hue, and not needles. LITTER: the colours of what lies fallen on
 // the ash forest's floor, by a leaf's own number (ft.y): gum leaves gone tan, grey and straw, and from .78 up strips
 // of bark, cinnamon (leafL draws those long)
 const LIMB_END = ASH
-    ? 'select(select(select(select(6 + alt, 8, kd == 3 || kd == 9), 9, kd == 4), 11, kd == 8), 8, y.lay > .5)'
+    ? 'select(select(select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 11, kd == 8), 12, kd == 9), 13, kd == 10 || y.lay > .5)'
     : 'select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5)',
   CLUSTER = ASH
-    ? 'select(select(select(4, 6, kd == 3 || kd >= 9), 12, kd == 8) + i32(step(.5, s2)), 8, kd == 4)'
+    ? 'select(select(select(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4), 12 + i32(step(.5, s2)), kd == 8), 11 + 3 * i32(step(.5, s2)), kd == 9), 10 + 5 * i32(step(.5, s2)), kd == 10)'
     : 'select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)',
   LEAFY = ASH ? '(kd >= 2 && kd <= 4) || kd >= 8' : 'kd >= 2 && kd <= 4',
   LITTER = ASH
     ? '\n      fc = mix(mix(mix(vec3f(.34, .27, .15), vec3f(.25, .19, .12), ss(.3, .4, ft.y)), vec3f(.40, .34, .22), ss(.6, .7, ft.y)), vec3f(.34, .19, .10), ss(.78, .82, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);'
     : '';
+// The ash forest's strips (photo.js STRIPS: a frond, a ribbon of shed bark) are cut-outs of a texture of their own:
+// pattern 8, sl the layer. A tree fern's frond is one of two takes, or the dead one (a ground fern's dead frond
+// is that one too); a ribbon one of four side by side. Such a strip is a plain rectangle: the picture has the
+// outline (STRIP_SHAPE, but not in the shadow pass, which draws no picture: there the old lens stands in). So is a
+// strip showing a photographed spray
+const STRIP_AT = (at) =>
+    ASH
+      ? `
+  var sl = 0.;
+  if (ty == 17 || ty >= 19) { pat = 8.; sl = select(step(.45, s2), 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
+  else if (ty == 2) { pat = 8.; sl = select(3., 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
+  else if (ty == 16) { pat = 8.; sl = 4.; ${at} = vec4f(floor(s2 * 3.99) * .25, 0., .25, 1.); }`
+      : '',
+  STRIP_SHAPE = (lens, shadow) =>
+    ASH
+      ? `select(${lens}, 1., ((ty >= 16 && ty != 18) || ty == 2 || (y.kind > 7.5 && y.pat > 1.5))${shadow ? ' && !shp_' : ''})`
+      : lens,
+  // A tree fern's frond above Low is two strips, one each side of its stalk (types 19 and 20, world.js treeFern),
+  // each lifted from the stalk toward the frond's upper face, less toward its tip: a shallow V, not a flat board.
+  // ux: where across the whole frond a corner is (-1 to 1, the stalk at 0)
+  FOLD = ASH
+    ? `
+  var ux = u;
+  if (ty >= 19) {
+    let side = select(-1., 1., ty == 20); let fa = mix(.6, .28, v) * (.55 + .9 * hs(s1 * 9.1));
+    ux = u * .5 + side * .5; S = cv.S * cos(fa) - cv.N2 * (side * sin(fa)); own = normalize(cv.N2 * cos(fa) + cv.S * (side * sin(fa)));
+  }`
+    : '',
+  UX = ASH ? 'ux' : 'u';
 
 // ============================================================================
 // WGSL sources
@@ -377,7 +406,7 @@ export const S_B =
 @group(0) @binding(10) var tC: texture_2d<f32>;
 @group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)${
     ASH
-      ? "\n// the ash forest's photographed surfaces (photo.js): colour, already linear, and relief\n@group(0) @binding(13) var tPh: texture_2d_array<f32>;\n@group(0) @binding(14) var tRl: texture_2d_array<f32>;"
+      ? "\n// the ash forest's photographed surfaces (photo.js): colour, already linear, and relief\n@group(0) @binding(13) var tPh: texture_2d_array<f32>;\n@group(0) @binding(14) var tRl: texture_2d_array<f32>;\n// its strips (photo.js STRIPS): colour, already linear, and in alpha the outline as a distance field\n@group(0) @binding(15) var tCut: texture_2d_array<f32>;"
       : ''
   }
 fn shUV(p: vec3f) -> vec3f { let s = g.sm * vec4f(p, 1.); return vec3f(s.x * .5 + .5, .5 - s.y * .5, s.z - .0006); }
@@ -584,7 +613,21 @@ fn folC(kind: i32, h: f32, j: f32) -> vec3f {
   if (kind >= 2 && kind <= 4) { c *= .84; }
   return c;
 }
-`;
+${
+  ASH
+    ? `// A photographed spray's colour (the atlas's layers 0 and 1 in the ash forest, photo.js): the picture's own, as its
+// file holds it, made linear and darker (a photograph is exposed to look bright; a leaf reflects a tenth of the
+// light), under its tree's own cast (hue h); a gum's of the highest hues lies fallen, gone brown. cf: the card's
+// own shade times; seen from the other side paler and duller
+fn sprayC(px: vec3f, kind: i32, sd: vec2f, cf: f32, ff: bool) -> vec3f {
+  var c = pow(px, vec3f(2.2)) * mix(vec3f(.50, .55, .45), vec3f(.72, .70, .52), sd.x) * cf;
+  if (kind == 8 && sd.x > .95) { c = dot(c, vec3f(.5, 1.2, .4)) * mix(vec3f(.62, .40, .24), vec3f(.85, .66, .42), sd.y); }
+  if (!ff) { c = mix(c, vec3f(dot(c, vec3f(.36))), .3) * 1.1; }
+  return c;
+}
+`
+    : ''
+}`;
 
 // ---------------------------------------------------------------- solid meshes (ground, rocks, trunks, logs, woodwork, mushrooms, deer)
 // An instance: a = position + scale, b = quaternion, c = material, seed, texture scale (or where a small rock has
@@ -1300,15 +1343,17 @@ fn typeOf(ty: i32, s1: f32, s2: f32) -> TY {
     // .75 is a gum's, pale)
     case 14 { o.col = folC(8, s1, s2); o.tl = .8; o.shp = vec2f(.8, .4); o.wav = .7; o.fls = 1.5; o.pat = 2.; o.ser = 9.; o.kind = 8.; o.crk = vec2f(1., .3); o.grow = 1.; }
     case 15 { o.col = folC(9, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .6; o.fls = 1.6; o.pat = 2.; o.ser = 16.; o.kind = 9.; o.crk = vec2f(1., .3); o.grow = 1.; }
-    case 16 { o.col = mix(vec3f(.30, .21, .13), vec3f(.50, .40, .28), s2); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .9; o.fls = 1.3; o.twk = 1.2; o.crk = vec2f(0., .4); }
-    // (17 a tree fern's frond, a dead one a dull brown; 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
-    case 17 { o.col = mix(mix(vec3f(.07, .20, .035), vec3f(.15, .31, .05), s1), vec3f(.17, .12, .07), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
+    // (a strip of the ash forest's that shows a photograph, 16, 17 and a fern's 2: col is what its picture's colour is times)
+    case 16 { o.col = vec3f(.62 + .3 * s1); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .9; o.fls = 1.3; o.twk = 1.2; o.crk = vec2f(0., .4); }
+    // (17 a tree fern's frond, a dead one a dull brown; 19 and 20 the two sides of one folded along its stalk, FOLD;
+    // 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
+    case 17, 19, 20 { o.col = mix(mix(vec3f(.56, .60, .50), vec3f(.88, .90, .74), s1), vec3f(.66, .50, .36), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
     case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
     case 8 { o.col = mix(vec3f(.21, .16, .11), vec3f(.46, .43, .36), step(.75, s1)); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
         : `case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
     }
     default { o.col = folC(4, s1, s2); o.shp = vec2f(.8, .4); o.wav = .5; o.pat = 2.; o.ser = 12.; o.kind = 4.; o.crk = vec2f(1., .3); o.grow = 1.; }
-  }
+  }${ASH ? "\n  // (the ash forest's fern: its picture's green; a dead one shows the dead frond's picture, STRIP_AT)\n  if (ty == 2) { o.col = mix(mix(vec3f(.56, .60, .50), vec3f(.88, .90, .74), s1), vec3f(.66, .50, .36), step(.92, s2)); }" : ''}
   return o;
 }
 // A card's middle line at v (0 its root, 1 its tip) and its frame there: T0 along it, S across it, N2 out of its
@@ -1439,22 +1484,22 @@ export const W_LEAF =
   // th: thinned by its rank at this distance; in the shadow pass every card stands whole
   let th = select(thin(rankOf(i), distance(i.a.xyz, g.cam.xyz)) * (1. - solidK(y, hA)), 1., shp_);
   let cv = curve(i, y, v, t, i.a.w);
-  let shape = select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8);
+  let shape = ${STRIP_SHAPE('select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8)', true)};
   // (a bare limb or stem turns to face the walker, so it reads as round from every side)
   var S = cv.S; var own = normalize(cv.N2 + cv.S * u * .55);
-  if (ty == 8 && !shp_) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }
-  var p = cv.c + S * (u * select(i.b.z * .5 * shape * th, select(max(i.b.z * .5, .09) * shape, 0., ty == 1), shp_));
+  if (ty == 8 && !shp_) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }${FOLD}
+  var p = cv.c + S * (${UX} * select(i.b.z * .5 * shape * th, select(max(i.b.z * .5, .09) * shape, 0., ty == 1), shp_));
   // hA: how high up its tree the leaf is rooted, so it rides the trunk's bend (sway in S_B). A bare limb sways by
   // each point of its line, so a card rooted on it, swaying by its root, moves with it
   let sw = sway(select(i.a.xz, cv.c.xz, ty == 8), hA + (p.y - i.a.y), t);
   p.x += sw.x; p.z += sw.y;
-  o.cp = clipAt(p); o.wp = p; o.n = litN(cv, y, hA, own, .35); o.uv = vec2f(u, v);
+  o.cp = clipAt(p); o.wp = p; o.n = litN(cv, y, hA, own, .35); o.uv = vec2f(${UX}, v);
   // A fern's frond and a herb's leaves are pictures of the atlas (atlas.js): one of four fronds, a cluster of the
   // herb's kind of leaf
   var pat = 0.; let kd = i32(y.kind + .5);
-  if (ty == 2) { pat = 7.; o.at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }${ASH ? '\n  else if (ty == 17) { pat = 7.; o.at = vec4f(.5 + floor(s2 * 3.99) * .0625, .75, .0625, .25); }' : ''}
-  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(${CLUSTER}); }
-  o.col = y.col; o.pr = vec4f(y.tl, pat, 0., y.kind); o.sd = vec2f(s1, s2); o.fx = vec4f(0., 1., -1., 0.);
+  if (ty == 2) { pat = 7.; o.at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
+  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(${CLUSTER}); }${STRIP_AT('o.at')}
+  o.col = y.col; o.pr = vec4f(y.tl, pat, ${ASH ? 'sl' : '0.'}, y.kind); o.sd = vec2f(s1, s2); o.fx = vec4f(0., 1., -1., 0.);
   return o;
 }
 // A card of a tree or a shrub, as quads of six vertices, each showing a picture of the foliage atlas. The first
@@ -1613,8 +1658,17 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
   // A card of a tree or a shrub shows a picture of the foliage atlas (atlas.js): rgb its shade, hue and blade,
   // a its outline as a distance field. alod: how many of the picture's texels fall on a pixel, as a level
   let auv = i.at.xy + vec2f(i.uv.x * .5 + .5, i.uv.y) * i.at.zw;
-  var tx = textureSample(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2));
-  var alod = log2(max(max(fwidth(auv.x), fwidth(auv.y)) * ${ATLAS}., 1.));
+  ${
+    ASH
+      ? `// (a strip's cut-out comes from its own texture: one read, of whichever it is)
+  let agx = dpdx(auv); let agy = dpdy(auv);
+  var tx: vec4f;
+  if (pat == 8) { tx = textureSampleGrad(tCut, sR, auv, i32(i.pr.z + .5), agx, agy); }
+  else { tx = textureSampleGrad(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2), agx, agy); }
+  var alod = log2(max(max(fwidth(auv.x) * select(${ATLAS}., ${STRIP_PX}., pat == 8), fwidth(auv.y) * select(${ATLAS}., ${STRIP_PX * 4}., pat == 8)), 1.));`
+      : `var tx = textureSample(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2));
+  var alod = log2(max(max(fwidth(auv.x), fwidth(auv.y)) * ${ATLAS}., 1.));`
+  }
   // A sub-card (vsN). Flat on its card it shows the card's own pixels, wherever its own picture has any; turning
   // out, its own picture (or bare wood), never more of it than the card's picture holds
   let odx = dpdx(i.ou); let ody = dpdy(i.ou);
@@ -1634,7 +1688,12 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
     // with gaps, not a mist of specks)
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.w + .5);
-    if (${LEAFY}) {
+    ${
+      ASH
+        ? `if (kd >= 8 && i.pr.z < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3), ff); } else {
+    `
+        : ''
+    }if (${LEAFY}) {
       // leaves: each of its own hue (on a maple yellow, orange, red and still green on one twig); seen from the
       // other side paler and duller
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * (i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3));
@@ -1644,7 +1703,17 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
       base = mix(i.col, i.col * 1.5 + vec3f(.025, .045, 0.), tx.g * .7) * (.45 + .75 * tx.r) * mix(.4, 1.1, ss(-.75, .15, V.y));
       under = 1. - i.fx.y;
     }
-    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);
+    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);${ASH ? '\n    }' : ''}
+  }${
+    ASH
+      ? `
+  // (a strip's cut-out: its picture's colour, times the card's own cast; paler and duller from the other side)
+  if (pat == 8) {
+    cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
+    base = tx.rgb * i.col;
+    if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; }
+  }`
+      : ''
   }
   var alb = base * (.8 + .2 * ss(0., .25, ax)) * mix(.48, 1.15, i.uv.y) * (.55 + .9 * lt.b) * (.7 + .6 * lt.a);
   alb *= 1. - .25 * g.wx.x;
@@ -1764,30 +1833,44 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   let y = typeOf(ty, s1, s2);
   let th = thin(rankOf(i), distance(i.a.xyz, g.cam.xyz)) * (1. - solidK(y, hA));
   let cv = curve(i, y, v, 0., i.a.w);
-  let shape = select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8);
+  let shape = ${STRIP_SHAPE('select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8)', false)};
   var S = cv.S; var own = normalize(cv.N2 + cv.S * u * .55);
-  if (ty == 8) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }
-  let p = cv.c + S * (u * i.b.z * .5 * shape * th);
+  if (ty == 8) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }${FOLD}
+  let p = cv.c + S * (${UX} * i.b.z * .5 * shape * th);
   var pat = 0.; var at = vec4f(0., 0., .0625, .25); let kd = i32(y.kind + .5);
-  if (ty == 2) { pat = 7.; at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }${ASH ? '\n  else if (ty == 17) { pat = 7.; at = vec4f(.5 + floor(s2 * 3.99) * .0625, .75, .0625, .25); }' : ''}
-  else if (y.pat > 1.5) { pat = 7.; at = cell4(${CLUSTER}); }
-  return endL(p, litN(cv, y, hA, own, .35), vec2f(u, v), at, lr, y, y.col, vec2f(s1, s2), 0., pat, 0.);
+  if (ty == 2) { pat = 7.; at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
+  else if (y.pat > 1.5) { pat = 7.; at = cell4(${CLUSTER}); }${STRIP_AT('at')}
+  return endL(p, litN(cv, y, hA, own, .35), vec2f(${UX}, v), at, lr, y, y.col, vec2f(s1, s2), ${ASH ? 'sl' : '0.'}, pat, 0.);
 }
 // fs at Low: one read of the atlas, the cut, the colour (fs's), the light and fog from the vertex
 @fragment fn fsL(i: LL, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let tx = textureSample(tF, sR, i.auv, i32(i.pr.x + .5));
-  let alod = log2(max(max(fwidth(i.auv.x), fwidth(i.auv.y)) * ${ATLAS}., 1.));
+  ${
+    ASH
+      ? `let agx = dpdx(i.auv); let agy = dpdy(i.auv); let strip = i.pr.y > 7.5;
+  var tx: vec4f;
+  if (strip) { tx = textureSampleGrad(tCut, sR, i.auv, i32(i.pr.x + .5), agx, agy); }
+  else { tx = textureSampleGrad(tF, sR, i.auv, i32(i.pr.x + .5), agx, agy); }
+  let alod = log2(max(max(fwidth(i.auv.x) * select(${ATLAS}., ${STRIP_PX}., strip), fwidth(i.auv.y) * select(${ATLAS}., ${STRIP_PX * 4}., strip)), 1.));`
+      : `let tx = textureSample(tF, sR, i.auv, i32(i.pr.x + .5));
+  let alod = log2(max(max(fwidth(i.auv.x), fwidth(i.auv.y)) * ${ATLAS}., 1.));`
+  }
   var base = i.col; var cut = 1.;
   if (i.pr.y > 6.5) {
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.z + .5);
-    if (${LEAFY}) {
+    ${
+      ASH
+        ? `if (strip) { base = tx.rgb * i.col; if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; } }
+    else if (kd >= 8 && i.pr.x < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.pr.w, ff); } else {
+    `
+        : ''
+    }if (${LEAFY}) {
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * i.pr.w;
       if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .35) * 1.12; }
     } else {
       base = mix(i.col, i.col * 1.5 + vec3f(.025, .045, 0.), tx.g * .7) * (.45 + .75 * tx.r) * i.nf;
     }
-    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);
+    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);${ASH ? '\n    }' : ''}
   }
   if (cut < .5) { discard; }
   if (g.dbg.w > .5 && g.dbg.w < 1.5) { return vec4f(-1., 0., 0., 1.); }

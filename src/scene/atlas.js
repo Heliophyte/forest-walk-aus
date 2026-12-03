@@ -9,10 +9,12 @@
 // rgb: shade, hue (a leaf's own, or how pale a needle is), 1 on a blade and 0 on wood; all three are kept beyond the
 // outline too, so the small levels do not darken at the edges. a: the outline as a distance field, .5 on it. With
 // its small levels a picture far off is clumps and gaps, never a stipple
-// The ash forest (biome.js) adds, in cells the north forest leaves empty: layer 0's cells 12 and 13, a gum's
-// cluster of hanging leaves, and 14, four tree fern fronds; layer 1's cell 11, a gum's limb end; and under layer
-// 2's far trees a second row of them: 8 and 9 a gum, 10 a wattle
+// The ash forest (biome.js) has photographs for its leaves (photo.js): scene.js lays a sheet of sprays over layer
+// 0's cells 10 to 15 once that layer is drawn (W_CUT: colour as the file holds it in rgb, the outline in a), layer
+// 1's cells 11 to 13 are limb ends made of them (a gum's, a wattle's, a shrub's: madeP), and under layer 2's far
+// trees, which stay painted, there is a second row of them: 8 and 9 a gum, 10 a wattle
 import { ASH } from './biome.js';
+import { SPRAY_CELLS } from './photo.js';
 import { ATLAS } from './quality.js';
 import { W_FS } from './shaders.js';
 import { SUB_WGSL } from './sprigs.js';
@@ -97,16 +99,7 @@ fn spray(p0: vec2f, kind: i32, sd: f32) -> Px {
 fn leaf(px: Px, p: vec2f, o: vec2f, dir: vec2f, sz: f32, kind: i32, id: f32) -> Px {
   let q = vec2f(dot(p - o, vec2f(dir.y, -dir.x)), dot(p - o, dir)) / sz;
   var d = -1.; var rib = abs(q.x); var w = .3;
-  ${
-    ASH
-      ? `// (4: a gum's, long, narrow and curved like a sickle, to one side or the other)
-  if (kind == 4) {
-    let v = clamp(q.y, 0., 1.); let cx = (v * v - v) * select(-.2, .2, h1(id * 1.3 + 4.) > .5);
-    w = .085 * pow(sin(PI * pow(v, .6)), .8);
-    rib = abs(q.x - cx); d = w - length(vec2f(q.x - cx, q.y - v));
-  } else `
-      : ''
-  }if (kind == 0 || kind == 2) {
+  if (kind == 0 || kind == 2) {
     let v = clamp(q.y, 0., 1.);
     w = .30 * pow(sin(PI * pow(v, .7)), .8);
     if (kind == 2) { w = .30 * pow(sin(PI * v), .6) * (1. + .22 * cos(TAU * 3.5 * v)); }
@@ -146,40 +139,7 @@ fn cluster(p: vec2f, kind: i32, sd: f32) -> Px {
   }
   return px;
 }
-${
-  ASH
-    ? `// A gum's cluster: a twig with long leaves that hang from it, the low ones out to the sides, the higher ones down
-// past it, the last two heading on
-fn gumCluster(p: vec2f, sd: f32) -> Px {
-  var px = Px(-1., vec3f(.8, .5, 1.));
-  let n = 11; var a = vec2f(.5, .04);
-  for (var k = 0; k < n; k++) {
-    let hk = h1(f32(k) * 5.1 + sd * 13.); let u = (f32(k) + 1.) / f32(n);
-    let b = vec2f(.5 + .05 * sin(f32(k) * 2.1 + sd * 5.), .04 + .62 * u);
-    px = stick(px, p, a, b, .007);
-    let side = f32(k % 2) * 2. - 1.;
-    var ang = side * (1.15 + 1.2 * u * u + .35 * (hk - .5)); // (from straight up: past a quarter turn it hangs)
-    if (k >= n - 2) { ang = side * (.35 + .5 * hk); }
-    let dir = rot(vec2f(0., 1.), -ang);
-    let foot = b + dir * (.025 + .03 * hk);
-    px = stick(px, p, b, foot, .004);
-    px = leaf(px, p, foot, dir, .25 * (.8 + .4 * h1(hk * 7.7 + 1.)), 4, f32(k) + sd * 3.);
-    a = b;
-  }
-  return px;
-}
-// A tree fern's frond: the fern's (frond, below), of half as many leaflets again, raked further forward (more of
-// them and they close into one blade from ten paces: a palm's leaf)
-fn frondT(p: vec2f, sd: f32) -> Px {
-  let ax = abs(p.x - .5) * 2.; let n = 24. + 6. * h1(sd);
-  let yy = p.y * n - ax * 2.2 - step(.5, p.x) * .5;
-  let k = round(yy); let h = h1(k * 1.7 + sd * 9. + step(.5, p.x) * 3.);
-  let d = min((.36 - .2 * ax) * (.8 + .4 * h) - abs(yy - k), (.97 - ax) * 2.) / n;
-  return put(Px(d, vec3f(.62 + .45 * h - .2 * ax, .1 + .25 * ax, 1.)), (.04 - ax) * .1, vec3f(.5, .1, .6));
-}
-`
-    : ''
-}// A fern's frond, filling the picture from side to side (the strip it is cut out of gives it its outline): a stalk
+// A fern's frond, filling the picture from side to side (the strip it is cut out of gives it its outline): a stalk
 // down the middle, leaflets to both sides in turn, raked forward, each narrowing to its tip
 fn frond(p: vec2f, sd: f32) -> Px {
   let ax = abs(p.x - .5) * 2.; let n = 17. + 5. * h1(sd); // (far fewer leaflets than a real frond: they must show at ten paces)
@@ -215,7 +175,31 @@ fn made(p: vec2f, P: i32, bg: vec3f, rb: f32, cpx: f32, body: f32) -> Px {
   }
   return px;
 }
-// A whole tree far off in the fog, its crown from its base (y 0) to its top (y 2), as a dark uneven outline.
+${
+  ASH
+    ? `// A limb's end made of photographed sprays: made's, but its twigs and the colour beyond its outline (bg) are
+// colours as the sheet holds them, and a spray's outline is RP texels deep (the sheet's 12 at 1024 across)
+const RP = R0 * NPX / 1024.;
+fn madeP(p: vec2f, P: i32, bg: vec3f) -> Px {
+  var px = Px(-1., bg);
+  for (var j = 0; j < STKN; j++) {
+    let w = STW[P * STKN + j];
+    if (w > 0.) {
+      let s = STK[P * STKN + j]; let ab = s.zw - s.xy; let k = clamp(dot(p - s.xy, ab) / max(dot(ab, ab), 1e-6), 0., 1.);
+      // (a twig's own colour only on it and right by it: further out the leaves' mean, which the small levels blur in)
+      let d = w * (1. - .6 * k) - length(p - s.xy - ab * k);
+      px = put(px, d, select(bg, vec3f(.36, .27, .19), d > -.012));
+    }
+  }
+  for (var j = 0; j < SUBN; j++) {
+    let a = SUB[(P * SUBN + j) * 2]; let b = SUB[(P * SUBN + j) * 2 + 1];
+    if (a.w > 0.) { px = card(px, p, a.xy, rot(vec2f(0., 1.), a.z), a.w, b.x, cell4(i32(b.y + .5)), RP, NPX * .25, 0.); }
+  }
+  return px;
+}
+`
+    : ''
+}// A whole tree far off in the fog, its crown from its base (y 0) to its top (y 2), as a dark uneven outline.
 // Conifers (0 fir, 1 a fir with a broken, leaning top, 2 hemlock with a drooping top, 3 cedar, 4 the small crown
 // of a pole): a trunk line with boughs in whorls, each drooping its own way and of its own reach, with air between
 // them. Broadleaves (5 maple, 6 birch, 7 oak): clumps of leaves at the ends of limbs
@@ -288,14 +272,21 @@ fn out(px: Px, cpx: f32, r: f32) -> vec4f { return vec4f(px.c, clamp(.5 + px.d *
   else if (id == 8) { px = cluster(p, 2, 3.); }
   else if (id == 9) { px = cluster(p, 3, 5.); }
   else if (id == 11) { let c4 = floor(p.x * 4.); px = frond(vec2f(p.x * 4. - c4, p.y), c4 + 1.); } // four fronds side by side
-  ${ASH ? 'else if (id == 12 || id == 13) { px = gumCluster(p, f32(id)); }\n  else if (id == 14) { let c4 = floor(p.x * 4.); px = frondT(vec2f(p.x * 4. - c4, p.y), c4 + 7.); } // four tree fern fronds' : ''}
   return out(px, NPX * .25, R0);
 }
 @fragment fn fs1(@builtin(position) fc: vec4f) -> @location(0) vec4f {
   let g = fc.xy / NPX * 4.; let c = floor(g); let p = g - c; let id = i32(c.x + c.y * 4.);
   var px = Px(-1., vec3f(.7, .3, 1.));
   if (id < 6) { px = made(p, 4 + id, vec3f(.7, .3, 1.), R0, NPX * .25, .14); }
-  else if (id <= ${ASH ? 11 : 10}) { px = made(p, 4 + id, vec3f(.8, .5, 1.), R0, NPX * .25, 0.); }
+  else if (id <= 10) { px = made(p, 4 + id, vec3f(.8, .5, 1.), R0, NPX * .25, 0.); }${
+    ASH
+      ? `
+  // (11 a gum's limb end, 12 a wattle's, 13 a shrub's: beyond its outline each keeps its leaves' mean colour)
+  else if (id == 11) { px = madeP(p, 15, vec3f(.47, .53, .31)); }
+  else if (id == 12) { px = madeP(p, 16, vec3f(.60, .62, .40)); }
+  else if (id == 13) { px = madeP(p, 17, vec3f(.34, .40, .24)); }`
+      : ''
+  }
   return out(px, NPX * .25, R1);
 }
 @fragment fn fs2(@builtin(position) fc: vec4f) -> @location(0) vec4f {
@@ -319,6 +310,24 @@ fn out(px: Px, cpx: f32, r: f32) -> vec4f { return vec4f(px.c, clamp(.5 + px.d *
   return vec4f(.7, .3, 1., 0.);
 }
 `;
+
+// The ash forest's cut-outs, each read from two pictures of the size it is drawn at (tex-build.py): its colour, and
+// its outline as a distance field. fsStrip fills a strip's layer; fsSprays draws the sheet of sprays over the
+// atlas's first layer, in the cells of photo.js SPRAY_CELLS only
+export const W_CUT = ASH
+  ? W_FS +
+    /*wgsl*/ `
+@group(0) @binding(0) var tc: texture_2d<f32>;
+@group(0) @binding(1) var ta: texture_2d<f32>;
+fn both(q: vec2i) -> vec4f { return vec4f(textureLoad(tc, q, 0).rgb, textureLoad(ta, q, 0).r); }
+@fragment fn fsStrip(@builtin(position) fc: vec4f) -> @location(0) vec4f { return both(vec2i(fc.xy)); }
+@fragment fn fsSprays(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let q = vec2i(fc.xy); let c = q * 4 / ${ATLAS};
+  if (((${SPRAY_CELLS.reduce((m, c) => m | (1 << c), 0)}u >> u32(c.x + c.y * 4)) & 1u) == 0u) { discard; }
+  return both(q);
+}
+`
+  : '';
 
 // A conifer's far picture's outline (farTree above, its noise left at its mean): how far out its boughs show at
 // each height, mean of its two sides, in the picture's widths, at 201 heights from its foot (0) to its top (y 2).

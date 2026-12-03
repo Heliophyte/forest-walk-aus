@@ -3,10 +3,24 @@
 
     python3 scripts/tex-build.py            # every picture
     python3 scripts/tex-build.py bark-ash-smooth ground-litter
+    python3 scripts/tex-build.py --src some/other/folder   # read the sources from there instead of art/src
 
-For each tiling picture NAME it reads art/src/NAME.(png|jpg|jpeg|webp), or, where there is none yet, paints a rough
-stand-in (and says so), and writes public/assets/tex/NAME.webp (colour, made to tile) and NAME-relief.webp (the
-surface's slope in red and green, its height in blue, worked out from the colour: a photograph carries no depth).
+Sources are art/src/NAME.(png|jpg|jpeg|webp). Three kinds of picture, by name:
+
+  Tiling surfaces (TILES): public/assets/tex/NAME.webp (colour, made to tile) and NAME-relief.webp (the surface's
+  slope in red and green, its height in blue, worked out from the colour: a photograph carries no depth). Where
+  there is no source yet a rough stand-in is painted (and it says so).
+
+  Sprays (SPRAYS): cut-outs of a leafy branch tip. All of them go into one sheet laid out as the foliage atlas's
+  first layer, each in its cell with its cut stem at the cell's foot: sprays.webp (colour, carried out beyond each
+  outline so small levels do not darken at the edges) and sprays-cut.webp (the outline as a distance field, mid
+  grey on it: what atlas.js's alpha holds).
+
+  Strips (STRIPS): long cut-outs, a frond or four ribbons of bark side by side, root at the top, each a file pair
+  of its own, NAME.webp and NAME-cut.webp, four times as tall as wide.
+
+A cut-out's own transparency is used where it has any; one on a flat backdrop is keyed from the colour round its
+border. A second take is NAME-2; where there is none the first is used again, mirrored.
 Every file is kept under the size a tik may ship by lowering its quality. Needs Pillow and numpy.
 
 A relief's slope is stored as the picture lies: red +1 where the surface falls to the right, green +1 where it
@@ -31,6 +45,38 @@ TILES = {
     'bark-ash-stocking': 1.6,
     'bark-treefern': 1.8,
     'ground-litter': 1.2,
+}
+# The sprays: the cell of the atlas's first layer each fills (photo.js SPRAY_CELLS, atlas.js) and the edge of its
+# source its cut stem is at. CELL: a cell's texels in the sheet (the atlas at 1024: a quarter of it)
+SPRAYS = {
+    'spray-shrub': (10, 'bottom'),
+    'spray-wattle': (11, 'bottom'),
+    'spray-gum': (12, 'top'),
+    'spray-gum-2': (13, 'top'),
+    'spray-wattle-2': (14, 'bottom'),
+    'spray-shrub-2': (15, 'bottom'),
+}
+CELL = 256
+# the strips, in the order scene.js loads them as layers (photo.js STRIPS): how many stand side by side in the
+# picture, and the edge of the source its root is at
+STRIPS = {
+    'frond-treefern': (1, 'bottom'),
+    'frond-treefern-2': (1, 'bottom'),
+    'frond-treefern-dead': (1, 'bottom'),
+    'frond-ground': (1, 'bottom'),
+    'bark-ribbons': (4, 'top'),
+}
+STRIP_W, STRIP_H = 512, 2048
+# An outline's distance field holds this share of a cell's (or a strip's) width each side of it: 12 texels of a
+# 256-texel cell, atlas.js R0 (scene.js halves the sheet at Low, and atlas.js its R0 for these cells with it)
+BAND = 12 / 256
+# The mean colour (linear) a plant's cut-outs are brought to, whatever their pictures' exposure and cast: a
+# picture gives the structure, this the palette, so two takes of a plant agree. A name not here keeps its own
+TONE = {
+    'spray-gum': (0.19, 0.24, 0.075),
+    'spray-shrub': (0.14, 0.22, 0.065),
+    'frond-treefern': (0.15, 0.26, 0.065),
+    'frond-ground': (0.14, 0.25, 0.06),
 }
 
 
@@ -133,12 +179,208 @@ def save(img, path, lossless_ok=False):
     return quality, data.tell()
 
 
+def load_cut(path):
+    """A cut-out's colour and how much of each texel it covers: by its own transparency, or keyed off a flat backdrop
+    (whose colour is then taken back out of the texels it only half covers)."""
+    rgba = np.asarray(Image.open(path).convert('RGBA'), np.float32) / 255
+    rgb, a = rgba[..., :3], rgba[..., 3]
+    if (a < 0.02).mean() < 0.02:  # nothing transparent to speak of: the backdrop is the colour round its border
+        edge = np.concatenate([rgb[:3].reshape(-1, 3), rgb[-3:].reshape(-1, 3), rgb[:, :3].reshape(-1, 3), rgb[:, -3:].reshape(-1, 3)])
+        back = np.median(edge, axis=0)
+        a = np.clip((np.sqrt(((rgb - back) ** 2).sum(-1)) - 0.07) / 0.09, 0, 1)
+        rgb = np.clip((rgb - (1 - a)[..., None] * back) / np.maximum(a, 0.3)[..., None], 0, 1)
+    return rgb, a
+
+
+def bleed(rgb, a):
+    """Colour carried out from well inside the outline over its fringe and everything beyond: a pyramid whose every
+    level fills the holes of the finer one."""
+    sure = (a >= 0.85).astype(np.float32)
+    levels = [(rgb * sure[..., None], sure)]
+    while min(levels[-1][1].shape) > 1:
+        c, w = levels[-1]
+        h, wd = w.shape
+        h2, w2 = (h + 1) // 2, (wd + 1) // 2
+        c = np.pad(c, ((0, h2 * 2 - h), (0, w2 * 2 - wd), (0, 0)))
+        w = np.pad(w, ((0, h2 * 2 - h), (0, w2 * 2 - wd)))
+        levels.append((c.reshape(h2, 2, w2, 2, 3).sum((1, 3)), w.reshape(h2, 2, w2, 2).sum((1, 3))))
+    fill = levels[-1][0] / np.maximum(levels[-1][1], 1e-6)[..., None]
+    for c, w in reversed(levels[:-1]):
+        h, wd = w.shape
+        up = np.repeat(np.repeat(fill, 2, 0), 2, 1)[:h, :wd]
+        fill = np.where((w > 0)[..., None], c / np.maximum(w, 1e-6)[..., None], up)
+    return fill
+
+
+def distance(mask, band):
+    """Each texel's distance to the nearest texel of mask, up to band: along its row first, then down the columns."""
+    h, w = mask.shape
+    at = np.arange(w)[None, :]
+    left = np.maximum.accumulate(np.where(mask, at, -(10**6)), axis=1)
+    right = np.minimum.accumulate(np.where(mask, at, 10**6)[:, ::-1], axis=1)[:, ::-1]
+    row = np.minimum(np.minimum(at - left, right - at), band + 1).astype(np.float32) ** 2
+    best = np.full((h, w), (band + 1) ** 2, np.float32)
+    for dy in range(-band, band + 1):
+        if dy > 0:
+            best[: h - dy] = np.minimum(best[: h - dy], row[dy:] + dy * dy)
+        elif dy < 0:
+            best[-dy:] = np.minimum(best[-dy:], row[: h + dy] + dy * dy)
+        else:
+            best = np.minimum(best, row)
+    return np.sqrt(best)
+
+
+def outline(a, band):
+    """The outline of a coverage picture twice the size wanted, as a distance field at that size: 0.5 on it, 1 from
+    band texels inside, 0 from band texels outside."""
+    inside = a >= 0.5
+    signed = np.where(inside, distance(~inside, band * 2) - 0.5, 0.5 - distance(inside, band * 2))
+    h, w = signed.shape
+    signed = signed.reshape(h // 2, 2, w // 2, 2).mean((1, 3)) / 2
+    return np.clip(0.5 + signed / (2 * band), 0, 1)
+
+
+def trim(rgb, a, root):
+    """A cut-out turned so its root is at the top and cropped to its outline, and where along its top its root is."""
+    if root == 'bottom':
+        rgb, a = rgb[::-1], a[::-1]
+    ys, xs = np.nonzero(a >= 0.5)
+    rgb, a = rgb[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1], a[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+    top = np.nonzero(a[: max(2, a.shape[0] // 40)] >= 0.5)[1]
+    return rgb, a, (top.min() + top.max() + 1) / 2
+
+
+def place(piece, box_w, box_h, sx, sy, foot):
+    """A trimmed cut-out in a box of box_w by box_h texels, scaled by sx and sy, its root on the box's middle line,
+    foot of the box's height down from its top. Returns the box's colour and coverage."""
+    rgb, a, stem = piece
+    h, w = a.shape
+    nw, nh = max(1, round(w * sx)), max(1, round(h * sy))
+    small = Image.fromarray((np.dstack([rgb, a]) * 255).astype(np.uint8), 'RGBA').resize((nw, nh), Image.LANCZOS)
+    out = np.zeros((box_h, box_w, 4), np.float32)
+    left, up = min(max(round(box_w / 2 - stem * sx), 0), box_w - nw), round(box_h * foot)
+    out[up : up + nh, left : left + nw] = np.asarray(small, np.float32) / 255
+    return out[..., :3], out[..., 3]
+
+
+# how far a piece may reach from its root: sideways, a share of half its box's width; along, a share of its height
+def reach(piece):
+    rgb, a, stem = piece
+    return max(stem, a.shape[1] - stem), a.shape[0]
+
+
+def cut_source(name):
+    """A cut-out's source, or its first take mirrored where there is no second (colour, coverage), or None."""
+    path = find(name)
+    if path:
+        return (*load_cut(path), os.path.relpath(path, ROOT))
+    if name.endswith('-2') and find(name[:-2]):
+        rgb, a = load_cut(find(name[:-2]))
+        return rgb[:, ::-1], a[:, ::-1], f'{name[:-2]} mirrored (no second take)'
+    return None
+
+
+def toned(rgb, a, name):
+    """The picture at its plant's mean colour (TONE): each channel times what takes the leaves' mean there."""
+    want = TONE.get(name[:-2] if name.endswith('-2') else name)
+    if want is None:
+        return rgb
+    lin = rgb**2.2
+    return np.clip(lin * (np.array(want, np.float32) / lin[a >= 0.85].mean(0)), 0, 1) ** (1 / 2.2)
+
+
+def grey(a):
+    return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).convert('RGB')
+
+
+def colour(rgb):
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8))
+
+
+def build_sprays():
+    """sprays.webp and sprays-cut.webp: every spray in its cell of a sheet laid out as the atlas's first layer."""
+    big = CELL * 2  # worked at twice the size, so an outline falls between texels smoothly
+    sheet = np.zeros((CELL * 4, CELL * 4, 3), np.float32)
+    cut = np.zeros((CELL * 4, CELL * 4), np.float32)
+    for name, (cell, root) in SPRAYS.items():
+        got = cut_source(name)
+        if not got:
+            print(f'{name}: NO PICTURE in {os.path.relpath(SRC, ROOT)}: its cell is left empty')
+            continue
+        piece = trim(toned(got[0], got[1], name), got[1], root)
+        wide, tall = reach(piece)
+        scale = min(big * 0.43 / wide, big * 0.915 / tall)  # (in its proportions, clear of the cell's edges)
+        rgb, a = place(piece, big, big, scale, scale, 0.035)
+        mean = (rgb[a >= 0.85] ** 2.2).mean(0)
+        y, x = (cell // 4) * CELL, (cell % 4) * CELL
+        sheet[y : y + CELL, x : x + CELL] = np.asarray(colour(bleed(rgb, a)).resize((CELL, CELL), Image.LANCZOS), np.float32) / 255
+        cut[y : y + CELL, x : x + CELL] = outline(a, round(BAND * CELL))
+        print(f'{name}: cell {cell}, from {got[2]}; mean colour (linear) {mean[0]:.3f}, {mean[1]:.3f}, {mean[2]:.3f}')
+    q, size = save(colour(sheet), os.path.join(OUT, 'sprays.webp'))
+    cq, csize = save(grey(cut), os.path.join(OUT, 'sprays-cut.webp'))
+    print(f'sprays: colour q{q} {size // 1024} KB, outline q{cq} {csize // 1024} KB')
+
+
+def build_strip(name):
+    """NAME.webp and NAME-cut.webp: a frond, or pieces side by side, root at the top."""
+    count, root = STRIPS[name]
+    got = cut_source(name)
+    if not got:
+        print(f'{name}: NO PICTURE in {os.path.relpath(SRC, ROOT)}: skipped')
+        return
+    rgb, a, source = got
+    rgb = toned(rgb, a, name)
+    bw, bh = STRIP_W * 2 // count, STRIP_H * 2
+    if count == 1:
+        pieces = [(rgb, a)]
+    else:
+        # the pieces: the widest runs of columns with anything in them, left to right
+        full = (a >= 0.5).any(0)
+        edges = np.flatnonzero(np.diff(np.concatenate([[0], full.astype(np.int8), [0]])))
+        runs = sorted(sorted(zip(edges[::2], edges[1::2]), key=lambda r: r[0] - r[1])[:count])
+        pieces = [(rgb[:, x0:x1], a[:, x0:x1]) for x0, x1 in runs]
+        if len(pieces) < count:
+            print(f'{name}: only {len(pieces)} of {count} pieces found in {source}')
+            pieces = (pieces * count)[:count]
+    # A strip is filled from side to side and from end to end, whatever its picture's proportions (the widest
+    # piece and the longest set the two scales, the same for every piece): the card it is drawn on carries those
+    pieces = [trim(c, m, root) for c, m in pieces]
+    side = 0.19 if count > 1 else 0.05
+    sx = bw * (0.5 - side) / max(reach(p)[0] for p in pieces)
+    sy = bh * 0.98 / max(reach(p)[1] for p in pieces)
+    cols = [place(p, bw, bh, sx, sy, 0.01) for p in pieces]
+    rgb = np.concatenate([c for c, _ in cols], axis=1)
+    a = np.concatenate([m for _, m in cols], axis=1)
+    wide = (bw / sx) / (bh / sy)  # one piece's box, its width to its length, as the source lies
+    mean = (rgb[a >= 0.85] ** 2.2).mean(0)
+    q, size = save(colour(bleed(rgb, a)).resize((STRIP_W, STRIP_H), Image.LANCZOS), os.path.join(OUT, f'{name}.webp'))
+    cq, csize = save(grey(outline(a, round(BAND * STRIP_W))), os.path.join(OUT, f'{name}-cut.webp'))
+    print(
+        f'{name}: from {source}; colour q{q} {size // 1024} KB, outline q{cq} {csize // 1024} KB; '
+        f'mean colour (linear) {mean[0]:.3f}, {mean[1]:.3f}, {mean[2]:.3f}; '
+        f'a piece is {wide:.3f} as wide as long (photo.js STRIP_WIDE)'
+    )
+
+
 def main():
+    global SRC
     os.makedirs(OUT, exist_ok=True)
-    names = sys.argv[1:] or list(TILES)
+    args = sys.argv[1:]
+    if '--src' in args:
+        at = args.index('--src')
+        SRC = os.path.abspath(args[at + 1])
+        del args[at : at + 2]
+    names = args or [*TILES, *SPRAYS, *STRIPS]
+    if any(name in SPRAYS for name in names):
+        build_sprays()  # (one sheet: all of them, whichever was named)
     for name in names:
+        if name in SPRAYS:
+            continue
+        if name in STRIPS:
+            build_strip(name)
+            continue
         if name not in TILES:
-            print(f'{name}: not a picture this script knows ({", ".join(TILES)})')
+            print(f'{name}: not a picture this script knows ({", ".join([*TILES, *SPRAYS, *STRIPS])})')
             continue
         path = find(name)
         if path:
