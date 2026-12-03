@@ -10,9 +10,11 @@ export const LAYERS = [
   'bark-ash-stocking',
   'bark-treefern',
   'ground-litter',
+  'ground-litter-2',
 ];
-// the metres of surface a picture covers, across and up (a layer to a picture)
-export const TILE_M = [1.2, 1.2, 0.6, 1.5];
+// the metres of surface a picture covers, across and up (a layer to a picture). The floor has two, the second
+// laid turned over the first and the two swapped by a slow noise, so neither's repeat shows (W_SOLID)
+export const TILE_M = [1.2, 1.2, 0.6, 1.5, 1.5];
 // How many times a bark's picture goes round a trunk r metres thick at its foot: a whole number, so its edges meet
 export const wraps = (r, layer) =>
   Math.max(1, Math.round((2 * Math.PI * r) / TILE_M[layer]));
@@ -20,21 +22,23 @@ export const photoUrl = (name, relief) =>
   `/assets/tex/${name}${relief ? '-relief' : ''}.webp`;
 
 // The sprays: one sheet laid out as the foliage atlas's first layer, a photographed branch tip in each of these
-// cells, its cut stem at the cell's foot (tex-build.py SPRAYS mirrors them): 10 and 15 a shrub, 11 and 14 a wattle,
-// 12 and 13 a gum. Each file comes as colour and, '-cut', its outline as a distance field (the atlas's alpha)
+// cells, its cut stem at the cell's foot (tex-build.py SPRAYS mirrors them): 10 and 15 a shrub, 11 a wattle in leaf
+// and 14 one in flower, 12 and 13 a gum. Each file comes as colour and, '-cut', its outline as a distance field
+// (the atlas's alpha)
 export const SPRAY_CELLS = [10, 11, 12, 13, 14, 15];
 // The strips: long cut-outs, root at the top, a layer each of their own texture, four times as long as wide: two
-// tree fern fronds, a dead one, a ground fern's, and four ribbons of shed bark side by side
+// tree fern fronds, a dead one, a ground fern's, four ribbons of shed bark side by side, a second ground fern's
 export const STRIPS = [
   'frond-treefern',
   'frond-treefern-2',
   'frond-treefern-dead',
   'frond-ground',
   'bark-ribbons',
+  'frond-ground-2',
 ];
 // a strip's texels across (four times that along): what its layer holds at this tier
 export const STRIP_PX = HIGH ? 512 : 256;
 // how wide a piece of each strip is to its length, as tex-build.py prints it: world.js cuts its card to that
-export const STRIP_WIDE = [0.363, 0.337, 0.243, 0.228, 0.179];
+export const STRIP_WIDE = [0.359, 0.336, 0.283, 0.227, 0.173, 0.227];
 export const cutUrl = (name, cut) =>
   `/assets/tex/${name}${cut ? '-cut' : ''}.webp`;

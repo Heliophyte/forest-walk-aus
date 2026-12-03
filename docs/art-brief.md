@@ -218,17 +218,20 @@ What follows for the build:
   bark is an object, curled and standing off the trunk, not a mark on it.
 - The floor is mostly fern. More ground fern, and in clumps.
 
-## Where the build stands (v16)
+## Where the build stands (v17)
 
-Every picture has its path into the forest, and a first batch of generated
-takes is in (`art/README.md` says which, and at what size):
+Every picture has its path into the forest, and all of them are in at full
+size: 17 chosen from 45 generated takes (`art/README.md` says which and why).
 
 - **Bark and floor** (1 to 4): wrapped round gum and tree fern trunks with
-  their relief, and laid on the ground.
-- **Sprays** (8 to 10): two takes each of gum, shrub and wattle on one sheet,
-  loaded into the foliage atlas in place of the painted leaves. A limb's end
-  is composed of them at load, so a crown still unfolds into single sprays as
-  the walker comes near. Far trees stay painted.
+  their relief, and laid on the ground. The floor is two pictures of the same
+  litter, the second turned by 19 degrees, swapped by a slow noise so neither
+  repeats.
+- **Sprays** (8 to 10): two takes each of gum and shrub, and a wattle in leaf
+  beside one in flower, on one sheet loaded into the foliage atlas in place of
+  the painted leaves. A limb's end is composed of them at load, so a crown
+  still unfolds into single sprays as the walker comes near. Far trees stay
+  painted.
 - **Fronds and ribbons** (5 to 7, 11): each its own texture, drawn on the
   strips the painted ones used. A live tree fern frond is two strips folded
   along its stalk.
@@ -238,17 +241,22 @@ decoder may multiply a picture's colour by its transparency, and what lies
 under a soft edge is then lost. The outline is the same distance field the
 painted pictures use.
 
-`scripts/tex-build.py` brings each plant's leaves to a mean colour set in its
-`TONE` table, so two takes of one plant agree whatever their exposure. The
-picture supplies the structure, the table the palette.
+Three things the pictures alone did not give, and what stands in for them:
 
-Most of what is in now are small crops from the overview sheets. Replacing a
-file in `art/src/` with its full-size take and running
-`python3 scripts/tex-build.py` is all a better picture needs.
+- **Brightness.** The takes are exposed very differently (a shrub half as
+  bright as a gum). `scripts/tex-build.py` brings each plant to a brightness
+  set in its `TONE` table, every channel by the same factor, so the hue stays
+  the picture's own.
+- **Depth.** A flat scan of a frond has no shading between its leaflets, and
+  from a few metres it read as a green blade. The shader darkens each leaflet
+  toward its edge, using how deep inside the outline a texel lies.
+- **Distance.** A gum's leaves are finer than a pixel from the ground, and a
+  shrunken cut-out of them closed up into solid clumps. Far off, each pixel of
+  a spray is now leaf or sky by chance, weighted by how much of the spray its
+  leaves fill, with a grain fixed to the card (hashed alpha testing).
 
-Still wanted: a wattle spray with leaves only (in flower the yellow takes
-over a whole tree), and a second floor to mix with the first so its repeat
-does not show.
+Still wanted: nothing new from the generator for now. What would help more is
+judging all of this on a real phone and a real GPU.
 
 ## What changed in the engine
 

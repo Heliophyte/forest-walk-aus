@@ -566,8 +566,10 @@ export function makeWorld(D, T) {
       wid *= room / len;
       len = room;
     }
-    // (the ash forest's fern frond is a photograph: its card is as wide as the picture's frond is to its length)
-    if (ASH && type === 2) wid = len * STRIP_WIDE[3] * (0.9 + 0.2 * s2);
+    // (the ash forest's fern frond is a photograph, by s2 one of two takes or the dead one, W_LEAF STRIP_AT: its
+    // card is as wide as that picture's frond is to its length)
+    if (ASH && type === 2)
+      wid = len * STRIP_WIDE[s2 > 0.92 ? 2 : s2 > 0.46 ? 5 : 3] * (0.9 + 0.2 * s2);
     L[cellOf(x, z)].push(x, y, z, len, yaw, tilt, wid, hA, type, s1, s2, bend);
     if (L === big)
       (hA < NEAR_D + 3 ? low : high)[cellOf(x, z)].push(

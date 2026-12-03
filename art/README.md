@@ -4,36 +4,57 @@
 textures in `public/assets/tex/`. Nothing in this folder is published: a
 publish takes only `public/`.
 
-Each file is named for what it is (`docs/art-brief.md` has the list and the
-prompts). A second take of a cut-out is `NAME-2`; where there is none, the
-first is mirrored.
+Each file is named for what it is (`docs/art-brief.md` has the list). A second
+take of a cut-out is `NAME-2`; where there is none, the first is mirrored.
 
-## What is here now
+## What is here
 
-Generated pictures, picked from the first batch of takes:
+Generated pictures, chosen from 45 takes of 13 subjects. `prompts/` has the
+prompt behind every take.
 
-| file                   | take       | size               |
-| ---------------------- | ---------- | ------------------ |
-| `bark-ash-smooth`      | 01 B       | full, 1254 px      |
-| `bark-ash-stocking`    | 02 D       | contact-sheet crop |
-| `bark-treefern`        | 03 B       | contact-sheet crop |
-| `ground-litter`        | 04 D       | contact-sheet crop |
-| `frond-treefern`, `-2` | 05 A, 05 D | contact-sheet crop |
-| `frond-treefern-dead`  | 06 C       | contact-sheet crop |
-| `frond-ground`         | 07 A       | contact-sheet crop |
-| `spray-gum`, `-2`      | 08 A, 08 B | contact-sheet crop |
-| `spray-shrub`, `-2`    | 09 B, 09 C | contact-sheet crop |
-| `spray-wattle`, `-2`   | 10 C, 10 A | contact-sheet crop |
-| `bark-ribbons`         | 11 A       | contact-sheet crop |
+| file                   | take       | size        |
+| ---------------------- | ---------- | ----------- |
+| `bark-ash-smooth`      | 01 B       | 1254 × 1254 |
+| `bark-ash-stocking`    | 02 D       | 1254 × 1254 |
+| `bark-treefern`        | 03 B       | 1254 × 1254 |
+| `ground-litter`        | 04 D       | 1254 × 1254 |
+| `ground-litter-2`      | 13 D       | 1254 × 1254 |
+| `frond-treefern`, `-2` | 05 A, 05 D | 724 × 2172  |
+| `frond-treefern-dead`  | 06 B       | 724 × 2172  |
+| `frond-ground`, `-2`   | 07 A, 07 C | 724 × 2172  |
+| `spray-gum`, `-2`      | 08 A, 08 B | 1254 × 1254 |
+| `spray-shrub`, `-2`    | 09 B, 09 C | 1254 × 1254 |
+| `spray-wattle`         | 10 C       | 1254 × 1254 |
+| `spray-wattle-leaves`  | 12 A       | 1254 × 1254 |
+| `bark-ribbons`         | 11 A       | 1024 × 1536 |
 
-The crops are about 270 px across, cut from the overview sheets, with the
-sheet's pale backdrop keyed out. They prove the path and are soft up close.
-Replace each with its full-size file under the same name (a transparent PNG
-for the cut-outs) and run:
+They are WebP at quality 95 with the transparency kept exactly: a twelfth of
+the size of the PNGs they were made from, and nothing the build can see is
+lost, since it shrinks every one of them. The PNGs of all 45 takes, with
+overview sheets, are on the branch `art-drop` (175 MB, kept out of this
+branch for that reason).
+
+## Trying another take
+
+Save the take over the build's name in `src/` (PNG, JPEG or WebP; a PNG wins
+over a WebP of the same name) and run:
 
 ```bash
 python3 scripts/tex-build.py
 ```
 
 It prints, for each strip, how wide its piece is to its length: copy those
-into `STRIP_WIDE` in `src/scene/photo.js`.
+into `STRIP_WIDE` in `src/scene/photo.js`, in the order of `STRIPS` there.
+
+## Why these
+
+- **02 D** over A and C: the most even of the rough barks, so its repeat up a
+  trunk shows least. B is too red for a Mountain Ash.
+- **03 B**: a mid brown that still shows its fibre in the understorey's dim
+  light. D is closer to a wet trunk's near-black and would be the one to try
+  if the trunks look too warm on a real screen.
+- **04 D** is the only floor whose leaves are the right size for a 1.5 m
+  patch. **13 D** was made to go with it.
+- **06 B** over C: the rust brown of a tree fern's dead skirt. C is a grey tan.
+- **10 C**: the flowering branch that shows the most foliage between its
+  flowers. **12 A** carries most of a wattle; 10 C is laid in beside it.

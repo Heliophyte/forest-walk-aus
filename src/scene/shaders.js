@@ -31,15 +31,15 @@ const LIMB_END = ASH
     ? 'select(select(select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 11, kd == 8), 12, kd == 9), 13, kd == 10 || y.lay > .5)'
     : 'select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5)',
   CLUSTER = ASH
-    ? 'select(select(select(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4), 12 + i32(step(.5, s2)), kd == 8), 11 + 3 * i32(step(.5, s2)), kd == 9), 10 + 5 * i32(step(.5, s2)), kd == 10)'
+    ? 'select(select(select(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4), 12 + i32(step(.5, s2)), kd == 8), 11 + 3 * i32(step(.62, s2)), kd == 9), 10 + 5 * i32(step(.5, s2)), kd == 10)'
     : 'select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)',
   LEAFY = ASH ? '(kd >= 2 && kd <= 4) || kd >= 8' : 'kd >= 2 && kd <= 4',
   LITTER = ASH
     ? '\n      fc = mix(mix(mix(vec3f(.34, .27, .15), vec3f(.25, .19, .12), ss(.3, .4, ft.y)), vec3f(.40, .34, .22), ss(.6, .7, ft.y)), vec3f(.34, .19, .10), ss(.78, .82, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);'
     : '';
 // The ash forest's strips (photo.js STRIPS: a frond, a ribbon of shed bark) are cut-outs of a texture of their own:
-// pattern 8, sl the layer. A tree fern's frond is one of two takes, or the dead one (a ground fern's dead frond
-// is that one too); a ribbon one of four side by side. Such a strip is a plain rectangle: the picture has the
+// pattern 8, sl the layer. A tree fern's frond is one of two takes, or the dead one; so is a ground fern's (its
+// dead frond is the tree fern's); a ribbon one of four side by side. Such a strip is a plain rectangle: the picture has the
 // outline (STRIP_SHAPE, but not in the shadow pass, which draws no picture: there the old lens stands in). So is a
 // strip showing a photographed spray
 const STRIP_AT = (at) =>
@@ -47,7 +47,7 @@ const STRIP_AT = (at) =>
       ? `
   var sl = 0.;
   if (ty == 17 || ty >= 19) { pat = 8.; sl = select(step(.45, s2), 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
-  else if (ty == 2) { pat = 8.; sl = select(3., 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
+  else if (ty == 2) { pat = 8.; sl = select(select(3., 5., s2 > .46), 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
   else if (ty == 16) { pat = 8.; sl = 4.; ${at} = vec4f(floor(s2 * 3.99) * .25, 0., .25, 1.); }`
       : '',
   STRIP_SHAPE = (lens, shadow) =>
@@ -620,10 +620,39 @@ ${
 // light), under its tree's own cast (hue h); a gum's of the highest hues lies fallen, gone brown. cf: the card's
 // own shade times; seen from the other side paler and duller
 fn sprayC(px: vec3f, kind: i32, sd: vec2f, cf: f32, ff: bool) -> vec3f {
-  var c = pow(px, vec3f(2.2)) * mix(vec3f(.50, .55, .45), vec3f(.72, .70, .52), sd.x) * cf;
+  var c = pow(px, vec3f(2.2)) * mix(vec3f(.52, .55, .50), vec3f(.74, .72, .62), sd.x) * cf;
   if (kind == 8 && sd.x > .95) { c = dot(c, vec3f(.5, 1.2, .4)) * mix(vec3f(.62, .40, .24), vec3f(.85, .66, .42), sd.y); }
   if (!ff) { c = mix(c, vec3f(dot(c, vec3f(.36))), .3) * 1.1; }
   return c;
+}
+// A hashed cut's threshold (Wyman and McGuire's hashed alpha testing): a noise fixed to the card, at p in its
+// picture's texels, whose grain is a pixel and a half across at every distance (t: texels to a pixel) by blending
+// the two octaves nearest that, so it neither swims as the walker turns nor pops as they come nearer
+fn hashC(c: vec2f) -> f32 {
+  var n = (u32(i32(c.x)) * 1597334677u) ^ (u32(i32(c.y)) * 3812015801u);
+  n = (n ^ (n >> 16u)) * 2246822519u; n = n ^ (n >> 13u);
+  return f32(n >> 8u) / 16777216.;
+}
+fn hashT(p: vec2f, t: f32, seed: f32) -> f32 {
+  let l = -log2(max(t * 1.5, 1e-4)); let q = p + floor(seed * 251.) * vec2f(37., 17.);
+  let ha = hashC(floor(q * exp2(floor(l)))); let hb = hashC(floor(q * exp2(ceil(l))));
+  let lf = fract(l); let x = mix(ha, hb, lf); let a = max(min(lf, 1. - lf), 1e-4);
+  // (the blend of two even noises is not even: made so again)
+  let c = vec3f(x * x / (2. * a * (1. - a)), (x - .5 * a) / (1. - a), 1. - (1. - x) * (1. - x) / (2. * a * (1. - a)));
+  return clamp(select(select(c.y, c.x, x < a), c.z, x >= 1. - a), 1e-4, 1.);
+}
+// Whether a pixel of a photographed spray shows (kind 8 a gum's, 9 a wattle's, 10 a shrub's), a its outline's
+// field there, alod how many texels fall on the pixel as a level, lay the atlas layer (1: a limb's end, its sprays
+// a third the size). Near, the outline itself. From where a leaf is narrower than a pixel and a half (a gum's 12
+// texels of a spray's 256, a wattle's 14, a shrub's 60) the small levels hold only the spray's hull: there each
+// pixel is leaf or sky by the share of the hull its leaves fill (a gum's hang apart: half), so a crown stays open
+// against the sky instead of closing into clumps
+fn sprayCut(a: f32, alod: f32, kind: i32, lay: f32, uvT: vec2f, seed: f32) -> f32 {
+  let far0 = select(select(2.5, 2.8, kind == 9), 4.8, kind == 10) - 1.5 * step(.5, lay) - ${f(Math.log2(1024 / ATLAS))};
+  let k = sat((alod - far0) / 1.4);
+  if (k <= 0.) { return step(mix(.5, .43, sat(alod / 3.)), a); }
+  let hull = select(select(.52, .56, kind == 9), .7, kind == 10);
+  return step(hashT(uvT, exp2(alod), seed), mix(step(.46, a), ss(.2, .5, a) * hull, k));
 }
 `
     : ''
@@ -815,14 +844,18 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       gr = mix(gr, fc, litter * leafy * .95);${
         ASH
           ? `
-      // The ash forest's floor is a picture where the litter lies (photo.js), near and far: taken twice, the
-      // second time turned and larger, and the two swapped by a slow noise, so its repeat does not show
+      // The ash forest's floor is a picture where the litter lies (photo.js), near and far: two pictures of the
+      // same floor, the second laid turned by 19 degrees (.946, .326), swapped by a slow noise, so neither's repeat
+      // shows
       {
-        let q2 = vec2f(pFloor.x * .8 - pFloor.y * .6, pFloor.x * .6 + pFloor.y * .8) * .61 + .37;
-        let g2x = vec2f(pFx.x * .8 - pFx.y * .6, pFx.x * .6 + pFx.y * .8) * .61; let g2y = vec2f(pFy.x * .8 - pFy.y * .6, pFy.x * .6 + pFy.y * .8) * .61;
+        let q2 = vec2f(pFloor.x * .946 - pFloor.y * .326, pFloor.x * .326 + pFloor.y * .946) + .37;
+        let g2x = vec2f(pFx.x * .946 - pFx.y * .326, pFx.x * .326 + pFx.y * .946); let g2y = vec2f(pFy.x * .946 - pFy.y * .326, pFy.x * .326 + pFy.y * .946);
         let sw2 = ss(.4, .6, A.c);
-        litT = mix(textureSampleGrad(tPh, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tPh, sR, q2, 3, g2x, g2y).rgb, sw2);
-        let lr = mix(textureSampleGrad(tRl, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tRl, sR, q2, 3, g2x, g2y).rgb, sw2);
+        litT = mix(textureSampleGrad(tPh, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tPh, sR, q2, 4, g2x, g2y).rgb, sw2);
+        var lr2 = textureSampleGrad(tRl, sR, q2, 4, g2x, g2y).rgb;
+        // (the second picture's slopes are turned with it: back into the world's x and z)
+        lr2 = vec3f(.5 + (lr2.r - .5) * .946 + (lr2.g - .5) * .326, .5 - (lr2.r - .5) * .326 + (lr2.g - .5) * .946, lr2.b);
+        let lr = mix(textureSampleGrad(tRl, sR, pFloor, 3, pFx, pFy).rgb, lr2, sw2);
         let lw = sat(lk * 2.5);
         gr = mix(gr, litT * (.8 + .4 * C.h), lw * .92);
         texN = vec3f(lr.r * 2. - 1., 0., lr.g * 2. - 1.) * 1.3 * lw * ss(30., 6., dist);
@@ -1347,13 +1380,13 @@ fn typeOf(ty: i32, s1: f32, s2: f32) -> TY {
     case 16 { o.col = vec3f(.62 + .3 * s1); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .9; o.fls = 1.3; o.twk = 1.2; o.crk = vec2f(0., .4); }
     // (17 a tree fern's frond, a dead one a dull brown; 19 and 20 the two sides of one folded along its stalk, FOLD;
     // 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
-    case 17, 19, 20 { o.col = mix(mix(vec3f(.56, .60, .50), vec3f(.88, .90, .74), s1), vec3f(.66, .50, .36), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
+    case 17, 19, 20 { o.col = mix(mix(vec3f(.62, .64, .60), vec3f(.96, .96, .88), s1), vec3f(.78, .74, .70), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
     case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
     case 8 { o.col = mix(vec3f(.21, .16, .11), vec3f(.46, .43, .36), step(.75, s1)); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
         : `case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
     }
     default { o.col = folC(4, s1, s2); o.shp = vec2f(.8, .4); o.wav = .5; o.pat = 2.; o.ser = 12.; o.kind = 4.; o.crk = vec2f(1., .3); o.grow = 1.; }
-  }${ASH ? "\n  // (the ash forest's fern: its picture's green; a dead one shows the dead frond's picture, STRIP_AT)\n  if (ty == 2) { o.col = mix(mix(vec3f(.56, .60, .50), vec3f(.88, .90, .74), s1), vec3f(.66, .50, .36), step(.92, s2)); }" : ''}
+  }${ASH ? "\n  // (the ash forest's fern: its picture's green; a dead one shows the dead frond's picture, STRIP_AT)\n  if (ty == 2) { o.col = mix(mix(vec3f(.62, .64, .60), vec3f(.96, .96, .88), s1), vec3f(.78, .74, .70), step(.92, s2)); }" : ''}
   return o;
 }
 // A card's middle line at v (0 its root, 1 its tip) and its frame there: T0 along it, S across it, N2 out of its
@@ -1690,7 +1723,10 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
     let kd = i32(i.pr.w + .5);
     ${
       ASH
-        ? `if (kd >= 8 && i.pr.z < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3), ff); } else {
+        ? `if (kd >= 8 && i.pr.z < 1.5) {
+      base = sprayC(tx.rgb, kd, i.sd, i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3), ff);
+      cut = sprayCut(tx.a, alod, kd, i.pr.z, auv * ${ATLAS}., i.sd.y);
+    } else {
     `
         : ''
     }if (${LEAFY}) {
@@ -1708,9 +1744,11 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
     ASH
       ? `
   // (a strip's cut-out: its picture's colour, times the card's own cast; paler and duller from the other side)
+  // (a leaflet is rounded, and a flat picture of it is not: darker toward its edge and the crease between it and
+  // the next, by how deep inside the outline the texel is, which is what the alpha holds)
   if (pat == 8) {
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
-    base = tx.rgb * i.col;
+    base = tx.rgb * i.col * mix(.55, 1.3, ss(.5, .9, tx.a));
     if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; }
   }`
       : ''
@@ -1860,8 +1898,8 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
     let kd = i32(i.pr.z + .5);
     ${
       ASH
-        ? `if (strip) { base = tx.rgb * i.col; if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; } }
-    else if (kd >= 8 && i.pr.x < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.pr.w, ff); } else {
+        ? `if (strip) { base = tx.rgb * i.col * mix(.55, 1.3, ss(.5, .9, tx.a)); if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; } }
+    else if (kd >= 8 && i.pr.x < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.pr.w, ff); cut = sprayCut(tx.a, alod, kd, i.pr.x, i.auv * ${ATLAS}., i.sd.y); } else {
     `
         : ''
     }if (${LEAFY}) {

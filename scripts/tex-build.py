@@ -45,15 +45,16 @@ TILES = {
     'bark-ash-stocking': 1.6,
     'bark-treefern': 1.8,
     'ground-litter': 1.2,
+    'ground-litter-2': 1.2,
 }
 # The sprays: the cell of the atlas's first layer each fills (photo.js SPRAY_CELLS, atlas.js) and the edge of its
 # source its cut stem is at. CELL: a cell's texels in the sheet (the atlas at 1024: a quarter of it)
 SPRAYS = {
     'spray-shrub': (10, 'bottom'),
-    'spray-wattle': (11, 'bottom'),
+    'spray-wattle-leaves': (11, 'bottom'),
     'spray-gum': (12, 'top'),
     'spray-gum-2': (13, 'top'),
-    'spray-wattle-2': (14, 'bottom'),
+    'spray-wattle': (14, 'bottom'),
     'spray-shrub-2': (15, 'bottom'),
 }
 CELL = 256
@@ -65,18 +66,22 @@ STRIPS = {
     'frond-treefern-dead': (1, 'bottom'),
     'frond-ground': (1, 'bottom'),
     'bark-ribbons': (4, 'top'),
+    'frond-ground-2': (1, 'bottom'),
 }
 STRIP_W, STRIP_H = 512, 2048
 # An outline's distance field holds this share of a cell's (or a strip's) width each side of it: 12 texels of a
 # 256-texel cell, atlas.js R0 (scene.js halves the sheet at Low, and atlas.js its R0 for these cells with it)
 BAND = 12 / 256
-# The mean colour (linear) a plant's cut-outs are brought to, whatever their pictures' exposure and cast: a
-# picture gives the structure, this the palette, so two takes of a plant agree. A name not here keeps its own
+# how much of a texel a cut-out must cover for the texel's colour to be taken as the plant's own
+SURE = 0.7
+# How bright (linear, the eye's weighting) a plant's cut-outs are made, whatever their pictures' exposure: every
+# channel times the same, so the picture keeps its own hue. Two takes of a plant then agree, and the leaf shaders
+# (sprayC, typeOf's strips) can take one brightness for granted. A name not here keeps its own
 TONE = {
-    'spray-gum': (0.19, 0.24, 0.075),
-    'spray-shrub': (0.14, 0.22, 0.065),
-    'frond-treefern': (0.15, 0.26, 0.065),
-    'frond-ground': (0.14, 0.25, 0.06),
+    'spray-gum': 0.20,
+    'spray-shrub': 0.17,
+    'frond-treefern': 0.20,
+    'frond-ground': 0.19,
 }
 
 
@@ -195,7 +200,7 @@ def load_cut(path):
 def bleed(rgb, a):
     """Colour carried out from well inside the outline over its fringe and everything beyond: a pyramid whose every
     level fills the holes of the finer one."""
-    sure = (a >= 0.85).astype(np.float32)
+    sure = (a >= SURE).astype(np.float32)
     levels = [(rgb * sure[..., None], sure)]
     while min(levels[-1][1].shape) > 1:
         c, w = levels[-1]
@@ -281,12 +286,12 @@ def cut_source(name):
 
 
 def toned(rgb, a, name):
-    """The picture at its plant's mean colour (TONE): each channel times what takes the leaves' mean there."""
+    """The picture at its plant's brightness (TONE): every channel times what takes the leaves' mean there."""
     want = TONE.get(name[:-2] if name.endswith('-2') else name)
     if want is None:
         return rgb
     lin = rgb**2.2
-    return np.clip(lin * (np.array(want, np.float32) / lin[a >= 0.85].mean(0)), 0, 1) ** (1 / 2.2)
+    return np.clip(lin * (want / (lin[a >= SURE].mean(0) @ np.array([0.2126, 0.7152, 0.0722], np.float32))), 0, 1) ** (1 / 2.2)
 
 
 def grey(a):
@@ -311,7 +316,7 @@ def build_sprays():
         wide, tall = reach(piece)
         scale = min(big * 0.43 / wide, big * 0.915 / tall)  # (in its proportions, clear of the cell's edges)
         rgb, a = place(piece, big, big, scale, scale, 0.035)
-        mean = (rgb[a >= 0.85] ** 2.2).mean(0)
+        mean = (rgb[a >= SURE] ** 2.2).mean(0)
         y, x = (cell // 4) * CELL, (cell % 4) * CELL
         sheet[y : y + CELL, x : x + CELL] = np.asarray(colour(bleed(rgb, a)).resize((CELL, CELL), Image.LANCZOS), np.float32) / 255
         cut[y : y + CELL, x : x + CELL] = outline(a, round(BAND * CELL))
@@ -352,7 +357,7 @@ def build_strip(name):
     rgb = np.concatenate([c for c, _ in cols], axis=1)
     a = np.concatenate([m for _, m in cols], axis=1)
     wide = (bw / sx) / (bh / sy)  # one piece's box, its width to its length, as the source lies
-    mean = (rgb[a >= 0.85] ** 2.2).mean(0)
+    mean = (rgb[a >= SURE] ** 2.2).mean(0)
     q, size = save(colour(bleed(rgb, a)).resize((STRIP_W, STRIP_H), Image.LANCZOS), os.path.join(OUT, f'{name}.webp'))
     cq, csize = save(grey(outline(a, round(BAND * STRIP_W))), os.path.join(OUT, f'{name}-cut.webp'))
     print(
