@@ -30,6 +30,7 @@ summary: |-
   - src/scene/world.js: the generator: trail, paths, streams, trees, plants, props, crossings, lake.
   - src/scene/quality.js: the tiers and their settings, the tier choice, the start guard.
   - src/scene/biome.js: which forest is built, known before the scene's modules load. What differs reads ASH: branches in world.js (gum, wattle, treeFern, the planting mix), shader text left in or out in shaders.js and atlas.js, so north's shaders stay the text they were.
+  - src/scene/photo.js with public/assets/tex/*.webp: the ash forest's photographed surfaces (bark, the floor), a colour and a relief each, loaded by scene.js into two texture arrays; shaders.js wraps a bark round its trunk by angle and height and lays the floor by the world's x and z. scripts/tex-build.py (not shipped) makes them from art/src (not shipped), or paints a stand-in where a picture is missing: docs/art-brief.md lists the pictures wanted and their prompts.
   - scripts/shots.cjs (not shipped): stills at fixed views with the weather and clock held, and a fingerprint of everything a load hands the GPU. scripts/north-v13.json: the fingerprint north must keep.
   - atlas.js, sprigs.js: foliage pictures and near sub-cards. water.js: streams. math.js: noise, random streams.
   - birds.js, deer.js; sounds.js, audio.js.
@@ -39,6 +40,8 @@ summary: |-
   ### GOTCHAS
   - After a change to anything both forests share, run scripts/shots.cjs --biome north and compare its fingerprint and atlas with scripts/north-v13.json (the stills differ only by the leaves in the air). A new kind of tree, leaf or bark goes behind ASH.
   - A card's type, hue, seed and bend are bytes (world.js pack): a value over 1 wraps round. The ash forest's far pictures are numbered over 16 for that reason.
+  - A photographed bark's trunk carries in its instance's texture scale (m.z) how many times the picture goes round it, a whole number (photo.js wraps); its stocking's height follows the same number. Derivatives for the wrap are taken outside every branch, the texture read with them inside: WGSL allows no other order.
+  - The ash forest's limb store holds tree fern fronds too (type 17): its strips have seven rows there, three in the north (scene.js LIMB_ROWS).
   - Desktop is the same tik on a landscape screen: at a desk (a mouse that hovers) the keys walk (keys.ts) and a click captures the mouse to look, where the frame allows it. Nothing here was measured on a real GPU or phone: stills were drawn in software.
   - Judge every change at Low on a phone first (reference: an Adreno 6xx Android). A desktop hides the problems.
   - No GPU job at load may run long: one 2 s job made Android drop the device. Bake in small pieces, each submitted and awaited, as the atlas tiles do.

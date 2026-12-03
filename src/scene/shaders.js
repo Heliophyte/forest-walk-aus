@@ -19,6 +19,7 @@ import { DEER_WGSL } from './deer.js';
 import { SN } from './water.js';
 import { LIMB_TIPS, PICS, SLOTS, STEM_B, STEM_T, STEM_W } from './sprigs.js';
 import { ASH } from './biome.js';
+import { TILE_M } from './photo.js';
 
 // What the ash forest's leaf kinds add to the leaf shaders (biome.js; 8 a gum, 9 a wattle, 10 a shrub or a herb), as
 // WGSL: the atlas cell
@@ -374,7 +375,11 @@ export const S_B =
 @group(0) @binding(8) var tM: texture_2d<f32>;
 @group(0) @binding(9) var tS: texture_2d<f32>;
 @group(0) @binding(10) var tC: texture_2d<f32>;
-@group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)
+@group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)${
+    ASH
+      ? "\n// the ash forest's photographed surfaces (photo.js): colour, already linear, and relief\n@group(0) @binding(13) var tPh: texture_2d_array<f32>;\n@group(0) @binding(14) var tRl: texture_2d_array<f32>;"
+      : ''
+  }
 fn shUV(p: vec3f) -> vec3f { let s = g.sm * vec4f(p, 1.); return vec3f(s.x * .5 + .5, .5 - s.y * .5, s.z - .0006); }
 fn shadow1(p: vec3f) -> f32 { let s = shUV(p); return textureSampleCompareLevel(tSh, sS, s.xy, s.z); }
 // shadow1 for vertex shaders: a plain read and compare. Safari's Metal output fails to build a vertex shader
@@ -636,7 +641,14 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   let mat = i32(i.m.x + .5); let sd = i.m.y; let fl_ = select(-1., 1., ff);
   let on = normalize(i.on) * fl_; let n0 = normalize(i.n) * fl_;
   let dist = select(length(i.wp - g.cam.xyz), 20., bake);
-  let ts = select(1., i.m.z, mat >= 2);
+  ${
+    ASH
+      ? `// (a photographed bark, a gum's or a tree fern's: its instance carries in m.z how many times its picture goes
+  // round the trunk, not a scale for the detail texture)
+  let photoBark = mat == 2 && (i32(sd) == 7 || i32(sd) == 10);
+  let ts = select(1., i.m.z, mat >= 2 && !photoBark);`
+      : 'let ts = select(1., i.m.z, mat >= 2);'
+  }
   // four scales of the detail texture; the finest (F) only shows within a few metres, on the ground, rock and bark
   let A = tri(i.op, on, .1 * ts); let B = tri(i.op, on, .43 * ts); let C = tri(i.op, on, 1.9 * ts); let F = tri(i.op, on, 6.7 * ts); let fk = ss(10., 1.5, dist) * f32(mat <= 2);
   // lp: the place on the mesh, scaled, without the seed's offset. Wd: streaks running along y (bark furrows, wood grain)
@@ -645,6 +657,21 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   let Wh = textureSample(tD, sR, vec2f((lp.x + lp.z) * .22, lp.y * 1.1)); // marks running round a trunk (birch)
   let big = textureSample(tD, sR, i.op.xz * .013 + i.op.y * .021).a;
   let big2 = textureSample(tD, sR, i.op.zx * .031 + i.op.y * .043 + .37).a;
+  ${
+    ASH
+      ? `// (for the photographed barks: the angle round a trunk's axis and its slopes across the screen, taken here,
+  // outside any branch. Where the angle wraps round, the slopes of the same angle counted from the other side
+  // are taken, so no line of the smallest level shows down the trunk)
+  let pAng = atan2(lp.z, lp.x) / TAU; let pUa = fract(pAng + .5); let pUb = fract(pAng);
+  let pFlip = fwidth(pUa) > fwidth(pUb);
+  let pDu = vec2f(select(dpdx(pUa), dpdx(pUb), pFlip), select(dpdy(pUa), dpdy(pUb), pFlip));
+  let pDv = vec2f(dpdx(lp.y), dpdy(lp.y));
+  // (and for the photographed floor, laid flat by the world's x and z)
+  let pFloor = i.wp.xz / ${f(TILE_M[3])}; let pFx = dpdx(pFloor); let pFy = dpdy(pFloor);
+  var texN = vec3f(0.); // a photographed surface's own relief, in the mesh's frame
+  var litT = vec3f(0.); // the photographed litter here`
+      : ''
+  }
   let gm = textureSample(tM, sC, i.wp.xz / ${MAPW} + .5);
   // The running water here: under: below its surface; damp: the wet line just over it, on the ground and on
   // whatever stands in the water; shore: the strip along the water's edge where stones and gravel lie bare
@@ -742,7 +769,23 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);${LITTER}
       let litter = sat(lk * 2.5) * nearF;
       gr = mix(gr, vec3f(.045, .032, .024), litter * (1. - leafy) * .75);
-      gr = mix(gr, fc, litter * leafy * .95);
+      gr = mix(gr, fc, litter * leafy * .95);${
+        ASH
+          ? `
+      // The ash forest's floor is a picture where the litter lies (photo.js), near and far: taken twice, the
+      // second time turned and larger, and the two swapped by a slow noise, so its repeat does not show
+      {
+        let q2 = vec2f(pFloor.x * .8 - pFloor.y * .6, pFloor.x * .6 + pFloor.y * .8) * .61 + .37;
+        let g2x = vec2f(pFx.x * .8 - pFx.y * .6, pFx.x * .6 + pFx.y * .8) * .61; let g2y = vec2f(pFy.x * .8 - pFy.y * .6, pFy.x * .6 + pFy.y * .8) * .61;
+        let sw2 = ss(.4, .6, A.c);
+        litT = mix(textureSampleGrad(tPh, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tPh, sR, q2, 3, g2x, g2y).rgb, sw2);
+        let lr = mix(textureSampleGrad(tRl, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tRl, sR, q2, 3, g2x, g2y).rgb, sw2);
+        let lw = sat(lk * 2.5);
+        gr = mix(gr, litT * (.8 + .4 * C.h), lw * .92);
+        texN = vec3f(lr.r * 2. - 1., 0., lr.g * 2. - 1.) * 1.3 * lw * ss(30., 6., dist);
+      }`
+          : ''
+      }
       let turf = mix(vec3f(.20, .22, .04), vec3f(.36, .30, .07), B.c) * (.5 + .8 * C.h);
       // (in patches near the walker, all of it further off: where the blades thin out and end, the ground under
       // them is already their colour, so no line shows)
@@ -778,7 +821,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       dirt = mix(dirt, vec3f(.34, .18, .07), ss(.62, .72, F.c * .5 + C.c * .5) * fk * .45);
       dirt = mix(dirt, vec3f(.09, .06, .04) * (.7 + .6 * C.h), root * .85);
       // the leaf-covered make: buried in leaves, the earth showing only in the gaps
-      let leaves = mix(vec3f(.045, .032, .024), fc, mix(.75, leafy, nearF));
+      ${ASH ? 'let leaves = litT * (.8 + .4 * C.h);' : 'let leaves = mix(vec3f(.045, .032, .024), fc, mix(.75, leafy, nearF));'}
       let worn = mix(mix(vec3f(.15, .25, .045), vec3f(.33, .38, .08), B.c) * (.55 + .8 * C.h), dirt, rut * .9);
       var path = gravel * isGravel + dirt * isDirt + leaves * max(1. - abs(mk - 2.), 0.) + worn * g3;
       // on the dirt track: dark wet patches, in the middle of some a shallow puddle; moss creeping in from the
@@ -836,18 +879,38 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     // above, cream streaked grey-green, tan where a strip has lately peeled; 10 a tree fern's trunk, dark fibre)
     var gumK = 0.;
     if (kind == 7) {
-      gumK = ss(.25, .6, (lp.y - 4.5) / 6. + (big2 - .5) * 1.1 + (Wd.b - .5) * .5);
+      // (the stocking reaches higher on a thicker trunk: the picture's wraps, m.z, stand for its girth)
+      gumK = ss(.25, .6, (lp.y - 1.5 - 1.6 * i.m.z) / 6. + (big2 - .5) * 1.1 + (Wd.b - .5) * .5);
       let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + big2 * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + big * .5));
       bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
     }
-    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }`
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }
+    // The photographed barks (photo.js) over those: wrapped round the trunk, across by the angle a whole number
+    // of times (m.z, world.js), up by the height. A gum's two barks join where gumK says, the rough one's ridges
+    // reaching further up than its furrows. Its relief as the picture lies: red falls to the right (round the
+    // trunk), green falls downward
+    if (photoBark) {
+      let ply = select(0, 2, kind == 10); let tm = select(${f(TILE_M[0])}, ${f(TILE_M[2])}, kind == 10);
+      let uv = vec2f(pAng * i.m.z, -lp.y / tm);
+      let gx = vec2f(pDu.x * i.m.z, -pDv.x / tm); let gy = vec2f(pDu.y * i.m.z, -pDv.y / tm);
+      var pc = textureSampleGrad(tPh, sR, uv, ply, gx, gy).rgb; var pr = textureSampleGrad(tRl, sR, uv, ply, gx, gy).rgb;
+      if (kind == 7) {
+        let rc = textureSampleGrad(tPh, sR, uv, 1, gx, gy).rgb; let rr = textureSampleGrad(tRl, sR, uv, 1, gx, gy).rgb;
+        let k = ss(.35, .65, gumK + (.5 - rr.b) * .6);
+        pc = mix(rc, pc, k); pr = mix(rr, pr, k);
+      }
+      bk = pc;
+      let aro = normalize(cross(on, vec3f(0., 1., 0.)) + vec3f(1e-5, 0., 0.));
+      texN = (aro * (pr.r * 2. - 1.) - vec3f(0., 1., 0.) * (pr.g * 2. - 1.)) * 1.5 * ss(45., 10., dist);
+      vao = .62 + .5 * pr.b;
+    }`
         : ''
     }
-    alb = bk * (.6 + .6 * B.h) * mix(1., .6 + .8 * F.h, fk);
+    alb = bk * (.6 + .6 * B.h) * mix(1., .6 + .8 * F.h, fk);${ASH ? '\n    if (photoBark) { alb = bk * (.85 + .3 * B.h); }' : ''}
     // a fallen log has shed its bark in plates: bare grey wood shows between them
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.h), ss(.44, .52, big2 * .55 + B.c * .5) * isLog);
-    grain = 3.2 * f32(kind != 3)${ASH ? ' * (1. - .85 * gumK)' : ''};
+    grain = 3.2 * f32(kind != 3)${ASH ? ' * (1. - .85 * gumK) * f32(!photoBark)' : ''};
     // Moss: on a standing trunk's foot, more on the side away from the sun and thinning out by 3 m up, in
     // patches; on whatever faces up (a log's back); none on birch. The bark shows everywhere else
     let shady = .3 + .7 * ss(.3, -.5, dot(normalize(n0.xz + vec2f(1e-4)), normalize(g.sun.xz)));
@@ -858,7 +921,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     // cut and broken wood (aux under .3) is pale; the inside of a hollow log or stump (aux near 0) dark and rotten
     alb = mix(alb, vec3f(.50, .40, .26) * (.6 + .5 * C.h), ss(.3, .2, abs(i.ao)));
     alb = mix(alb, vec3f(.05, .03, .02), ss(.11, .03, abs(i.ao)) * f32(kind >= 8));
-    gloss = .12; bump = 1.2${ASH ? ' * (1. - .7 * gumK)' : ''};
+    gloss = .12; bump = 1.2${ASH ? ' * (1. - .7 * gumK) * select(1., .3, photoBark)' : ''};
   } else if (mat == 3) {
     // Timber left out of doors (world.js woodwork): each piece carries in aux its own shade and the way its grain
     // runs. Silver grey where the sky sees it and browner where it is sheltered, split along the grain, its end
@@ -923,7 +986,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   // raindrops' rings on the standing water (near the walker: further off they are finer than a pixel)
   var rg = vec3f(0.);
   if (film * g.wx.z > .01 && dist < 14. && !bake) { rg = rings(i.wp.xz * 3.6, g.cam.w) * (film * sat(g.wx.z * 2.5) * ss(14., 6., dist)); }
-  let N = normalize(qrot(i.q, normalize(on + (A.n * .85 * (1. - .85 * onPath) + B.n * .65 * (1. - .85 * pathMid) + C.n * .45 * (1. - .6 * pathMid) * ss(60., 12., dist) + F.n * (.5 + .3 * onPath) * fk) * bump + vec3f(.8, sgro, .35) * vec3f(rip, 1., rip) + vec3f(rg.x, 0., rg.y) * 1.6 + vec3f(Wd.r - .5, 0., Wd.g - .5) * grain)));
+  let N = normalize(qrot(i.q, normalize(on + (A.n * .85 * (1. - .85 * onPath) + B.n * .65 * (1. - .85 * pathMid) + C.n * .45 * (1. - .6 * pathMid) * ss(60., 12., dist) + F.n * (.5 + .3 * onPath) * fk) * bump + vec3f(.8, sgro, .35) * vec3f(rip, 1., rip) + vec3f(rg.x, 0., rg.y) * 1.6 + vec3f(Wd.r - .5, 0., Wd.g - .5) * grain${ASH ? ' + texN' : ''})));
   let L = g.sun.xyz; let V = select(normalize(g.cam.xyz - i.wp), vec3f(0., 1., 0.), bake);
   let ao = (sat((v1.r - .5) * 8.) * .55 + sat((v2.r - .5) * 2.7) * .45) * vao * ss(.12, .6, hgt);
   let sh9 = shadow9(i.wp + n0 * .1 + L * .12);
@@ -1026,7 +1089,13 @@ fn low(o: VO) -> VL {
     alb *= 1. - .4 * herbs * (1. - herby);
     let litter = max(n.r, n.a) * nearF;
     alb = mix(alb, vec3f(.045, .032, .024), litter * (1. - leafy) * .75);
-    alb = mix(alb, fc, litter * leafy * .95);
+    alb = mix(alb, fc, litter * leafy * .95);${
+      ASH
+        ? '\n    // (the photographed litter, as fs has it near the walker: the bake holds it further off)\n    alb = mix(alb, textureSampleLevel(tPh, sR, wp / ' +
+          f(TILE_M[3]) +
+          ', 3, log2(max(dist * .5, 1.))).rgb * (.8 + .4 * F), litter * .92);'
+        : ''
+    }
     let ga = stoneAt(wp * 13.); let gb = stoneAt(vec2f(wp.x * .8 - wp.y * .6, wp.x * .6 + wp.y * .8) * 31. + 3.7);
     let gs = select(gb, ga, ga.x * step(.62, ga.y) > .5);
     let stones = max(ga.x * step(.62, ga.y), gb.x * step(.5, gb.y));
@@ -1067,7 +1136,7 @@ fn low(o: VO) -> VL {
   return l;
 }
 @fragment fn fsO(l: VL, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let mat = i32(l.m.x + .5); let sd = l.m.y; let ts = select(1., l.m.z, mat >= 2); let fl_ = select(-1., 1., ff);
+  let mat = i32(l.m.x + .5); let sd = l.m.y; let ts = select(1., l.m.z, mat >= 2${ASH ? ' && !(mat == 2 && (i32(l.m.y) == 7 || i32(l.m.y) == 10))' : ''}); let fl_ = select(-1., 1., ff);
   let on = normalize(l.on) * fl_; let n0 = normalize(l.n) * fl_; let dist = length(l.wp - g.cam.xyz);
   let lp = l.op - sd * 37.;
   // the detail texture on the face's main plane at two of fs's scales (B, C), and its streaks along y (Wd)
@@ -1099,15 +1168,24 @@ fn low(o: VO) -> VL {
     ${
       ASH
         ? `// (the ash forest's gum and tree fern, as fs has them)
+    var gumK = 0.;
     if (kind == 7) {
-      let gumK = ss(.25, .6, (lp.y - 4.5) / 6. + (B.a - .5) * 1.1 + (Wd.b - .5) * .5);
+      gumK = ss(.25, .6, (lp.y - 1.5 - 1.6 * l.m.z) / 6. + (B.a - .5) * 1.1 + (Wd.b - .5) * .5);
       let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + B.a * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + C.a * .5));
       bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
     }
-    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }`
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }
+    // (the photographed barks, their colour only, at the level the distance asks for)
+    let photoBark = kind == 7 || kind == 10;
+    if (photoBark) {
+      let ply = select(0, 2, kind == 10); let tm = select(${f(TILE_M[0])}, ${f(TILE_M[2])}, kind == 10);
+      let uv = vec2f(atan2(lp.z, lp.x) / TAU * l.m.z, -lp.y / tm); let lod = log2(max(dist * .6, 1.));
+      bk = textureSampleLevel(tPh, sR, uv, ply, lod).rgb;
+      if (kind == 7) { bk = mix(textureSampleLevel(tPh, sR, uv, 1, lod).rgb, bk, gumK); }
+    }`
         : ''
     }
-    alb = bk * (.6 + .6 * B.b);
+    alb = bk * (.6 + .6 * B.b);${ASH ? '\n    if (photoBark) { alb = bk * (.85 + .3 * B.b); }' : ''}
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.b), ss(.44, .52, B.a * .55 + C.a * .5) * isLog);
     let patchy = select(ss(.44, .62, B.a * .5 + C.a * .5), ss(.3, .44, B.a * .45 + C.a * .55), kind == 8);

@@ -139,6 +139,8 @@ import {
 } from './audio.js';
 import { bakeSounds, SURFACES } from './sounds.js';
 import { makeDeer } from './deer.js';
+import { ASH } from './biome.js';
+import { LAYERS, photoUrl } from './photo.js';
 import {
   FIRST_JAY_AT,
   JAY_SPACING,
@@ -440,6 +442,20 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_SRC,
     mipLevelCount: ATLAS_MIPS,
   });
+  // The ash forest's photographed surfaces (photo.js): colour and relief, a layer to a picture, filled from their
+  // files during the load (below, after the atlas). The colour is read through an sRGB view, so the shaders get it
+  // linear. 1024 texels across on High, half below it; the relief half of that again
+  const PHOTO_PX = HIGH ? 1024 : 512,
+    photoTex = (px, srgb) =>
+      device.createTexture({
+        size: [px, px, LAYERS.length],
+        format: 'rgba8unorm',
+        viewFormats: srgb ? ['rgba8unorm-srgb'] : [],
+        usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_DST,
+        mipLevelCount: Math.log2(px) + 1,
+      }),
+    tPhoto = ASH ? photoTex(PHOTO_PX, true) : null,
+    tRelief = ASH ? photoTex(PHOTO_PX / 2, false) : null;
 
   // the scene's uniforms (struct G in shaders.js): two matrices and seventeen vec4, for the view and for the shadow
   // pass
@@ -471,6 +487,14 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       { binding: 10, visibility: VF, texture: {} },
       { binding: 11, visibility: VF, texture: { viewDimension: '2d-array' } },
       { binding: 12, visibility: SS.VERTEX, buffer: {} },
+      // (the ash forest's photographed surfaces)
+      ...(ASH
+        ? [13, 14].map((binding) => ({
+            binding,
+            visibility: SS.FRAGMENT,
+            texture: { viewDimension: '2d-array' },
+          }))
+        : []),
     ],
   });
   const mkBG0 = (u, sh) =>
@@ -490,6 +514,21 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         { binding: 10, resource: tContact.createView() },
         { binding: 11, resource: tAtlas.createView({ dimension: '2d-array' }) },
         { binding: 12, resource: { buffer: uboLay } },
+        ...(ASH
+          ? [
+              {
+                binding: 13,
+                resource: tPhoto.createView({
+                  dimension: '2d-array',
+                  format: 'rgba8unorm-srgb',
+                }),
+              },
+              {
+                binding: 14,
+                resource: tRelief.createView({ dimension: '2d-array' }),
+              },
+            ]
+          : []),
       ],
     });
   const bg0 = mkBG0(ubo, tShadow),
@@ -667,6 +706,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // and the shrubs' cards by distances that follow the fog (STORE 1 and 2, lodNow), the ground's plants by their
   // own (PD1, PD2) and ending at PLANT_END
   const PLANT_END = ULTRA ? 60 : HIGH ? 46 : 38;
+  // rows of vertices along a limb's strip: three for a straight limb, seven where fronds are filed with them
+  const LIMB_ROWS = ASH ? 7 : 3;
   const THIN_TREE = { STORE: 1, K0: 1.25, KMIN: 0.25 },
     THIN_SHRUB = { STORE: 2, K0: 1.25, KMIN: 0.25 },
     THIN_SMALL = { FAR: PLANT_END, PD1: 6, PD2: 28, K0: 1, KMIN: 0.15 };
@@ -686,9 +727,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       strip: true,
       constants: { ROWS: 3, ...THIN_SMALL },
     }),
+    // (the ash forest's limb store holds its tree ferns' fronds too, which arch right over: rows enough to curve)
     pLeafLAsk = leafPipe('vs', 'vsL', {
       strip: true,
-      constants: { ROWS: 3, ...THIN_TREE },
+      constants: { ROWS: LIMB_ROWS, ...THIN_TREE },
     });
   const pLeafMAsk = leafPipe('vsN', 'vsNL', { constants: THIN_TREE }),
     pLeafMSAsk = leafPipe('vsN', 'vsNL', { constants: THIN_SHRUB });
@@ -2058,6 +2100,49 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     }
     atlasMs = performance.now() - t0;
   }
+  // The photographed surfaces: one picture at a time, decoded to the size this tier holds, copied into its layer
+  // and given its small levels, each a piece of its own (the RULE above)
+  if (ASH)
+    for (const [tex, relief] of [
+      [tPhoto, false],
+      [tRelief, true],
+    ])
+      for (let l = 0; l < LAYERS.length; l++) {
+        const got = await fetch(photoUrl(LAYERS[l], relief));
+        if (!got.ok) throw new Error(`The picture ${LAYERS[l]} did not load`);
+        const picture = await createImageBitmap(await got.blob(), {
+          resizeWidth: tex.width,
+          resizeHeight: tex.height,
+          resizeQuality: 'high',
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'none',
+        });
+        Q.copyExternalImageToTexture(
+          { source: picture },
+          { texture: tex, origin: [0, 0, l] },
+          [tex.width, tex.height],
+        );
+        picture.close();
+        const level = (mip) =>
+          tex.createView({
+            dimension: '2d',
+            baseArrayLayer: l,
+            arrayLayerCount: 1,
+            baseMipLevel: mip,
+            mipLevelCount: 1,
+          });
+        const e = device.createCommandEncoder();
+        for (let mip = 1; mip < tex.mipLevelCount; mip++) {
+          const r = e.beginRenderPass({
+            colorAttachments: [colorAtt(level(mip), true)],
+          });
+          r.setPipeline(pMip8);
+          r.setBindGroup(0, blitBG(level(mip - 1)));
+          r.draw(3);
+          r.end();
+        }
+        await bakePiece('photo', e);
+      }
   {
     const m = mod(W_DETAIL, 'DETAIL'),
       [p] = await compiled([
@@ -2927,7 +3012,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     [pLeafMS, ibShrub, Wd.shrub, 2.5, 'near', 0, NEAR_D],
     [pLeafMS, ibShrub, Wd.shrub, 2.5, 12, NEAR_D, 'shrubF'],
     [pLeafMS, ibShrubF, Wd.shrubF, 2.5, 12, 'shrubF', 'shrub'],
-    [pLeafL, ibLimb, Wd.limb, REACH, 6, 0, 'limb', visNear],
+    [pLeafL, ibLimb, Wd.limb, REACH, LIMB_ROWS * 2, 0, 'limb', visNear],
     [pLeafS, ibSmall, Wd.small, 2.5, 6, 0, 'smallF'],
     [pLeafS, ibSmallF, Wd.smallF, 2.5, 6, 'smallF', 'smallL'],
     [pLeafS, ibSmallL, Wd.smallL, 2.5, 6, 'smallL', 'plant'],

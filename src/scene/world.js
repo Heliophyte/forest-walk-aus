@@ -3,6 +3,7 @@
 // stores sorted by culling cell), and the procedural meshes. scene.js calls it. Each part seeds the random stream
 // (rseed): a part that draws more or fewer numbers moves everything drawn after it up to the next rseed.
 import { ASH } from './biome.js';
+import { wraps } from './photo.js';
 import { HIGH, NEAR_D, THIN } from './quality.js';
 import {
   abs,
@@ -728,21 +729,24 @@ export function makeWorld(D, T) {
       rt = r0 * (1 - (0.85 * h) / H),
       bx = x + l[0] * h + cos(a) * rt,
       bz = z + l[1] * h + sin(a) * rt;
-    leaf(
-      big,
-      bx,
-      y + h,
-      bz,
-      len,
-      a,
-      tilt,
-      len * 0.62,
-      h,
-      13,
-      0.5,
-      hash(7),
-      bend,
-    );
+    // (in the ash forest a bare stub of a limb, type 8, filed with the limbs: a conifer's dead branch has twigs)
+    if (ASH) leaf(limb, bx, y + h, bz, len, a, tilt, 0.07, h, 8, 0.5, hash(7), bend);
+    else
+      leaf(
+        big,
+        bx,
+        y + h,
+        bz,
+        len,
+        a,
+        tilt,
+        len * 0.62,
+        h,
+        13,
+        0.5,
+        hash(7),
+        bend,
+      );
     perches.push(bx, y + h, bz, len, a, tilt, bend, 1);
   };
   // the trunk's turn for a lean: tipped that way, spun about itself by chance
@@ -1286,7 +1290,18 @@ export function makeWorld(D, T) {
       sx = x + l[0] * bh,
       sy = y + bh,
       sz = z + l[1] * bh;
-    solid(4 + (giant ? 8 : 7), x, y - 0.5, z, H, tipped(l), 2, 7 + hue * 0.99);
+    // (its bark is a picture wrapped round it, so many times: photo.js)
+    solid(
+      4 + (giant ? 8 : 7),
+      x,
+      y - 0.5,
+      z,
+      H,
+      tipped(l),
+      2,
+      7 + hue * 0.99,
+      wraps(r0, 0),
+    );
     blocks.push(x, z, r0 * 1.5 + 0.15);
     screen(x, z, r0 * 2.4 + 0.3);
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
@@ -1509,62 +1524,75 @@ export function makeWorld(D, T) {
     );
     litter.push(x, z, rx * 1.4);
   };
-  // A tree fern: a thick dark trunk of matted roots (trunk 9), a crown of long fronds arching out from its top and
-  // drooping (type 17: a frond of its own, two and three times a ground fern's size), a few young ones standing in
-  // the middle of it, and a skirt of dead brown ones hanging down the trunk. Its fronds are strips: filed with the
-  // limbs, which are drawn as far as the trees are
+  // A tree fern (a Soft Tree Fern): a thick dark trunk of matted roots, flared at its foot (trunk 9; a short one's
+  // 10, as thick though half as tall), and a crown first of all: two dozen long fronds that leave the rim of its top
+  // steeply and arch right over under their own weight, their tips hanging (type 17, a frond of its own; the bend
+  // is the whole turn, W_LEAF curve), a few young ones standing in the middle, and a skirt of dead brown ones down
+  // the trunk. Its fronds are strips, filed with the limbs: drawn as far as the trees are, and with rows enough to
+  // curve (scene.js pLeafL in the ash forest)
   function treeFern(x, y, z, H = rr(1.2, 4.6)) {
-    const l = lean().map((v) => v * 1.5); // (many lean)
-    solid(4 + 9, x, y - 0.25, z, H, tipped(l), 2, 10 + rnd() * 0.99);
+    // (none where its fronds would reach over a path: leaf would cut them all away and leave a bare post)
+    if (trailD(x, z) - trailHalf(trailK(x, z)) < 2.6) return;
+    const l = lean().map((v) => v * 1.5), // (many lean)
+      short = H < 2.2,
+      r = H * (short ? 0.11 : 0.055); // its trunk's radius (meshTrunk 10, 9)
+    solid(
+      4 + (short ? 10 : 9),
+      x,
+      y - 0.25,
+      z,
+      H,
+      tipped(l),
+      2,
+      10 + rnd() * 0.99,
+      wraps(r, 2),
+    );
     // (one under 1 m, as on a log's back, is in nobody's way and screens nothing)
     if (H >= 1) {
       spots.young.push([x, y, z, H]);
-      blocks.push(x, z, H * 0.06 + 0.15);
+      blocks.push(x, z, r + 0.15);
       screen(x, z, 1.2);
     }
     const tx = x + l[0] * H,
-      ty = y + H - 0.1,
+      ty = y + H - 0.12,
       tz = z + l[1] * H,
-      n = 20 + ((rnd() * 8) | 0),
+      n = 18 + ((rnd() * 9) | 0),
       ph = rnd() * TAU,
-      size = min(1, 0.45 + H * 0.2); // (a small one's fronds are shorter)
-    for (let j = 0; j < n; j++) {
-      const up = j < 3,
-        L = (up ? rr(1.2, 2) : rr(2.1, 3.3)) * size;
+      size = min(1, 0.4 + H * 0.2); // (a small one's fronds are shorter)
+    // a frond from the rim of the trunk's top, heading a: len long, leaving at tilt from upright, turning over by
+    // `turn` radians along its length
+    const frond = (a, len, tilt, turn, dead) =>
       leaf(
         limb,
-        tx,
-        ty,
-        tz,
-        L,
-        ph + j * 2.4 + rr(-0.3, 0.3),
-        up ? rr(0.25, 0.6) : rr(0.75, 1.45),
-        L * rr(0.34, 0.44),
+        tx + cos(a) * r * 0.7,
+        ty - (dead ? 0.12 : 0),
+        tz + sin(a) * r * 0.7,
+        len,
+        a,
+        tilt,
+        len * rr(0.26, 0.32),
         H,
         17,
         rnd(),
-        rnd() * 0.9,
-        up ? rr(0.4, 0.5) : rr(0.52, 0.7),
+        dead ? 0.96 : rnd() * 0.9,
+        0.3 + turn / 3.4,
+      );
+    // (in two rings: the inner leaves steeper and turns less, so the crown is a bowl, not a wheel)
+    for (let j = 0; j < n; j++) {
+      const inner = j % 3 === 0;
+      frond(
+        ph + j * 2.4 + rr(-0.25, 0.25),
+        rr(2.3, 3.7) * size * (inner ? 0.85 : 1),
+        inner ? rr(0.3, 0.5) : rr(0.5, 0.85),
+        inner ? rr(0.7, 1.1) : rr(1.1, 1.75),
+        false,
       );
     }
+    for (let j = 0; j < 3; j++)
+      frond(rnd() * TAU, rr(0.9, 1.7) * size, rr(0.08, 0.25), rr(0.1, 0.5), false);
     for (let j = 4 + ((rnd() * 4) | 0); j > 0; j--) {
-      const L = min(rr(1.2, 2.2), H - 0.3);
-      if (L > 0.6)
-        leaf(
-          limb,
-          tx,
-          ty - 0.15,
-          tz,
-          L,
-          rnd() * TAU,
-          rr(2.5, 2.9),
-          L * 0.3,
-          H,
-          17,
-          rnd(),
-          0.96,
-          rr(0.3, 0.4),
-        );
+      const len = min(rr(1.3, 2.4), H - 0.25);
+      if (len > 0.6) frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true);
     }
   }
 
@@ -1673,7 +1701,34 @@ export function makeWorld(D, T) {
             sstep(0.35, 0.6, fbm(x * 0.05, 2, z * 0.05, 2)),
           )
     )
+    {
       cluster(x, y, z, 6 + ((rnd() * 6) | 0), 2, 0.7, 1.6, 0.3, 0.5, 1.3, 0.4);
+      // (the ash forest's floor is mostly fern, and in clumps: one or two more beside it)
+      if (ASH)
+        for (let j = (rnd() * 3) | 0; j > 0; j--) {
+          const a2 = rnd() * TAU,
+            d2 = rr(0.6, 1.5),
+            x2 = x + cos(a2) * d2,
+            z2 = z + sin(a2) * d2;
+          if (
+            clearOf(x2, z2, 1.5, trailHalf(trailK(x2, z2)) + 0.5, 0.35) &&
+            openAt(x2, z2) < 0.5
+          )
+            cluster(
+              x2,
+              gy(x2, z2),
+              z2,
+              5 + ((rnd() * 5) | 0),
+              2,
+              0.6,
+              1.4,
+              0.3,
+              0.5,
+              1.3,
+              0.4,
+            );
+        }
+    }
   }
 
   // ferns line the trail on both sides, as they do every path through these woods
@@ -3972,19 +4027,20 @@ export function meshLathe(prof, seg, lump, ribs = 0) {
 // How far up a gum its bole forks (meshTrunk 7 and 8, and where world.js gum begins its limbs)
 const GUM_BOLE = 0.62;
 // A tree's trunk, 1 tall (an instance scales it to the tree's height): 0 fir, 1 cedar, 2 maple, 3 birch, 4 oak, 5 a
-// dead snag, 6 a thin pole; in the ash forest also 7 a gum, 8 a giant gum, 9 a tree fern. One mesh for every distance, so a trunk never changes as the walker nears; its crown
+// dead snag, 6 a thin pole; in the ash forest also 7 a gum, 8 a giant gum, 9 a tree fern, 10 a short tree fern, as
+// thick at half the height. One mesh for every distance, so a trunk never changes as the walker nears; its crown
 // is leaf cards (and far off one picture, farT), a conifer's dead branches are cards too
 export function meshTrunk(kind) {
   rseed(300 + kind);
   const pole = kind === 6,
     gum = kind === 7 || kind === 8,
-    fern = kind === 9,
+    fern = kind === 9 || kind === 10,
     m = new Mesh(),
     sides = pole ? 5 : (HIGH ? 8 : 6) + (gum ? 2 : 0),
     bark = () => 1,
-    r0 = [0.021, 0.03, 0.022, 0.016, 0.026, 0.05, 0.011, 0.013, 0.022, 0.06][
-      kind
-    ];
+    r0 = [
+      0.021, 0.03, 0.022, 0.016, 0.026, 0.05, 0.011, 0.013, 0.022, 0.055, 0.11,
+    ][kind];
   if (gum) {
     // The ash forest's gum (7, a giant 8): a long clean bole on a swollen foot (a giant's buttressed wide), hardly
     // narrowing to its fork at GUM_BOLE, where a few limbs go steeply up (world.js gum carries them on as strips)
@@ -4029,11 +4085,12 @@ export function meshTrunk(kind) {
       : fern
         ? [0, 0.04, 0.3, 0.7, 0.93, 1]
         : [0, 0.015, 0.04, 0.1, 0.35, 0.7, 1];
-    // (a tree fern's, 9, is as thick all the way up, thicker where the old fronds' bases crowd under its crown)
+    // (a tree fern's, 9 and the short 10, is as thick all the way up: its matted roots spread at the foot, and the
+    // old fronds' bases crowd under its crown)
     const rad = (h) =>
       fern
         ? r0 *
-          (1 + 0.4 * pow(max(1 - h / 0.08, 0), 2) + 0.3 * sstep(0.6, 0.93, h)) *
+          (1 + 0.7 * pow(max(1 - h / 0.12, 0), 2) + 0.3 * sstep(0.6, 0.93, h)) *
           (h > 0.97 ? 0.3 : 1)
         : r0 *
           (1 + (kind === 1 ? 1.4 : 0.9) * pow(max(1 - h / 0.06, 0), 2)) *
