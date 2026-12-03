@@ -39,6 +39,6 @@ export const STRIPS = [
 // a strip's texels across (four times that along): what its layer holds at this tier
 export const STRIP_PX = HIGH ? 512 : 256;
 // how wide a piece of each strip is to its length, as tex-build.py prints it: world.js cuts its card to that
-export const STRIP_WIDE = [0.359, 0.336, 0.283, 0.227, 0.173, 0.227];
+export const STRIP_WIDE = [0.386, 0.37, 0.351, 0.227, 0.173, 0.227];
 export const cutUrl = (name, cut) =>
   `/assets/tex/${name}${cut ? '-cut' : ''}.webp`;

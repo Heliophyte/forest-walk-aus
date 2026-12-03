@@ -1582,28 +1582,30 @@ export function makeWorld(D, T) {
       blocks.push(x, z, r + 0.15);
       screen(x, z, 1.2);
     }
+    // (the trunk's top: its mesh stands 0.25 m into the ground and is H tall, 1.3 r thick under its shoulder)
     const tx = x + l[0] * H,
-      ty = y + H - 0.12,
+      ty = y + H - 0.25,
       tz = z + l[1] * H,
       n = 18 + ((rnd() * 9) | 0),
       ph = rnd() * TAU,
       size = min(1, 0.4 + H * 0.2); // (a small one's fronds are shorter)
-    // a frond from the rim of the trunk's top, heading a: len long, leaving at tilt from upright, turning over by
-    // `turn` radians along its length
+    // a frond heading a: len long, leaving at tilt from upright, turning over by `turn` radians along its length.
+    // It roots inside the trunk's top, out from its middle and down from its top (in trunk radii and metres), so
+    // it comes out through the bark already in leaf (its picture has no bare stalk: tex-build.py STRIPS)
     // (s2 says which picture it is, W_LEAF STRIP_AT: under .45 the first take, to .9 the second, .96 the dead one;
     // its card is as wide as that picture's frond is, photo.js STRIP_WIDE)
     // (a live frond above Low is two strips, one each side of its stalk, types 19 and 20: W_LEAF FOLD lifts them
     // into a shallow V. Both are the same record but for the type, so they curve, sway and thin as one)
-    const frond = (a, len, tilt, turn, dead) => {
+    const frond = (a, len, tilt, turn, dead, out, down) => {
       const s2 = dead ? 0.96 : rnd() * 0.9,
         wid = len * STRIP_WIDE[dead ? 2 : s2 < 0.45 ? 0 : 1] * rr(0.92, 1.08),
         s1 = rnd();
       for (const type of dead || LOW ? [17] : [19, 20])
         leaf(
           limb,
-          tx + cos(a) * r * 0.7,
-          ty - (dead ? 0.12 : 0),
-          tz + sin(a) * r * 0.7,
+          tx + cos(a) * r * out,
+          ty - down,
+          tz + sin(a) * r * out,
           len,
           a,
           tilt,
@@ -1624,13 +1626,16 @@ export function makeWorld(D, T) {
         inner ? rr(0.3, 0.5) : rr(0.5, 0.85),
         inner ? rr(0.7, 1.1) : rr(1.1, 1.75),
         false,
+        inner ? 0.45 : 0.85,
+        inner ? 0.05 : 0.09,
       );
     }
     for (let j = 0; j < 3; j++)
-      frond(rnd() * TAU, rr(0.9, 1.7) * size, rr(0.08, 0.25), rr(0.1, 0.5), false);
+      frond(rnd() * TAU, rr(0.9, 1.7) * size, rr(0.08, 0.25), rr(0.1, 0.5), false, 0.2, 0.04);
+    // (the dead ones hang from under the shoulder, against the trunk)
     for (let j = 4 + ((rnd() * 4) | 0); j > 0; j--) {
       const len = min(rr(1.3, 2.4), H - 0.25);
-      if (len > 0.6) frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true);
+      if (len > 0.6) frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true, 1.15, 0.2);
     }
   }
 
@@ -4121,15 +4126,16 @@ export function meshTrunk(kind) {
     const hs = pole
       ? [0, 0.03, 0.3, 0.65, 1]
       : fern
-        ? [0, 0.04, 0.3, 0.7, 0.93, 1]
+        ? [0, 0.04, 0.3, 0.7, 0.93, 0.98, 1]
         : [0, 0.015, 0.04, 0.1, 0.35, 0.7, 1];
     // (a tree fern's, 9 and the short 10, is as thick all the way up: its matted roots spread at the foot, and the
-    // old fronds' bases crowd under its crown)
+    // old fronds' bases crowd under its crown. Its top is a blunt shoulder, wide enough to hold the roots of the
+    // fronds, which world.js treeFern sets just inside it: a point there showed bare under the crown)
     const rad = (h) =>
       fern
         ? r0 *
           (1 + 0.7 * pow(max(1 - h / 0.12, 0), 2) + 0.3 * sstep(0.6, 0.93, h)) *
-          (h > 0.97 ? 0.3 : 1)
+          (h > 0.99 ? 0.75 : 1)
         : r0 *
           (1 + (kind === 1 ? 1.4 : 0.9) * pow(max(1 - h / 0.06, 0), 2)) *
           (kind === 5 ? 1 - 0.45 * h : 1 - 0.93 * h);

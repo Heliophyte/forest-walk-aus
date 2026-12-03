@@ -59,14 +59,16 @@ SPRAYS = {
 }
 CELL = 256
 # the strips, in the order scene.js loads them as layers (photo.js STRIPS): how many stand side by side in the
-# picture, and the edge of the source its root is at
+# picture, the edge of the source its root is at, and how much of its bare stalk is cut away: the root end up to
+# where the picture first grows wider than this share of its greatest width (0: all kept). A tree fern's frond
+# leaves the trunk in leaf: with its stalk on, the crown's green begins a hand above the trunk and floats
 STRIPS = {
-    'frond-treefern': (1, 'bottom'),
-    'frond-treefern-2': (1, 'bottom'),
-    'frond-treefern-dead': (1, 'bottom'),
-    'frond-ground': (1, 'bottom'),
-    'bark-ribbons': (4, 'top'),
-    'frond-ground-2': (1, 'bottom'),
+    'frond-treefern': (1, 'bottom', 0.12),
+    'frond-treefern-2': (1, 'bottom', 0.12),
+    'frond-treefern-dead': (1, 'bottom', 0.12),
+    'frond-ground': (1, 'bottom', 0),
+    'bark-ribbons': (4, 'top', 0),
+    'frond-ground-2': (1, 'bottom', 0),
 }
 STRIP_W, STRIP_H = 512, 2048
 # An outline's distance field holds this share of a cell's (or a strip's) width each side of it: 12 texels of a
@@ -255,6 +257,17 @@ def trim(rgb, a, root):
     return rgb, a, (top.min() + top.max() + 1) / 2
 
 
+def unstalked(piece, share):
+    """A trimmed cut-out without the bare stalk at its root: cut to just before where it first grows wider than
+    `share` of its greatest width."""
+    rgb, a, stem = piece
+    wide = (a >= 0.5).sum(1)
+    cut = max(int(np.argmax(wide >= share * wide.max())) - round(0.012 * a.shape[0]), 0)
+    rgb, a = rgb[cut:], a[cut:]
+    top = np.nonzero(a[: max(2, a.shape[0] // 40)] >= 0.5)[1]
+    return rgb, a, (top.min() + top.max() + 1) / 2
+
+
 def place(piece, box_w, box_h, sx, sy, foot):
     """A trimmed cut-out in a box of box_w by box_h texels, scaled by sx and sy, its root on the box's middle line,
     foot of the box's height down from its top. Returns the box's colour and coverage."""
@@ -328,7 +341,7 @@ def build_sprays():
 
 def build_strip(name):
     """NAME.webp and NAME-cut.webp: a frond, or pieces side by side, root at the top."""
-    count, root = STRIPS[name]
+    count, root, stalk = STRIPS[name]
     got = cut_source(name)
     if not got:
         print(f'{name}: NO PICTURE in {os.path.relpath(SRC, ROOT)}: skipped')
@@ -350,6 +363,8 @@ def build_strip(name):
     # A strip is filled from side to side and from end to end, whatever its picture's proportions (the widest
     # piece and the longest set the two scales, the same for every piece): the card it is drawn on carries those
     pieces = [trim(c, m, root) for c, m in pieces]
+    if stalk:
+        pieces = [unstalked(p, stalk) for p in pieces]
     side = 0.19 if count > 1 else 0.05
     sx = bw * (0.5 - side) / max(reach(p)[0] for p in pieces)
     sy = bh * 0.98 / max(reach(p)[1] for p in pieces)
