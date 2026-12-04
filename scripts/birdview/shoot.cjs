@@ -24,8 +24,15 @@ const fs = require('fs');
   const said = [];
   page.on('console', (m) => said.push(m.text().slice(0, 600)));
   page.on('pageerror', (e) => said.push(String(e).slice(0, 1500)));
+  // (--plate: square-on, no perspective, on a clear background: a stand-in for a photographic plate)
+  const plate = process.argv.includes('--plate') ? '&plate=1' : '';
+  // (--sheet /scratch/name.png: the shots are of a plate bird, plate.html, built from that sheet of plates)
+  const sheetAt = process.argv.indexOf('--sheet'),
+    sheet = sheetAt > 0 ? process.argv[sheetAt + 1] : '';
   await page.goto(
-    `http://127.0.0.1:5180/?cols=${cols}&cell=${cell}&shots=${encodeURIComponent(shots)}`,
+    sheet
+      ? `http://127.0.0.1:5180/plate.html?cols=${cols}&cell=${cell}&sheet=${encodeURIComponent(sheet)}&shots=${encodeURIComponent(shots)}`
+      : `http://127.0.0.1:5180/?cols=${cols}&cell=${cell}${plate}&shots=${encodeURIComponent(shots)}`,
   );
   const began = Date.now();
   let state = '';
@@ -43,8 +50,13 @@ const fs = require('fs');
     await browser.close();
     process.exit(1);
   }
-  await page.locator('#c').screenshot({ path: out });
-  console.log('saved', out, ((Date.now() - began) / 1000).toFixed(1) + 's');
+  await page.locator('#c').screenshot({ path: out, omitBackground: true });
+  console.log(
+    'saved',
+    out,
+    ((Date.now() - began) / 1000).toFixed(1) + 's',
+    await page.evaluate(() => document.body.dataset.mesh || ''),
+  );
   if (said.length) console.log(said.join('\n'));
   await browser.close();
 })();

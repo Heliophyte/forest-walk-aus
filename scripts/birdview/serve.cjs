@@ -15,9 +15,12 @@ const REPO = path.join(__dirname, '..', '..'),
 http
   .createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
+    // (/scratch/: a folder named in BIRDVIEW_SCRATCH, for plates being tried that are not in the repository)
     const file = url.startsWith('/src/')
       ? path.join(REPO, url)
-      : path.join(__dirname, url === '/' ? 'index.html' : url);
+      : url.startsWith('/scratch/') && process.env.BIRDVIEW_SCRATCH
+        ? path.join(process.env.BIRDVIEW_SCRATCH, path.basename(url))
+        : path.join(__dirname, url === '/' ? 'index.html' : url);
     fs.readFile(file, (err, data) => {
       if (err) {
         res.writeHead(404);

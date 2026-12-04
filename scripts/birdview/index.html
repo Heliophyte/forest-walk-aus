@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>birds</title>
-<body style="margin:0;background:#222"><canvas id="c"></canvas>
+<body style="margin:0;background:#222"><canvas id="c" style="display:block"></canvas>
 <script type="module">
 // The bird viewer: the real meshes (birds.js) and the real bird shader (shaders.js W_BIRD) with stand-in light, a
 // grid of shots given in the address (?shots=<json>) or the default set. document.body.dataset.state says when done.
@@ -14,7 +14,7 @@ const rows = Math.ceil(shots.length / cols);
 const cv = document.getElementById('c'); cv.width = cols * cell[0]; cv.height = rows * cell[1];
 const adapter = await navigator.gpu.requestAdapter(), dev = await adapter.requestDevice();
 const ctx = cv.getContext('webgpu'), fmt = 'rgba8unorm';
-ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+ctx.configure({ device: dev, format: fmt, alphaMode: new URLSearchParams(location.search).get('plate') === '1' ? 'premultiplied' : 'opaque' });
 const PRE = /*wgsl*/ `
 struct G { vp: mat4x4f, cam: vec4f, sun: vec4f, k: vec4f };
 @group(0) @binding(0) var<uniform> g: G;
@@ -78,6 +78,10 @@ const tex = dev.createTexture({ size: [NS, NS], format: 'rgba8unorm', usage: GPU
 dev.queue.writeTexture({ texture: tex }, noise, { bytesPerRow: NS * 4 }, [NS, NS]);
 const samp = dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' });
 // maths
+// (plate=1: each shot square-on with no perspective on a clear background, a stand-in for a photographic plate)
+const PLATE = q.get('plate') === '1';
+if (PLATE) document.body.style.background = 'transparent';
+const ortho = (half, asp, n, f) => [1 / (half * asp), 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, 1 / (n - f), 0, 0, 0, n / (n - f), 1];
 const persp = (fovy, asp, n, f) => { const t = 1 / Math.tan(fovy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0]; };
 const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const zl = Math.hypot(...z); z = z.map((v) => v / zl);
   let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
@@ -97,7 +101,7 @@ const pack = (o) => {
 const depth = dev.createTexture({ size: [cv.width, cv.height], format: 'depth24plus', sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
 const msaa = dev.createTexture({ size: [cv.width, cv.height], format: fmt, sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
 const enc = dev.createCommandEncoder();
-const pass = enc.beginRenderPass({ colorAttachments: [{ view: msaa.createView(), resolveTarget: ctx.getCurrentTexture().createView(), clearValue: { r: .50, g: .54, b: .50, a: 1 }, loadOp: 'clear', storeOp: 'discard' }],
+const pass = enc.beginRenderPass({ colorAttachments: [{ view: msaa.createView(), resolveTarget: ctx.getCurrentTexture().createView(), clearValue: PLATE ? { r: 0, g: 0, b: 0, a: 0 } : { r: .50, g: .54, b: .50, a: 1 }, loadOp: 'clear', storeOp: 'discard' }],
   depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
 pass.setPipeline(pipe);
 shots.forEach((o, k) => {
@@ -105,7 +109,7 @@ shots.forEach((o, k) => {
   const aim = [0, (o.aim?.[1] ?? 0.3) * len, 0 + (o.aim?.[0] ?? 0) * len];
   // (the bird faces +x at yaw 0 in the world: here it is turned to face +z, the camera's yaw measured from its right side)
   const eye = [aim[0] + Math.sin(yawC) * Math.cos(up) * dist, aim[1] + Math.sin(up) * dist, aim[2] + Math.cos(yawC) * Math.cos(up) * dist];
-  const vp = mul(persp(0.5, cell[0] / cell[1], 0.02, 50), look(eye, aim));
+  const vp = mul(PLATE ? ortho((o.half ?? 0.62) * len, cell[0] / cell[1], 0.02, 50) : persp(0.5, cell[0] / cell[1], 0.02, 50), look(eye, aim));
   const sun = o.sun ?? [0.35, 0.8, 0.45, 0.35], sl = Math.hypot(sun[0], sun[1], sun[2]);
   const ub = dev.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   dev.queue.writeBuffer(ub, 0, new Float32Array([...vp, ...eye, 0, sun[0] / sl, sun[1] / sl, sun[2] / sl, sun[3], o.expo ?? 2.2, 0, 0, 0]));
