@@ -218,10 +218,10 @@ What follows for the build:
   bark is an object, curled and standing off the trunk, not a mark on it.
 - The floor is mostly fern. More ground fern, and in clumps.
 
-## Where the build stands (v19)
+## Where the build stands (v20)
 
 Every picture has its path into the forest, and all of them are in at full
-size: 17 chosen from 45 generated takes (`art/README.md` says which and why).
+size: 20 chosen from 57 generated takes (`art/README.md` says which and why).
 
 - **Bark and floor** (1 to 4): wrapped round gum and tree fern trunks with
   their relief, and laid on the ground. The floor is two pictures of the same
@@ -258,24 +258,12 @@ Three things the pictures alone did not give, and what stands in for them:
   a spray is now leaf or sky by chance, weighted by how much of the spray its
   leaves fill, with a grain fixed to the card (hashed alpha testing).
 
-Still wanted, a third round (tiling squares like 1 to 4, same rules):
+The third round is in too: the track's earth, the creek's bed and the rocks
+are pictures (`ground-track`, `ground-streambed`, `rock-mossy`). The bed is
+read at two sizes and swapped in patches, so its pebbles are not all of one
+grain; the rock is laid on each stone from three sides.
 
-- **`ground-track`**: the surface of a walking track through this forest.
-  Compacted damp earth and fine gravel, a few stones pressed in flush, eucalypt
-  leaves and bark crumbs trodden into it. About 1.5 m across. No footprints,
-  no tyre marks, no puddles. It replaces the painted path, which reads as
-  terrazzo on a real screen.
-- **`ground-streambed`**: the bed and gravel bank of a mountain creek. Rounded
-  water-worn pebbles from 2 to 10 cm, grey mudstone, tan and rust, packed with
-  coarse sand between, wet and dark. About 1 m across. No water, no shine.
-- **`rock-mossy`**: the face of a boulder in wet forest. Dark grey mudstone or
-  granite with moss in the hollows and pale lichen on the high spots. About
-  1 m across.
-
-Three or four takes of each, 1254 px PNG, named as before
-(`14-walking-track-a.png` and so on). What makes one usable: flat overcast
-light with no cast shadows, seen straight on, nothing larger than a fifth of
-the frame, and a stated real-world width so its scale can be set.
+Still wanted: nothing new from the generator for now.
 
 ## What changed in the engine
 

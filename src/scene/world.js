@@ -53,7 +53,7 @@ import {
   VS,
 } from './math.js';
 import { farOutline } from './atlas.js';
-import { alongStreams, creekAt } from './water.js';
+import { alongStreams, creekAt, obstacle } from './water.js';
 
 // ============================================================================
 // world layout + procedural content generation (load-time only)
@@ -536,6 +536,7 @@ export function makeWorld(D, T) {
     stump: [],
     fence: [],
     fall: [],
+    rock: [],
     sign: [],
   };
   // High keeps one pebble in 2, Medium and Low one in 4 (THIN; picked by a hash, so the random stream stays the same).
@@ -2312,6 +2313,14 @@ export function makeWorld(D, T) {
   rseed(16);
   let lips = 0;
   const foam = new Float32Array(NX * NX);
+  // A stone the water has to go round (water.js flow): one whose top stands out of it. cy: its middle's height,
+  // sc: its size (meshChunk's lump is about 0.68 of that from its middle to its faces); the water meets a stone
+  // lying deeper in it on a smaller round
+  const inWater = (px, pz, cy, sc, lv) => {
+    const up = lv - cy,
+      r = sc * 0.68;
+    if (up < r - 0.03) obstacle(px, pz, Math.sqrt(r * r - max(up, 0) * max(up, 0)));
+  };
   alongStreams((x, z, tx, tz, hw, lv, steep, lip) => {
     const at = (ac) => [x - tz * ac, z + tx * ac];
     const stone = (ac, sc, big) => {
@@ -2330,7 +2339,25 @@ export function makeWorld(D, T) {
         if (sc > 0.7) blocks.push(px, pz, sc * 0.7);
       } else
         chunk(0, px, y - sc * 0.08, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
+      inWater(px, pz, y - sc * (big ? 0.15 : 0.08), sc, lv);
     };
+    // Rocks standing out of the water, in its runs: one every few metres, off the middle more often than on it,
+    // a third of each under the surface. What the water is seen to go round (and what its flow is worked out
+    // round). None by a crossing, at a fall's lip (it has its own line of stones) or where the stream is a thread
+    if (
+      !lip &&
+      hw > 0.55 &&
+      rnd() < 0.17 &&
+      trailD(x, z) > trailHalf(trailK(x, z)) + 2.2 &&
+      lakeD(x, z) > 3
+    ) {
+      const sc = min(rr(0.22, 0.5) * (rnd() < 0.2 ? 1.7 : 1), hw * 0.55),
+        [px, pz] = at(rr(-0.75, 0.75) * (hw - sc * 0.4));
+      chunk(0, px, lv - sc * 0.14, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
+      inWater(px, pz, lv - sc * 0.14, sc, lv);
+      if (sc > 0.55) blocks.push(px, pz, sc * 0.6);
+      spots.rock.push([px, lv, pz, sc]);
+    }
     for (let j = steep > 0.12 ? 2 : 1; j > 0; j--)
       if (rnd() < (steep > 0.12 ? 0.5 : 0.25))
         stone(
@@ -2339,7 +2366,7 @@ export function makeWorld(D, T) {
             (rnd() < 0.15 ? 1.7 : 1),
           false,
         );
-    if (lip) spots.fall.push([x, lv, z, hw]);
+    if (lip) spots.fall.push([x, lv, z, hw, tx, tz]);
     // Stones standing in a fall's slope, half sunk, and the white water that gathers just below each and at the
     // fall's foot. foam: how much of it, on the stream field's grid (scene.js puts it in that texture's fourth
     // channel, W_STREAM draws it): a stone stands just upstream of its cell's middle. They draw on a stream of
@@ -2375,7 +2402,8 @@ export function makeWorld(D, T) {
         return [i + NX * j, OX + (i + 0.5) * VS, OZ + (j + 0.5) * VS];
       };
       if (foot > top) {
-        for (let j = 3 + floor(own() * 4); j > 0; j--) {
+        // (more of them down a longer cascade)
+        for (let j = 3 + floor(own() * 4) + floor((foot - top) * 1.5); j > 0; j--) {
           const down = top + 0.35 + own() * (foot - top - 0.1),
             across = (own() * 2 - 1) * hw * 0.7,
             sc = 0.2 + own() * 0.26,
@@ -2398,6 +2426,7 @@ export function makeWorld(D, T) {
           )
             continue;
           chunk(0, sx, here - sc * 0.2, sz, sc, turn, 1, own(), HIGH ? 96 : 48);
+          inWater(sx, sz, here - sc * 0.2, sc, here);
           foam[at] = much;
         }
         for (const across of [-0.5, 0, 0.5]) {
@@ -2444,11 +2473,12 @@ export function makeWorld(D, T) {
         for (let ac = -hw + rr(0.05, 0.35); ac < hw; ac += rr(0.5, 0.9)) {
           const [px, pz] = at(ac + rr(-0.1, 0.1)),
             sc = rr(0.2, 0.45),
-            up = rr(-0.25, 0.35); // (the line is uneven up and down the stream)
+            up = rr(-0.25, 0.35), // (the line is uneven up and down the stream)
+            cy = lv + rr(0.02, 0.14) - sc * 0.45;
           chunk(
             0,
-            px - tz * 0 + tx * up,
-            lv + rr(0.02, 0.14) - sc * 0.45,
+            px + tx * up,
+            cy,
             pz + tz * up,
             sc,
             qRand(),
@@ -2456,6 +2486,7 @@ export function makeWorld(D, T) {
             rnd(),
             HIGH ? 96 : 48,
           );
+          inWater(px + tx * up, pz + tz * up, cy, sc, lv);
         }
     }
     // now and then a fallen trunk lies across it, bank to bank, a little over the water

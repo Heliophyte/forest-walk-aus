@@ -46,6 +46,9 @@ TILES = {
     'bark-treefern': 1.8,
     'ground-litter': 1.2,
     'ground-litter-2': 1.2,
+    'ground-track': 0.8,
+    'ground-streambed': 1.7,
+    'rock-mossy': 1.3,
 }
 # The sprays: the cell of the atlas's first layer each fills (photo.js SPRAY_CELLS, atlas.js) and the edge of its
 # source its cut stem is at. CELL: a cell's texels in the sheet (the atlas at 1024: a quarter of it)

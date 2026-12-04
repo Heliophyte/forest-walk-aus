@@ -105,7 +105,19 @@ import {
   W_SURF,
   W_WATER,
 } from './shaders.js';
-import { alongStreams, bake, creekAt, half16, probes, SN } from './water.js';
+import { drift, NDRIFT, stepDrift } from './drift.js';
+import {
+  alongStreams,
+  bake,
+  creekAt,
+  FC,
+  flow,
+  FLOW_W,
+  half16,
+  NCOURSE,
+  probes,
+  SN,
+} from './water.js';
 import {
   buildTerrain,
   heightAt,
@@ -438,6 +450,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // the running water over the world: metres to its edge and its level (water.js bake), for the shaders to wet things
   // by; and in b the ground's height (world.js), for what stands on the ground to tell its foot by
   const tStream = tex(SN, SN, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST);
+  // how the streams' water moves (water.js flow): a band to a course, a texel to a row along it and a cell across
+  const tFlow = tex(
+    FLOW_W,
+    FC * NCOURSE,
+    'rgba16float',
+    TU.TEXTURE_BINDING | TU.COPY_DST,
+  );
   // what stands on the ground, as soft discs (world.js): the ground is darker round the foot of things
   const tContact = tex(1024, 1024, 'r8unorm', TU.TEXTURE_BINDING | TU.COPY_DST);
 
@@ -504,6 +523,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       { binding: 10, visibility: VF, texture: {} },
       { binding: 11, visibility: VF, texture: { viewDimension: '2d-array' } },
       { binding: 12, visibility: SS.VERTEX, buffer: {} },
+      { binding: 16, visibility: SS.FRAGMENT, texture: {} },
       // (the ash forest's photographed surfaces)
       ...(ASH
         ? [13, 14, 15].map((binding) => ({
@@ -531,6 +551,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         { binding: 10, resource: tContact.createView() },
         { binding: 11, resource: tAtlas.createView({ dimension: '2d-array' }) },
         { binding: 12, resource: { buffer: uboLay } },
+        { binding: 16, resource: tFlow.createView() },
         ...(ASH
           ? [
               {
@@ -642,17 +663,23 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     stepMode: 'instance',
     attributes: [A(0, 0, 'float32x4')],
   };
+  // (what floats down the streams: drift.js)
+  const ibDrift = {
+    arrayStride: 32,
+    stepMode: 'instance',
+    attributes: [A(0, 0, 'float32x4'), A(1, 16, 'float32x4')],
+  };
   const ibBolt = {
     arrayStride: 32,
     stepMode: 'instance',
     attributes: [A(0, 0, 'float32x4'), A(1, 16, 'float32x4')],
   };
   const vbStream = {
-    arrayStride: 40,
+    arrayStride: 48,
     attributes: [
       A(0, 0, 'float32x4'),
       A(1, 16, 'float32x4'),
-      A(2, 32, 'float32x2'),
+      A(2, 32, 'float32x4'),
     ],
   }; // water.js bake
 
@@ -879,6 +906,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   const pFallAsk = scenePipe(mSpr, 'vsFall', 'fsFall', [ibSnow], {
     strip: true,
   });
+  const pDriftAsk = scenePipe(mSpr, 'vsDrift', 'fsDrift', [ibDrift], {
+    strip: true,
+  });
   const pSolidShAsk = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid]),
     pTerrShAsk = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid], {
       cull: 'front',
@@ -910,6 +940,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pBolt,
     pSign,
     pFall,
+    pDrift,
     pSolidSh,
     pTerrSh,
     pLeafSh,
@@ -935,6 +966,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pBoltAsk,
     pSignAsk,
     pFallAsk,
+    pDriftAsk,
     pSolidShAsk,
     pTerrShAsk,
     pLeafShAsk,
@@ -1555,8 +1587,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // (below High: the small rocks are 20 flat faces at every distance and the large rocks' near mesh is their middle
   // one, 80 flat faces: nothing swaps close by)
   const M_CHUNK = add(
-    meshChunk(3, HIGH ? 2 : 0),
-    meshChunk(11, HIGH ? 2 : 0),
+    meshChunk(3, HIGH ? 2 : 1),
+    meshChunk(11, HIGH ? 2 : 1),
     meshShroom(),
     ...[5, 17, 41].map((sd) => (HIGH ? meshChunk(sd, 3) : meshChunk(sd, 2, 1))),
     meshChunk(9, 1),
@@ -1967,6 +1999,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     ibLowM = leafBuf(Wd.lowM),
     ibSmallL = leafBuf(Wd.smallL);
   const ibSnowB = buf(Wd.snow, BU.VERTEX);
+  const bDrift = buf(drift, BU.VERTEX | BU.COPY_DST);
+  let driftClock = 0;
   const vbSign = buf(Wd.labels, BU.VERTEX),
     nSign = Wd.labels.length / 8;
   const vbWater = buf(water.vb, BU.VERTEX),
@@ -2000,6 +2034,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       px[i * 4 + 3] = half16(Wd.foam[i]);
     }
     Q.writeTexture({ texture: tStream }, px, { bytesPerRow: SN * 8 }, [SN, SN]);
+    // (and how the water moves, now that every stone standing in it has been named: world.js)
+    Q.writeTexture({ texture: tFlow }, flow(), { bytesPerRow: FLOW_W * 8 }, [
+      FLOW_W,
+      FC * NCOURSE,
+    ]);
   }
 
   // ---------------------------------------------------------------- one-time bakes: foliage atlas, detail texture, shadow map
@@ -2065,7 +2104,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     cutPipes = {};
   const pictureTex = async (url, w, h) => {
     const got = await fetch(url);
-    if (!got.ok) throw new Error(`The picture ${url} did not load`);
+    // (a preview server may answer for a missing file with its own page: that is no picture either. Only that is
+    // turned away: a phone's host may send a picture with no type named at all)
+    if (!got.ok || /^text\/html/.test(got.headers.get('content-type') || ''))
+      throw new Error(`The picture ${url} did not load`);
     const picture = await createImageBitmap(await got.blob(), {
       resizeWidth: w,
       resizeHeight: h,
@@ -2211,7 +2253,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     ])
       for (let l = 0; l < LAYERS.length; l++) {
         const got = await fetch(photoUrl(LAYERS[l], relief));
-        if (!got.ok) throw new Error(`The picture ${LAYERS[l]} did not load`);
+        if (!got.ok || /^text\/html/.test(got.headers.get('content-type') || ''))
+          throw new Error(`The picture ${LAYERS[l]} did not load`);
         const picture = await createImageBitmap(await got.blob(), {
           resizeWidth: tex.width,
           resizeHeight: tex.height,
@@ -3677,6 +3720,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       r.drawIndexed(nWater);
       drawBy[6] += 3;
       triBy[6] += 2 + nWater / 3;
+      // what floats on it (drift.js), over it: leaves and bark carried by its flow
+      r.setPipeline(pDrift);
+      r.setVertexBuffer(0, bDrift);
+      r.draw(4, NDRIFT);
+      drawBy[6]++;
+      triBy[6] += NDRIFT * 2;
     };
 
     r.setBindGroup(0, bg0);
@@ -4993,6 +5042,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         storm: F[STORM],
       });
       deerClock = F[TIME];
+      // what floats down the streams, by the scene's clock too
+      Q.writeBuffer(bDrift, 0, stepDrift(max(F[TIME] - driftClock, 0), walker.x, walker.z));
+      driftClock = F[TIME];
       Q.writeBuffer(ibDeer, 0, deer.data);
       Q.writeBuffer(vbDeerBlot, 0, deer.blots);
     }
@@ -5166,21 +5218,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       look: lookAt,
       stand,
       trail: onTrail,
-      near: (kind, x, z) => {
+      // (nth: 0 the nearest, 1 the next, and so on)
+      near: (kind, x, z, nth = 0) => {
         const list =
           kind === 'trunk'
             ? Wd.trees.map((t) => [t.x, t.y, t.z, t.r])
             : Wd.spots[kind];
-        let best = null,
-          bd = 1e9;
-        for (const p of list) {
-          const d = hypot(p[0] - x, p[2] - z);
-          if (d < bd) {
-            bd = d;
-            best = p;
-          }
-        }
-        return best;
+        return (
+          [...list].sort(
+            (p, q) => hypot(p[0] - x, p[2] - z) - hypot(q[0] - x, q[2] - z),
+          )[nth] || null
+        );
       },
       bridges: () => Wd.bridges,
       crossings: () => Wd.crossings,

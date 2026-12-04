@@ -136,7 +136,10 @@ export interface Scene {
     stand(x: number, z: number, targetX: number, targetZ: number): void;
     /** Stand on point `index` of the trail, facing the point `ahead` further on. */
     trail(index: number, ahead: number): void;
-    /** The bush, young tree, bough, maple crown, big trunk, log, stump or fence post nearest a place: x, y, z, size. */
+    /**
+     * The bush, young tree, bough, maple crown, big trunk, log, stump, fence post, fall's lip or rock in a stream
+     * nearest a place (or the nth nearest after it): x, y, z, size; a fall also the way its stream runs, x z.
+     */
     near(
       kind:
         | 'bush'
@@ -148,9 +151,11 @@ export interface Scene {
         | 'stump'
         | 'fence'
         | 'sign'
-        | 'fall',
+        | 'fall'
+        | 'rock',
       x: number,
       z: number,
+      nth?: number,
     ): number[] | null;
     /** The points of the trail (for `trail`) where a bridge crosses running water. */
     bridges(): number[];

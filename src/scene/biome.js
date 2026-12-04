@@ -3,10 +3,10 @@
 // ============================================================================
 // 'ash', the default: a Mountain Ash gully of the Victorian ranges, an invented place. Giant pale gums with their bark
 // in ribbons, tree ferns under them, wattle in flower, on a misty winter morning. 'north': the autumn forest of
-// conifers and maples this project was forked from, kept only as a check: a change to the shared machinery must
-// leave it exactly as it was (scripts/shots.cjs --biome north against scripts/north-v13.json). Whatever differs
-// between the two reads ASH: a value here, a branch in the generator, a piece of shader text left in or out (so
-// north's shaders stay the text they were).
+// conifers and maples this project was forked from. It was kept exactly as it was through v19; it is no longer:
+// what the two share (the water, the ground, the light) is now changed for the ash forest's sake, north may look
+// different or stop loading, and nothing checks it. Whatever differs between the two reads ASH: a value here, a
+// branch in the generator, a piece of shader text left in or out.
 // localStorage.forestBiome names the forest (any build); nothing sets it yet but the capture tool.
 const BIOMES = ['ash', 'north'];
 const kept = (() => {

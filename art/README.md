@@ -9,7 +9,7 @@ take of a cut-out is `NAME-2`; where there is none, the first is mirrored.
 
 ## What is here
 
-Generated pictures, chosen from 45 takes of 13 subjects. `prompts/` has the
+Generated pictures, chosen from 57 takes of 16 subjects. `prompts/` has the
 prompt behind every take.
 
 | file                   | take       | size        |
@@ -27,10 +27,13 @@ prompt behind every take.
 | `spray-wattle`         | 10 C       | 1254 × 1254 |
 | `spray-wattle-leaves`  | 12 A       | 1254 × 1254 |
 | `bark-ribbons`         | 11 A       | 1024 × 1536 |
+| `ground-track`         | 14 B       | 1254 × 1254 |
+| `ground-streambed`     | 15 D       | 1254 × 1254 |
+| `rock-mossy`           | 16 C       | 1254 × 1254 |
 
 They are WebP at quality 95 with the transparency kept exactly: a twelfth of
 the size of the PNGs they were made from, and nothing the build can see is
-lost, since it shrinks every one of them. The PNGs of all 45 takes, with
+lost, since it shrinks every one of them. The PNGs of all 57 takes, with
 overview sheets, are on the branch `art-drop` (175 MB, kept out of this
 branch for that reason).
 
@@ -58,3 +61,10 @@ into `STRIP_WIDE` in `src/scene/photo.js`, in the order of `STRIPS` there.
 - **06 B** over C: the rust brown of a tree fern's dead skirt. C is a grey tan.
 - **10 C**: the flowering branch that shows the most foliage between its
   flowers. **12 A** carries most of a wattle; 10 C is laid in beside it.
+- **14 B**: the greyest of the tracks, so a path still reads as a path
+  against the brown litter beside it. A, C and D are the red-brown of the
+  ranges' own soil and would be the ones to try for truth over legibility.
+- **15 D**: pebbles of mixed size and colour in dark sand. The shader reads
+  it at two sizes, so the bed is not all of one grain.
+- **16 C**: the most even of the rocks. It is laid on every stone from three
+  sides, where a strong mark would show three times.

@@ -16,10 +16,10 @@ import {
 } from './quality.js';
 import { LAKE, NX, NY, NZ, OPEN, OX, OY, OZ, TDN, VS } from './math.js';
 import { DEER_WGSL } from './deer.js';
-import { SN } from './water.js';
 import { LIMB_TIPS, PICS, SLOTS, STEM_B, STEM_T, STEM_W } from './sprigs.js';
 import { ASH } from './biome.js';
 import { STRIP_PX, TILE_M } from './photo.js';
+import { FA, FC, FLOW_W, NCOURSE, SN } from './water.js';
 
 // What the ash forest's leaf kinds add to the leaf shaders (biome.js; 8 a gum, 9 a wattle, 10 a shrub or a herb), as
 // WGSL: the atlas cell of a limb's end (a gum's 11, a wattle's 12, a shrub's 13) and of a spray of leaves (a gum's
@@ -407,6 +407,7 @@ export const S_B =
 @group(0) @binding(7) var tV: texture_3d<f32>;
 @group(0) @binding(8) var tM: texture_2d<f32>;
 @group(0) @binding(9) var tS: texture_2d<f32>;
+@group(0) @binding(16) var tFl: texture_2d<f32>; // how the streams' water moves (water.js flow)
 @group(0) @binding(10) var tC: texture_2d<f32>;
 @group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)${
     ASH
@@ -744,6 +745,8 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   let pDv = vec2f(dpdx(lp.y), dpdy(lp.y));
   // (and for the photographed floor, laid flat by the world's x and z)
   let pFloor = i.wp.xz / ${f(TILE_M[3])}; let pFx = dpdx(pFloor); let pFy = dpdy(pFloor);
+  // (and for the rock's picture, laid on a stone from three sides: by the place on the mesh)
+  let pOx = dpdx(i.op); let pOy = dpdy(i.op);
   var texN = vec3f(0.); // a photographed surface's own relief, in the mesh's frame
   var litT = vec3f(0.); // the photographed litter here`
       : ''
@@ -783,7 +786,20 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     alb = mix(alb, mix(vec3f(.26, .21, .15), vec3f(.22, .22, .19), bed), ss(.42, .66, big) * .6);
     alb *= mix(.72, 1.15, bed) * (1. - .45 * ss(.12, .0, sf) * (1. - abs(on.y)));
     alb = mix(alb, vec3f(.50, .52, .40) * (.5 + .7 * C.h), ss(.60, .70, B.c * .6 + C.c * .5) * .45);
-    alb *= (.3 + 1.2 * hgt) * mix(1., .62 + .76 * F.h, fk);
+    alb *= (.3 + 1.2 * hgt) * mix(1., .62 + .76 * F.h, fk);${
+      ASH
+        ? `
+    // (the ash forest: a rock's face is a picture (photo.js), laid on it from the three sides, each face taking
+    // most from the side it looks to; the beds and the wear stay as shade on it)
+    {
+      let w3 = pow(abs(on), vec3f(4.)); let ww = w3 / (w3.x + w3.y + w3.z); let rq = i.op / ${f(TILE_M[7])};
+      let rp = textureSampleGrad(tPh, sR, rq.zy, 7, pOx.zy / ${f(TILE_M[7])}, pOy.zy / ${f(TILE_M[7])}).rgb * ww.x
+        + textureSampleGrad(tPh, sR, rq.xz, 7, pOx.xz / ${f(TILE_M[7])}, pOy.xz / ${f(TILE_M[7])}).rgb * ww.y
+        + textureSampleGrad(tPh, sR, rq.xy, 7, pOx.xy / ${f(TILE_M[7])}, pOy.xy / ${f(TILE_M[7])}).rgb * ww.z;
+      alb = rp * 1.25 * mix(.8, 1.12, bed) * (1. - .35 * ss(.12, .0, sf) * (1. - abs(on.y))) * (.7 + .6 * hgt);
+    }`
+        : ''
+    }
     sgro = -ss(.14, .0, sf) * (1. - abs(on.y)) * 1.2;
     // (on a stone only on its top and where the noise says so: its flanks stay bare rock, dark where wet)
     // A stone is dark grey rock, darker by the water where it stands wet, with moss only as a cap on its top, in
@@ -899,6 +915,13 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       let fl = stoneAt(i.wp.xz * 12. + 7.);
       dirt = mix(dirt, vec3f(.34, .32, .29) * (.7 + .4 * fl.z), fl.x * step(.9, fl.y));
       dirt = mix(dirt, vec3f(.34, .18, .07), ss(.62, .72, F.c * .5 + C.c * .5) * fk * .45);
+${
+  ASH
+    ? `
+      // (the ash forest: the track's earth is a picture, laid as the floor is; the roots still cross it)
+      dirt = mix(dirt, textureSampleGrad(tPh, sR, pFloor, 5, pFx, pFy).rgb * (.85 + .3 * C.h) * mix(.82, 1., mid), .92);`
+    : ''
+}
       dirt = mix(dirt, vec3f(.09, .06, .04) * (.7 + .6 * C.h), root * .85);
       // the leaf-covered make: buried in leaves, the earth showing only in the gaps
       ${ASH ? 'let leaves = litT * (.8 + .4 * C.h);' : 'let leaves = mix(vec3f(.045, .032, .024), fc, mix(.75, leafy, nearF));'}
@@ -912,7 +935,13 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       path = mix(path, vec3f(.07, .052, .038) * (.7 + .5 * C.h), pb * .8); mud = pb * tk;
       path = mix(path, mossC, ss(.8, .5, gm.r + (C.c - .5) * .4) * ss(.42, .6, B.c) * .6 * (1. - g3));
       path = mix(path, fc, leafy * nearF * (.08 + .4 * sat(lk * 2.)) * step(mk, 1.5));
-      gr = mix(gr, path, tk);
+      gr = mix(gr, path, tk);${
+        ASH
+          ? `
+      // (a path has no drawn edge: along it the litter lies over the track in drifts, thinning toward its middle)
+      gr = mix(gr, litT * (.8 + .4 * C.h), tk * (1. - ss(.5, .86, gm.r + (C.c - .5) * .3)) * ss(.38, .62, C.c * .6 + F.c * .4) * (1. - g3) * .85);`
+          : ''
+      }
       nearK = vec4f(sat(lk * 2.5) * (1. - tk), herbK * (1. - sat(lk * 3.)) * (1. - tk), isGravel * tk, max(1. - abs(mk - 2.), 0.) * tk);
       // twigs and sticks lying on the forest floor (hardly any on a path)
       if (!bake) { gr = mix(gr, vec3f(.13, .10, .075) * (.7 + .6 * C.h), twigAt(i.wp.xz * 2.7 + 4.4) * nearF * (1. - grass) * (1. - .85 * tk) * .8); }
@@ -935,10 +964,30 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       let sn = select(sb, sa, sa.x > .5); let stony = max(sa.x, sb.x);
       var bedC = mix(mix(vec3f(.30, .29, .27), vec3f(.48, .39, .26), ss(.3, .7, sn.y)), vec3f(.16, .19, .15), ss(.82, .9, sn.y)) * (.5 + .7 * sn.z) * (.7 + .5 * C.h);
       bedC = mix(vec3f(.07, .06, .045) * (.6 + .7 * F.h), bedC, stony);
-      let shore = max(under, ss(.45, .1, sw.x + (B.c - .5) * .8) * byWater);
+      var shore = max(under, ss(.45, .1, sw.x + (B.c - .5) * .8) * byWater);${
+        ASH
+          ? `
+      // (the ash forest: the bed and the bars are a picture of pebbles and sand (photo.js), read twice: once as it
+      // is and once turned and nearly twice the size, the two swapped in patches, so the stones are not all of a
+      // size nor in rows. The bars reach further up the bank and end raggedly, the litter lying over their edge)
+      {
+        let bg = ${f(TILE_M[3] / TILE_M[6])};
+        let q2 = vec2f(bx.x * .8 - bx.y * .6, bx.x * .6 + bx.y * .8) / ${f(TILE_M[6] * 1.8)} + .37;
+        let g2x = vec2f(pFx.x * .8 - pFx.y * .6, pFx.x * .6 + pFx.y * .8) * ${f(TILE_M[3] / (TILE_M[6] * 1.8))};
+        let g2y = vec2f(pFy.x * .8 - pFy.y * .6, pFy.x * .6 + pFy.y * .8) * ${f(TILE_M[3] / (TILE_M[6] * 1.8))};
+        let big3 = ss(.42, .6, B.c * .6 + big2 * .5);
+        bedC = mix(textureSampleGrad(tPh, sR, bx / ${f(TILE_M[6])}, 6, pFx * bg, pFy * bg).rgb, textureSampleGrad(tPh, sR, q2, 6, g2x, g2y).rgb, big3) * (1.5 + .6 * C.h);
+        shore = max(under, ss(.85, .05, sw.x + (B.c - .5) * 1.1 + (C.c - .5) * .5) * byWater * ss(.3, .55, C.c * .5 + F.c * .3 + .35 * ss(.5, .0, sw.x)));
+        let br = textureSampleGrad(tRl, sR, bx / ${f(TILE_M[6])}, 6, pFx * bg, pFy * bg).rgb;
+        texN = mix(texN, vec3f(br.r * 2. - 1., 0., br.g * 2. - 1.) * 1.5 * ss(30., 6., dist), shore * (1. - big3));
+      }`
+          : ''
+      }
       let cutB = ss(1.2, .3, sw.x + (C.c - .5) * .6) * ss(.94, .72, n0.y) * byWater * (1. - shore);
       gr = mix(gr, vec3f(.075, .055, .038) * (.6 + .7 * C.h) * (.7 + .5 * B.h), cutB * .8);
       gr = mix(gr, bedC, shore);
+      // (Low lays its near litter and herbs over the baked floor by nearK: none of either on a stream's bed)
+      nearK = vec4f(nearK.xy * (1. - shore), nearK.zw);
       alb = mix(alb, gr, max(ss(.55, .8, n0.y), max(shore, cutB * .6)));
     }
   } else if (mat == 2) {
@@ -2321,41 +2370,62 @@ fn mirror(p: vec3f, R: vec3f) -> vec2f {
 export const W_STREAM =
   S_B +
   /*wgsl*/ `
-struct VI { @location(0) p: vec4f, @location(1) a: vec4f, @location(2) t: vec2f };
-struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a: vec4f, @location(2) t: vec3f };
+struct VI { @location(0) p: vec4f, @location(1) a: vec4f, @location(2) t: vec4f };
+struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a: vec4f, @location(2) t: vec4f, @location(3) ac: f32 };
 @vertex fn vs(i: VI) -> VO {
   var o: VO;
-  o.cp = g.vp * vec4f(i.p.xyz, 1.); o.wp = i.p.xyz; o.a = i.a; o.t = vec3f(i.t, i.p.w);
+  o.cp = g.vp * vec4f(i.p.xyz, 1.); o.wp = i.p.xyz; o.a = i.a; o.t = i.t; o.ac = i.p.w;
   return o;
+}
+// The flow at a place of a stream (water.js flow, the texture tFl): fu its row, band its course, v across it from
+// bank (0) to bank (1). x the speed along the stream, y across it (metres a second), z psi (the water runs along
+// the lines where it is the same), w how much white water is carried there
+fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
+  return textureSampleLevel(tFl, sC, vec2f(fu, band + (.5 + clamp(v, 0., 1.) * ${FC - 1}.) / ${FC * NCOURSE}.), 0.);
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let e = i.a.x; let steep = i.a.z; let t = g.cam.w;
   let T = normalize(vec3f(i.t.x, 0., i.t.y)); let B = vec3f(-T.z, 0., T.x);
   let v = i.wp - g.cam.xyz; let d = length(v); let V = v / d;
-  let uv = vec2f(i.a.y, i.t.z);
-  // how fast it runs: 0 on a pool, 1 down a fall and just below it (water.js carries it on downstream), uneven
-  // across the stream so a fall has a ragged lip
+  // (uv: metres along the stream and across it from its middle)
+  let uv = vec2f(i.a.y, i.ac);
+  // How the water moves here: round the rocks, quick where the stream is narrow, idling in a pool (water.js)
+  let hw = max(abs(i.ac) - e, .05); let fv = i.ac / hw * .5 + .5;
+  let fl = flowAt(i.t.z, i.t.w, fv);
+  let vel = fl.xy; let speed = length(vel);
+  // Its surface stands higher where it is slow and lower where it is quick (by its speed squared over twice
+  // gravity): a hump on the upstream face of a rock, a dip beside it, a slope down into a narrows. hump: that
+  // height's slope along and across, from the flow a step on each way
+  let fa = flowAt(i.t.z + ${f(1.5 / FLOW_W)}, i.t.w, fv); let fb = flowAt(i.t.z, i.t.w, fv + ${f(1.5 / (FC - 1))});
+  let hump = clamp(vec2f((dot(fa.xy, fa.xy) - speed * speed) / ${f(1.5 * FA)}, (dot(fb.xy, fb.xy) - speed * speed) / (hw * ${f(3 / (FC - 1))})) * -.051, vec2f(-.45), vec2f(.45));
+  // how fast it runs down a fall: 0 on a pool, 1 down a fall and just below it (water.js carries it on downstream),
+  // uneven across the stream so a fall has a ragged lip
   let lipN = textureSample(tD, sR, uv * vec2f(.9, 2.6));
   let fast = ss(.03, .3, steep * (.1 + 1.9 * lipN.a));
-  // ripples: two layers running downstream at their own speeds, longer along the flow than across; small on a
-  // pool, strong on a run
-  let r1 = textureSample(tW, sR, uv * vec2f(.15, .4) - vec2f(t * .12, 0.)).ba;
-  let r2 = textureSample(tW, sR, uv * vec2f(.36, .85) - vec2f(t * .3, .37)).ba;
-  var sl = (r1 + r2 * .7) * mix(.5, 3.2, fast) * ss(70., 10., d);
+  // Everything that rides on the water rides at the water's own speed and on its own way: a picture of it is
+  // read twice, each carried along by the flow for a second and a half and then set back, the two a half turn
+  // apart and each faded out as it is set back (ua, ub: where to read; wA, wB: how much of each)
+  let ph = fract(vec2f(t / 1.6, t / 1.6 + .5));
+  let wA = 1. - abs(ph.x * 2. - 1.); let wB = 1. - wA;
+  let ua = uv - vel * ((ph.x - .5) * 1.6); let ub = uv - vel * ((ph.y - .5) * 1.6) + vec2f(3.7, 1.3);
+  // ripples: two sizes, longer along the flow than across; small on a pool, strong on a run and where it breaks
+  let r1 = textureSample(tW, sR, ua * vec2f(.2, .46)).ba * wA + textureSample(tW, sR, ub * vec2f(.2, .46)).ba * wB;
+  let r2 = textureSample(tW, sR, ua * vec2f(.47, 1.) + .37).ba * wA + textureSample(tW, sR, ub * vec2f(.47, 1.) + .37).ba * wB;
+  var sl = (r1 + r2 * .7) * mix(.4, 3.2, max(sat(speed / 1.3), fast)) * (1. + 1.2 * fl.w) * ss(70., 10., d);
   // raindrops' rings on the pools and the slow runs
   var rg = vec3f(0.);
   if (g.wx.z > .01 && d < 22.) { rg = rings(i.wp.xz * 4.2, t) * (sat(g.wx.z * 2.5) * (1. - sat(fast * 2.5)) * ss(22., 6., d)); sl += rg.xy * 1.2; }
-  let fu = uv + vec2f(0., .05 * sin(uv.x * 1.9 + uv.y * 2.3) + .03 * sin(uv.x * 4.3 - uv.y * 1.1));
-  let f1 = textureSample(tD, sR, fu * vec2f(.5, .9) - vec2f(t * .5, 0.));
-  let f2 = textureSample(tD, sR, fu * vec2f(1.4, 2.3) - vec2f(t * 1.1, .2));
-  // N0: the surface's own tilt (it leans downstream where it falls). N: with the ripples, for how much it
-  // mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's outline breaks up along them
-  let N0 = normalize(vec3f(0., 1., 0.) + T * i.a.w);
+  let f1 = textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB;
+  let f2 = textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB;
+  // N0: the surface's own tilt (it leans downstream where it falls, and by the flow's humps and dips). N: with the
+  // ripples, for how much it mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's
+  // outline breaks up along them
+  let N0 = normalize(vec3f(0., 1., 0.) + T * (i.a.w - hump.x * 2.) - B * (hump.y * 2.));
   let N = normalize(N0 - T * sl.x - B * sl.y); let Nr = normalize(N0 - T * sl.x * 2.5 - B * sl.y * 2.5);
   let R0 = reflect(V, Nr); let R = normalize(vec3f(R0.x, abs(R0.y) + .03, R0.z));
   // how much it mirrors: by the angle it is seen at, never all of it (running water is no pane of glass), and
   // unevenly, in patches that travel with it
-  let fr = min(.05 + .95 * pow(1. - sat(dot(-V, N)), 5.), .7) * (.45 + .9 * f1.b) * (1. - .9 * ss(.03, .2, i.a.w * (.2 + 1.8 * lipN.b))); // (water that falls is torn, and mirrors nothing)
+  let fr = min(.05 + .95 * pow(1. - sat(dot(-V, N)), 5.), .7) * (.62 + .5 * f1.b) * (1. - .9 * ss(.03, .2, i.a.w * (.2 + 1.8 * lipN.b))); // (water that falls is torn, and mirrors nothing)
   // What it mirrors: the dark mass of the trees over it, of uneven tone; sky only where the light volume says the
   // mirrored ray gets well out between the crowns; low over the water the pale fog between the trunks, in upright
   // streaks; darker along the banks. (What lies under it is the ground shader's work)
@@ -2371,42 +2441,26 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a
   let lit = amb(vec3f(0., 1., 0.), vv.g) + E * .25;
   var c = refl * fr;
   var a = fr;
-  // white water: ragged patches carried along where it breaks over a fall and for a metre below it; never quite
-  // opaque, and no whiter than the light under the trees makes it
-  // (it breaks in tongues, between the stones, not right across: long patches that stay where they are, wider
-  // on a fall than on a run)
-  let ln = textureSample(tD, sR, vec2f(uv.x * .07, uv.y * 1.1) + 3.3).b;
-  let lanes = mix(ss(.44, .6, ln), ss(.34, .46, ln), ss(.5, .95, fast));
-  let foot = ss(.25, .6, steep) * (1. - ss(.18, .42, i.a.w)); // (just below a fall: more of it breaks white)
-  let white = ss(.66 - .1 * fast - .12 * foot, .78 - .1 * fast - .12 * foot, f1.b * .55 + f2.a * .5 + (f1.a - .5) * .6) * ss(.06, .5, fast) * ss(.05, -.3, e + (f1.a - .5) * .7) * ss(-.02, -.22, e) * .85 * lanes; // (none of it at the very banks)
-  // Down a fall no white sheet: dark water sliding over the slope. The white gathers below the stones that
-  // stand in it and at its foot (foamAt): soft ragged patches a few hands wide, their outline from a noise at two
-  // scales that churns in place. By the place itself, not the stream's own measure, and none at the banks
-  let slopeK = ss(.18, .42, i.a.w);
+  // White water: made where the flow breaks, round a rock's waterline and down a cascade, and carried on
+  // downstream fading (water.js: fl.w). Where there is much of it, a churned patch, never quite whole; as it
+  // thins, broken pieces and then only threads drawn out along the lines of the flow (psi). Never quite opaque,
+  // and no whiter than the light under the trees makes it
+  let streak = textureSample(tD, sR, vec2f(uv.x * .16 - t * .35 * max(speed, .2), fl.z * hw * 1.7)).b;
+  let foam = fl.w * ss(.04, -.1, e); // (none on the bank itself)
+  let churned = f1.b * .55 + f2.a * .45;
+  let fth = mix(.8, .36, foam);
+  let white = ss(fth, fth + .13, mix(streak * .6 + churned * .4, churned, foam)) * ss(.03, .16, foam) * .86;
+  // Down a cascade the water between the white is dark and sliding
+  let slopeK = ss(.14, .4, i.a.w);
   let slide = slopeK * (.3 + .25 * f1.b);
   c = mix(c, vec3f(.03, .04, .034) * lit, slide); a = max(a, slide);
-  let fm = foamAt(i.wp);
-  let churn = textureSample(tD, sR, i.wp.xz * 1.1 + vec2f(t * .3, 0.)).a * .55 + textureSample(tD, sR, i.wp.xz * 2.9 - vec2f(0., t * .45)).b * .45;
-  let gathered = ss(.9 - .6 * fm, 1.1 - .6 * fm, churn) * ss(.22, .5, fm) * ss(-.02, -.22, e) * .8;
-  let torn = max(white * (1. - slopeK), gathered);
-  c = mix(c, vec3f(.72, .74, .70) * (amb(vec3f(0., 1., 0.), vv.g) + E * .5) * (.55 + .45 * f2.b), torn); a = max(a, torn);
+  let torn = white;
+  c = mix(c, vec3f(.74, .76, .72) * (amb(vec3f(0., 1., 0.), vv.g) + E * .5) * (.55 + .45 * f2.b), torn); a = max(a, torn);
   // What shows a clear shallow run to be water: the light on the faces of its ripples that tilt toward the
   // sky. Soft, of uneven width, mostly dim; bright only where the mirrored ray gets out between the crowns
-  let tiltK = ss(.1, .34, r1.x + r2.x * .7) * ss(30., 6., d) * (1. - white) * ss(.1, -.2, e);
-  let glow = tiltK * (.05 + .3 * ss(.5, .85, out)) * (.5 + .8 * f1.b) * (.3 + .7 * lanes) * (1. - .9 * slopeK);
+  let tiltK = ss(.1, .34, r1.x + r2.x * .7) * ss(30., 6., d) * (1. - torn) * ss(.1, -.2, e);
+  let glow = tiltK * (.05 + .3 * ss(.5, .85, out)) * (.5 + .8 * f1.b) * (.35 + .65 * sat(speed * 1.6)) * (1. - .9 * slopeK);
   c += mix(skyC(R), hazeC(R), .6) * (glow + rg.z * .3); a = max(a, max(glow, rg.z * .3));
-  // Fallen leaves lying on the pools: in drifts where a noise says the water idles, thickest along the banks,
-  // bare water between; of two sizes, each leaf of its own dull brown or gold and a few still bright; none on
-  // fast water. Each throws a little shadow to one side, onto the bed under it: it lies on a surface
-  let drift = ss(.5, .62, textureSample(tD, sR, uv * vec2f(.11, .3) + 7.3).a + .16 * ss(-.5, -.05, e)) * (1. - sat(fast * 3.)) * (1. - white) * ss(40., 14., d);
-  let lq = vec2f(uv.x - t * .04, uv.y);
-  let la = leafAt(lq * 4.3 + 11.); let lb = leafAt(lq * 8.5 + 3.); let ls = leafAt(lq * 4.3 + 11. + vec2f(.2, .16));
-  let lf = select(lb, la, la.x * step(.6, la.y) > .5);
-  let leaf = max(la.x * step(.6, la.y), lb.x * step(.5, lb.y)) * drift;
-  let shade = ls.x * step(.6, ls.y) * drift * (1. - leaf) * .45;
-  c *= 1. - shade; a = max(a, shade);
-  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), ${ASH ? 'vec3f(.36, .30, .18)' : 'folC(2, fract(lf.z * 3.7), .5)'}, step(.8, fract(lf.z * 9.1)));
-  c = mix(c, leafC * lit * (.7 + .7 * lf.z), leaf * .9); a = max(a, leaf * .9);
   // (its mesh reaches into the bank, so the ground cuts the waterline where it really rises; where a bank lies
   // too low for that, by a bridge, the mesh's own rim fades out raggedly)
   let k = ss(.36, .04, e + (f1.a - .5) * .5) * ss(.3, .25, textureSample(tM, sC, i.wp.xz / ${MAPW} + .5).b);
@@ -2583,6 +2637,30 @@ struct FO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
 @fragment fn fsFall(i: FO) -> @location(0) vec4f {
   if (abs(i.uv.x) > .62 * (1. - i.uv.y * i.uv.y)) { discard; }
   return fin(fog(i.col, i.wp));
+}
+// What floats down the streams (drift.js): a leaf or a flake of bark lying on the water, turned as the water
+// turns it; one still in the air comes down rolling. a: its place and its turn; b: its size, its own number,
+// metres over the water. Never thinner than a pixel
+@vertex fn vsDrift(@builtin(vertex_index) vi: u32, @location(0) a: vec4f, @location(1) b: vec4f) -> FO {
+  var o: FO; let q = quad(vi);
+  let along = vec3f(cos(a.w), 0., sin(a.w));
+  var side = vec3f(-along.z, 0., along.x);
+  let roll = b.z * 2.3 + b.y * 6.;
+  if (b.z > 0.) { side = side * cos(roll) + vec3f(0., 1., 0.) * sin(roll); }
+  let d = length(a.xyz - g.cam.xyz);
+  let sz = max(b.x, d * .0011) * ss(60., 42., d);
+  let w = a.xyz + along * (q.y * sz) + side * (q.x * sz * .32);
+  o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = a.xyz;
+  // (dull browns and tans, a few still olive; darker once wet)
+  let c = mix(mix(vec3f(.26, .17, .09), vec3f(.44, .33, .18), fract(b.y * 7.3)), vec3f(.20, .24, .09), step(.82, fract(b.y * 3.1)));
+  o.col = c * mix(.72, 1., sat(b.z)) * (sunE() * shadowV(a.xyz) * .8 + amb(vec3f(0., 1., 0.), vol(a.xyz + vec3f(0., 1., 0.)).g) * 1.4);
+  if (b.x <= 0.) { o.cp = vec4f(0., 0., 2., 1.); }
+  return o;
+}
+// (a gum leaf's shape: long, pointed at both ends, widest below its middle, its midrib a shade darker)
+@fragment fn fsDrift(i: FO) -> @location(0) vec4f {
+  if (abs(i.uv.x) > .95 * (1. - i.uv.y * i.uv.y) * (1. - .25 * i.uv.y)) { discard; }
+  return fin(fog(i.col * (1. - .25 * ss(.14, 0., abs(i.uv.x))), i.wp));
 }
 `;
 

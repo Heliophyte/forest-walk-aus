@@ -39,8 +39,13 @@ const views = opt('views', '0,1,2,3,4,5')
 const weather = opt('weather', 'clear');
 const up = Number(opt('up', '0')); // metres the eye's target is raised by, to look up into the crowns
 // --near trunk,young: for each kind (scene.d.ts debug.near) the one nearest the walk's start, from 7 m, from 3 m
-// looking up it, and from 18 m looking at its crown: near-<kind>.png, near-<kind>-up.png, near-<kind>-crown.png
+// looking up it, and from 18 m looking at its crown: near-<kind>.png, near-<kind>-up.png, near-<kind>-crown.png.
+// A place on the water (fall, rock) is looked down on instead, from 5 m and from 2.6 m: near-<kind>.png, -close;
+// a fall from downstream of it, looking up the stream. kind:n takes the nth nearest after the nearest (fall:2)
 const nears = opt('near', '').split(',').filter(Boolean);
+// --seq "n,dt": after each near still, n more with the scene's clock moved on by dt seconds each
+// (<name>-t1.png ...): what moves, and which way, between them
+const [seqN, seqDt] = opt('seq', '0,0').split(',').map(Number);
 // --stand "x,z,tx,tz;...": more stills, stand<N>.png: on the ground at x, z, facing tx, tz (and raised by --up)
 const stands = opt('stand', '')
   .split(';')
@@ -303,19 +308,45 @@ function fingerprintHook() {
     fs.writeFileSync(path.join(out, `stand${n}.png`), shot);
     console.log(secs(), `stand${n}`);
   }
-  for (const kind of nears) {
-    for (const [name, back, raise] of [
-      ['', 7, 0.5],
-      ['-up', 3, 9],
-      ['-crown', 18, 40],
-    ]) {
+  for (const named of nears) {
+    const [kind, nth = '0'] = named.split(':'),
+      wet = kind === 'fall' || kind === 'rock';
+    for (const [name, back, raise] of wet
+      ? [
+          ['', 5, null],
+          ['-close', 2.6, null],
+        ]
+      : [
+          ['', 7, 0.5],
+          ['-up', 3, 9],
+          ['-crown', 18, 40],
+        ]) {
       const found = await page.evaluate(
-        ([kind, back, raise]) => {
+        ([kind, nth, back, raise]) => {
           const d = window.forest.debug;
           d.view(0);
           const [sx, , sz] = d.at();
-          const t = d.near(kind, sx, sz);
+          const t = d.near(kind, sx, sz, nth);
           if (!t) return false;
+          if (kind === 'fall') {
+            // (from down the stream and a little to one side, looking up it at the water coming down)
+            d.stand(
+              t[0] + t[4] * (back + 1.5) - t[5] * 0.9,
+              t[2] + t[5] * (back + 1.5) + t[4] * 0.9,
+              t[0],
+              t[2],
+            );
+            const [ex, ey, ez] = d.at();
+            d.look(
+              ex,
+              ey,
+              ez,
+              t[0] + t[4] * 1.5,
+              t[1] - 0.3,
+              t[2] + t[5] * 1.5,
+            );
+            return true;
+          }
           const far = Math.hypot(sx - t[0], sz - t[2]) || 1;
           d.stand(
             t[0] + ((sx - t[0]) / far) * back,
@@ -324,17 +355,30 @@ function fingerprintHook() {
             t[2],
           );
           const [ex, ey, ez] = d.at();
-          d.look(ex, ey, ez, t[0], ey + raise, t[2]);
+          // (a place on the water: at its own height, so the eye looks down on it)
+          d.look(ex, ey, ez, t[0], raise === null ? t[1] : ey + raise, t[2]);
           return true;
         },
-        [kind, back, raise],
+        [kind, Number(nth), back, raise],
       );
       if (!found) continue;
       fs.writeFileSync(
-        path.join(out, `near-${kind}${name}.png`),
+        path.join(out, `near-${kind}${nth}${name}.png`),
         await settled(),
       );
-      console.log(secs(), `near-${kind}${name}`);
+      console.log(secs(), `near-${kind}${nth}${name}`);
+      for (let k = 1; k <= seqN; k++) {
+        await page.evaluate(
+          (to) => window.forest.debug.clock(to, true),
+          20 + k * seqDt,
+        );
+        fs.writeFileSync(
+          path.join(out, `near-${kind}${nth}${name}-t${k}.png`),
+          await settled(),
+        );
+        console.log(secs(), `near-${kind}${nth}${name}-t${k}`);
+      }
+      if (seqN) await page.evaluate(() => window.forest.debug.clock(20, true));
     }
   }
   if (problems.length) console.log('problems:\n' + problems.join('\n'));
