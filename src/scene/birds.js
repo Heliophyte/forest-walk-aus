@@ -972,10 +972,131 @@ const LYREBIRD = {
   },
   eye: [0.036, 0.218, 0.408, 0.009],
 };
+// A small songbird (a robin, a wren, a thornbill, a whistler, a honeyeater): the jay's build, finer. Its species
+// differ by measure (shaders.js Form.knob: tail, bill, head, girth) and by coat, not by mesh
+const SONGBIRD = { ...JAY, fine: 2 };
+// ---- how each build is posed, beside the build itself: shaders.js makes W_BIRD's Form of a species from these
+// and from the build's own numbers (formWGSL), so the two cannot drift apart. fold: how close the shut wing folds;
+// flank: the body it lies on (x at the front, over the tail, from and to how far back); fan: the tail shut and
+// opening; head: the turning part (from z, to z) and its pivot (y over the axis, z); beat: the arm's swing, the
+// hand's, the hand's lag, the arm's mean lift; stride: a walk's (0: it hops); cover: the shut wing over the flank;
+// span: the spread hand's reach; crest: its pivot (y, z), how far it lies back, how it shrinks; mid: the middle
+// line of the body and of the head over the axis; bz: where the bill leaves the face
+KOOKABURRA.pose = {
+  fold: 1,
+  flank: [0.134, 0.035, 0.2, 0.42],
+  fan: [0.012, 0.1],
+  head: [0.15, 0.22, 0.1, 0.2],
+  beat: [0.65, 0.9, 0.7, 0.1],
+  stride: 0,
+  cover: [0.005, 0.92, 0.8, 0.1],
+  span: 1,
+  mid: [0.03, 0.128],
+  bz: 0.347,
+};
+COCKATOO.pose = {
+  fold: 0.85,
+  flank: [0.136, 0.035, 0.2, 0.4],
+  fan: [0.02, 0.13],
+  head: [0.2, 0.27, 0.11, 0.25],
+  beat: [0.45, 0.6, 0.4, 0.12],
+  stride: 0.14,
+  cover: [0.03, 1.1, 0.5, 0.3],
+  span: 0.9,
+  crest: [0.2, 0.375, 1.5, 0.8],
+  mid: [0.036, 0.137],
+  bz: 0.402,
+};
+LYREBIRD.pose = {
+  fold: 1,
+  flank: [0.128, 0.045, 0.2, 0.5],
+  fan: [0.01, 0.16],
+  head: [0.3, 0.37, 0.19, 0.37],
+  beat: [0.8, 1, 0.6, 0.1],
+  stride: 0.4,
+  cover: [0.02, 1, 0.6, 0.25],
+  span: 1,
+  lyre: 1,
+  mid: [0.04, 0.205],
+  bz: 0.452,
+};
+RAVEN.pose = {
+  fold: 0.8,
+  flank: [0.134, 0.035, 0.2, 0.4],
+  fan: [0.02, 0.14],
+  head: [0.215, 0.28, 0.09, 0.24],
+  beat: [0.9, 1.1, 0.5, 0.05],
+  stride: 0.2,
+  cover: [0.045, 1.25, 0.35, 0.4],
+  span: 0.82,
+  mid: [0.028, 0.108],
+  bz: 0.372,
+};
+SONGBIRD.pose = {
+  fold: 1,
+  flank: [0.128, 0.03, 0.2, 0.42],
+  fan: [0.012, 0.1],
+  head: [0.235, 0.3, 0.095, 0.26],
+  beat: [0.7, 1, 0.9, 0.12],
+  stride: 0,
+  cover: [0, 0.85, 0.85, 0],
+  span: 1,
+  crest: [0.178, 0.34, 0.75, 0.6],
+  mid: [0.025, 0.113],
+  bz: 0.415,
+};
+// the ash forest's builds, in the order scene.js keeps their meshes (each near, then far)
+export const BUILDS = {
+  kookaburra: KOOKABURRA,
+  cockatoo: COCKATOO,
+  lyrebird: LYREBIRD,
+  songbird: SONGBIRD,
+  raven: RAVEN,
+};
+// A species' Form as WGSL: its build's numbers, and its own measure of the build (tweak: tail, bill, drop (a bill
+// bent down), head, girth, crest (its size: 0 none), stride, beat, span). Kept in step with shaders.js Form
+export function formWGSL(build, tweak = {}) {
+  const B = BUILDS[build],
+    P = B.pose,
+    W = B.wing,
+    n = (v) => {
+      const text = Number(v).toFixed(4);
+      return text.includes('.') ? text : `${text}.`;
+    },
+    v = (list) => `vec${list.length}f(${list.map(n).join(', ')})`;
+  return `Form(${[
+    n(AXIS - 0.1 + (B.lift || 0)),
+    v([W.x, W.z]),
+    n(W.len),
+    n(W.hand.first - 0.012),
+    n(W.hand.first + (W.hand.n - 1) * W.hand.step),
+    n(P.fold),
+    v(P.flank),
+    n(B.tail.root),
+    v(P.fan),
+    n(B.leg.foot[0]),
+    n(B.leg.heel[1] + 0.02),
+    v(P.head),
+    v(tweak.beat || P.beat),
+    n(tweak.stride ?? P.stride),
+    v(P.cover),
+    n(P.span * (tweak.span ?? 1)),
+    v(P.crest || [0, 0, 0, 0]),
+    v([P.lyre || 0, B.tail.y]),
+    v([tweak.tail ?? 1, tweak.bill ?? 1, tweak.head ?? 1, tweak.girth ?? 1]),
+    v([P.bz, B.eye[2], B.eye[1], tweak.drop ?? 0]),
+    v(P.mid),
+    v([P.crest ? (tweak.crest ?? 1) : 0, 0]),
+  ].join(', ')})`;
+}
 export const meshJayNear = (far) => meshCorvid(JAY, far);
 export const meshRaven = (far) => meshCorvid(RAVEN, far);
 // (the ash forest's: 'kookaburra', 'cockatoo', 'lyrebird')
 export const meshBird = (name, far) =>
+  name in BUILDS && !['kookaburra', 'cockatoo', 'lyrebird'].includes(name)
+    ? meshCorvid(BUILDS[name], far)
+    : meshAsh(name, far);
+const meshAsh = (name, far) =>
   meshCorvid(
     { kookaburra: KOOKABURRA, cockatoo: COCKATOO, lyrebird: LYREBIRD }[name],
     far,
