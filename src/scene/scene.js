@@ -148,6 +148,7 @@ import {
   soundFrame,
   soundPause,
   soundResume,
+  soundSpot,
 } from './audio.js';
 import { bakeSounds, SURFACES } from './sounds.js';
 import { makeDeer } from './deer.js';
@@ -1745,6 +1746,108 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     count: JAYS,
   });
   // ---------------------------------------------------------------- deer (deer.js)
+  // ---- bird spotting
+  // A bird of the forest's list (birds.species: the ash forest's) is spotted when it is held near the middle of the
+  // view, large enough in it to tell (the glass is for that) and no trunk between, for SPOT_SECS. What has been
+  // spotted is kept on this device. spot: what the eye is on now, for the page to show (spotting.ts)
+  const SPOT_RING = 0.11, // of the frame's height: how far from its middle the bird may be
+    SPOT_SIZE = 0.035, // of the frame's height: how long the bird must show
+    SPOT_SECS = 0.9;
+  const spotted = new Set();
+  try {
+    for (const id of JSON.parse(localStorage.forestSpotted || '[]'))
+      spotted.add(id);
+  } catch {
+    // storage blocked or its text broken: nothing spotted yet
+  }
+  const NO_SPOT = { species: '', status: 'none', progress: 0 };
+  let spot = NO_SPOT,
+    spotOn = -1,
+    spotT = 0;
+  // is a trunk between two places? (the walker's obstacles over 0.2 m across, as deerHidden counts them)
+  const trunkBetween = (ax, az, bx, bz) => {
+    const len = hypot(bx - ax, bz - az),
+      ux = (bx - ax) / (len || 1),
+      uz = (bz - az) / (len || 1);
+    for (let t = 0; t < len; t += 3) {
+      const a =
+        obst[
+          clamp(floor((ax + ux * t - OX) / OBW), 0, OBN - 1) +
+            OBN * clamp(floor((az + uz * t - OZ) / OBW), 0, OBN - 1)
+        ];
+      for (let k = 0; k < a.length; k += 3) {
+        const r = (a[k + 2] - 0.15) / 1.25,
+          s = (a[k] - ax) * ux + (a[k + 1] - az) * uz;
+        if (r < 0.2 || s < 0.5 || s > len - 0.5) continue;
+        if (abs((a[k + 1] - az) * ux - (a[k] - ax) * uz) < r * 0.85)
+          return true;
+      }
+    }
+    return false;
+  };
+  const spotStep = (dt) => {
+    // (a forest with no list, or its birds switched off: nothing to spot)
+    if (!birds.species || !birds.on()) {
+      spot = NO_SPOT;
+      return;
+    }
+    const all = birds.list(),
+      asp = W / H;
+    let best = -1,
+      bestR = SPOT_RING;
+    for (let i = 0; i < all.length; i++) {
+      const bird = all[i],
+        at = bird.at,
+        s = onScreen(at[0], at[1] + bird.len * 0.2, at[2]);
+      if (!s) continue;
+      const r = hypot((s[0] - 0.5) * asp, s[1] - 0.5);
+      if (r >= bestR || hypot(at[0] - F[CX], at[2] - F[CZ]) > 120) continue;
+      if (trunkBetween(F[CX], F[CZ], at[0], at[2])) continue;
+      best = i;
+      bestR = r;
+    }
+    if (best < 0) {
+      spotOn = -1;
+      spotT = 0;
+      spot = NO_SPOT;
+      return;
+    }
+    const bird = all[best],
+      known = spotted.has(bird.species),
+      size =
+        bird.len /
+        (2 *
+          TANH *
+          hypot(bird.at[0] - F[CX], bird.at[1] - F[CY], bird.at[2] - F[CZ])),
+      at = onScreen(bird.at[0], bird.at[1] + bird.len * 0.2, bird.at[2]);
+    if (spotOn !== best) {
+      spotOn = best;
+      spotT = 0;
+    }
+    if (size < SPOT_SIZE / 4) {
+      // (a speck: nothing is said of it)
+      spotT = 0;
+      spot = NO_SPOT;
+    } else if (size < SPOT_SIZE) {
+      // (too small to tell: nearer, or more of the glass)
+      spotT = 0;
+      spot = {
+        species: known ? bird.species : '',
+        status: 'far',
+        progress: 0,
+        at,
+      };
+    } else if (known)
+      spot = { species: bird.species, status: 'known', progress: 1, at };
+    else if ((spotT += dt) < SPOT_SECS)
+      spot = { species: '', status: 'seeing', progress: spotT / SPOT_SECS, at };
+    else {
+      spotted.add(bird.species);
+      keep('forestSpotted', JSON.stringify([...spotted]));
+      spot = { species: bird.species, status: 'new', progress: 1, at };
+      if (SOUND) soundSpot();
+    }
+  };
   // Is the line from a to b (an eye and a deer) hidden: by a trunk (every disc of the walker's obstacles over 0.2 m
   // across its true radius, obst padding them, between the ends), or by the forest it runs through (what Wd.occ
   // says each metre of it blocks, so that a third or less gets through)
@@ -2833,7 +2936,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // tan of half the field of view: vertical TANH (set by resize) and the horizontal floor TANW for a tall screen
   const TANH0 = 0.6,
     TANW = 0.48;
+  // (TANHB: the view's own; zoomNow: how far the spotting glass has it drawn in, eased toward input.zoom)
   let TANH = TANH0,
+    TANHB = TANH0,
+    zoomNow = 1,
     W = 0,
     H = 0,
     DW = 0,
@@ -2881,7 +2987,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     DW = max(2, round(canvas.clientWidth * dpr));
     DH = max(2, round(canvas.clientHeight * dpr));
     // portrait keeps the horizontal view at least TANW wide; landscape keeps the original vertical TANH0
-    TANH = max(TANH0, (TANW * DH) / DW);
+    TANHB = max(TANH0, (TANW * DH) / DW);
+    TANH = TANHB / zoomNow;
     const s = min(1, sqrt(pix / (DW * DH)));
     const w = max(2, round(DW * s) & ~1),
       h = max(2, round(DH * s) & ~1);
@@ -4566,6 +4673,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     still: stoodStill,
     rain: F[RAIN],
     fog: F[FOGK],
+    zoom: zoomNow,
   });
   // One step of the walk by (dx, dz): it slides along what stops it, and goes round trunks, rocks, logs and rails
   function walk(dx, dz) {
@@ -4928,8 +5036,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     if (!clockHeld) F[TIME] += dt;
     {
       // drag to look: screen pixels in radians (a short side's drag turns ~140°), through two cascaded low-pass stages
+      // (the glass: the view narrows by the zoom, and a drag turns the eye that much less)
+      zoomNow += (clamp(input.zoom || 1, 1, 12) - zoomNow) * (1 - exp(-dt * 9));
+      TANH = TANHB / zoomNow;
       const kq = 1 - exp(-dt * 30),
-        ls = 2.42 / min(innerWidth, innerHeight);
+        ls = 2.42 / min(innerWidth, innerHeight) / zoomNow;
       lkx += meas ? 0 : input.lookX * ls;
       lky += meas ? 0 : input.lookY * ls;
       input.lookX = input.lookY = 0;
@@ -5058,6 +5169,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       birdClock = F[TIME];
       Q.writeBuffer(ibBird, 0, birds.data);
       Q.writeBuffer(vbBlot, 0, birds.blots);
+      spotStep(dt);
       // deer (deer.js), by the scene's clock like the birds
       deer.update(max(F[TIME] - deerClock, 0), walker, {
         rain: F[RAIN],
@@ -5239,6 +5351,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     knob: (key, value) => setKnob(key, value),
     tryCode,
     walker: () => [F[CX], F[CZ]],
+    // bird spotting: the forest's list (none: an empty one), what has been spotted, what the eye is on now
+    spotting: {
+      species: () => birds.species || [],
+      spotted: () => [...spotted],
+      state: () => spot,
+      zoom: () => zoomNow,
+      reset() {
+        spotted.clear();
+        keep('forestSpotted', '[]');
+      },
+    },
     debug: {
       view,
       look: lookAt,
@@ -5274,6 +5397,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       birdsHeed: (on) => birds.heed(on),
       perches: () => birds.perches(),
       bird: (k, pose, s, x, z, yaw) => birds.hold(k, pose, s, x, z, yaw),
+      // (the spotting glass, as the page's button sets it)
+      zoom: (to) => {
+        if (to !== undefined) input.zoom = to;
+        return zoomNow;
+      },
       birdDo: (k, what) => birds.act(k, what, walkerNow()),
       tiers: () =>
         Array.from(tierTris.slice(0, LEAVES.length), (n) => (n / 1e3) | 0),

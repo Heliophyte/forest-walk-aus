@@ -2,6 +2,7 @@
 // The world is built on the first visible, not while the feed preloads: the build takes seconds and
 // hundreds of MB, which would stall the tik the user is looking at.
 import { attachControls } from './controls';
+import { attachSpotting, type Spotting } from './spotting';
 import { attachBudgetView, BUDGET_VIEW, type BudgetView } from './budget';
 import type { DebugMenu } from './debug-menu';
 import { attachReveal, decodeSheet, type Reveal } from './loader';
@@ -74,6 +75,7 @@ const input: SceneInput = {
   strafe: 0,
   turn: 0,
   fast: false,
+  zoom: 1,
 };
 // A dev machine (quality.js DEV): the tik served by `codetik dev` on this computer. Only there the scene is on
 // `forest` in the console. A published build has DEV false, so it does not ship (the iOS app serves tiks from
@@ -108,6 +110,7 @@ let statsTimer = 0;
 let walkFrom: number[] | null = null;
 let leaveTimer = 0;
 let keys: Keys | null = null;
+let spotting: Spotting | null = null;
 
 function systemName(): string {
   const agent = navigator.userAgent;
@@ -221,6 +224,15 @@ async function start(): Promise<void> {
   facts.stage = 'running';
   stageAt.push(['', performance.now()]);
   budgetView?.attach(scene);
+  // (bird spotting: only a forest with a list of birds has it)
+  spotting = attachSpotting(
+    scene,
+    input,
+    document.getElementById('spot')!,
+    canvas,
+    AT_A_DESK,
+  );
+  if (tik.visible()) spotting?.start();
   if (menuWanted()) void attachMenu(scene);
   // on a dev machine: `forest.debug.view(3)` in the console jumps between the six viewpoints
   if (ON_DEV_MACHINE) Object.assign(window, { forest: scene, budgetView });
@@ -366,6 +378,7 @@ function onVisible(): void {
   budgetView?.resume();
   if (!booted) void start();
   else scene?.resume();
+  spotting?.start();
   startStats();
   watchLeaving();
 }
@@ -374,6 +387,7 @@ function onHidden(): void {
   budgetView?.pause();
   controls.release();
   keys?.release();
+  spotting?.stop();
   scene?.pause();
   stopStats();
   stopWatching();

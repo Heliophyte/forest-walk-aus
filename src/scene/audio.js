@@ -793,6 +793,24 @@ export function sound(probe) {
   soundResume();
 }
 // The timer and the context run only while the tik is on screen and the sound is on
+// A soft two-note chime as a bird is spotted (scene.js spotStep), through the same output as all else
+export function soundSpot() {
+  if (!mix) return;
+  const t = AC.currentTime + 0.02;
+  for (const [f, at] of [
+    [1318.5, 0],
+    [1760, 0.13],
+  ]) {
+    const o = new OscillatorNode(AC, { type: 'sine', frequency: f }),
+      g = new GainNode(AC, { gain: 0 });
+    o.connect(g).connect(mix.out);
+    g.gain.setValueAtTime(0, t + at);
+    g.gain.linearRampToValueAtTime(0.05, t + at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + at + 0.6);
+    o.start(t + at);
+    o.stop(t + at + 0.65);
+  }
+}
 export function soundResume() {
   if (!AC || !on) return;
   // (refused without a recent touch, or interrupted on iOS: the next touch retries through sound())

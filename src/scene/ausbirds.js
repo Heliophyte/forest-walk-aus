@@ -675,7 +675,9 @@ export function makeAusBirds({
           bird.z - walker.z,
         );
         if (bird.far > 140) continue;
-        bird.slot = bird.kind.slot + (bird.far < NEAR ? 0 : 1);
+        // (through the glass a bird is as near as it looks: the near mesh by that)
+        bird.slot =
+          bird.kind.slot + (bird.far / (walker.zoom || 1) < NEAR ? 0 : 1);
         order.push(bird);
       }
     order.sort((a, b) => a.slot - b.slot);
@@ -777,6 +779,27 @@ export function makeAusBirds({
     blots,
     counts,
     slots: SLOTS,
+    // the spotting list (scene.js spotStep, spotting.ts): in the order the page lists them; level 1 easy to 3 hard
+    species: [
+      {
+        id: 'kookaburra',
+        name: 'Laughing Kookaburra',
+        level: 1,
+        where: 'Low limbs beside the path',
+      },
+      {
+        id: 'cockatoo',
+        name: 'Sulphur-crested Cockatoo',
+        level: 1,
+        where: 'High in the gums, and flying over',
+      },
+      {
+        id: 'lyrebird',
+        name: 'Superb Lyrebird',
+        level: 2,
+        where: 'On the ground near the path, scratching',
+      },
+    ],
     update(dt, walker) {
       for (let left = min(dt, 2); left > 1e-6; left -= 1 / 30)
         step(min(left, 1 / 30), walker);
@@ -787,6 +810,7 @@ export function makeAusBirds({
     list: () =>
       birds.map((bird) => ({
         species: bird.name,
+        len: bird.kind.len,
         at: [bird.x, bird.y, bird.z],
         facing: bird.yaw,
         state:

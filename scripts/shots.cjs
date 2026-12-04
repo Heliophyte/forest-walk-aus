@@ -54,6 +54,10 @@ const stands = opt('stand', '')
 // --birds "kookaburra:perch:0.5:3,...": a still of the first bird of each species named, held in a pose (scene.d.ts
 // debug.bird) so many metres up the path from where view 0 stands, the eye on the path looking at it:
 // bird-<species>-<pose>.png. A fifth number turns the bird (radians from facing the eye; side on if none)
+// --zoom n: the bird stills are taken through the spotting glass at that zoom. --ui: with the spotting list, ring
+// and glass button left on screen (stills are otherwise bare)
+const zoomTo = Number(opt('zoom', '1'));
+const withUi = args.includes('--ui');
 const birdShots = opt('birds', '')
   .split(',')
   .filter(Boolean)
@@ -219,7 +223,7 @@ function fingerprintHook() {
 
   // stills want a world that holds still: no birds or deer, one weather, a stopped clock, a fixed render size
   await page.addStyleTag({
-    content: '#walk, #hint, #stats { visibility: hidden !important; }',
+    content: `#walk, #hint, #stats${withUi ? '' : ', #spot'} { visibility: hidden !important; }`,
   });
   await page.evaluate(
     ([w, pixels]) => {
@@ -317,7 +321,7 @@ function fingerprintHook() {
   }
   for (const [name, pose, s = '0.5', dist = '3', turn = '1.3'] of birdShots) {
     const found = await page.evaluate(
-      ([name, pose, s, dist, turn]) => {
+      ([name, pose, s, dist, turn, zoom]) => {
         const d = window.forest.debug;
         d.birdsOn(true);
         d.view(0);
@@ -346,9 +350,10 @@ function fingerprintHook() {
         const [ex, ey, ez] = d.at(),
           at = d.birds()[i].at;
         d.look(ex, ey, ez, at[0], at[1] + 0.15, at[2]);
+        d.zoom(zoom);
         return true;
       },
-      [name, pose, Number(s), Number(dist), Number(turn)],
+      [name, pose, Number(s), Number(dist), Number(turn), zoomTo],
     );
     if (!found) continue;
     fs.writeFileSync(
@@ -359,6 +364,7 @@ function fingerprintHook() {
     await page.evaluate((name) => {
       const d = window.forest.debug;
       d.bird(d.birds().findIndex((bird) => bird.species === name));
+      d.zoom(1);
     }, name);
   }
   for (const named of nears) {

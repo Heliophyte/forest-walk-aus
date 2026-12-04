@@ -345,6 +345,206 @@
       .walked #hint {
         opacity: 0;
       }
+
+      /* Bird spotting (src/spotting.ts): a glass button in the lower right corner, the list of birds over it
+         (quiet, fading toward its top, a box after each name that a spotting ticks), a ring in the middle of the
+         view while the glass is up or a bird is under the eye, and the book of every bird on a tap of the list */
+      #spot {
+        display: none;
+        color: #fff3df;
+        font:
+          400 11px/1.75 system-ui,
+          sans-serif;
+      }
+      [data-state='ready'] #spot:not([hidden]) {
+        display: block;
+      }
+      #glass {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        width: 52px;
+        height: 52px;
+        padding: 0;
+        border: 1.575px solid #f4f1ea99;
+        border-radius: 50%;
+        background: #120a0526;
+        box-shadow: 0 0 16px #120a0540;
+        color: #f4f1ead9;
+        touch-action: none;
+      }
+      #glass svg {
+        width: 24px;
+        height: 24px;
+        vertical-align: middle;
+      }
+      #glass b {
+        position: absolute;
+        right: 0;
+        bottom: 100%;
+        left: 0;
+        font:
+          500 10px/1.8 system-ui,
+          sans-serif;
+        letter-spacing: 0.1em;
+        text-shadow: 0 0 6px #120a05;
+      }
+      .zoomed #glass {
+        border-color: #fff3df;
+        background: #120a0559;
+      }
+      #birds {
+        position: fixed;
+        right: 12px;
+        bottom: 84px;
+        max-width: 62%;
+        padding: 10px 0 4px 16px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: right;
+        text-shadow:
+          0 0 6px #120a0599,
+          0 0 16px #120a0599;
+        opacity: 0.72;
+      }
+      /* (the upper rows fade out: the list is a reminder, not a panel) */
+      #birds ol {
+        -webkit-mask-image: linear-gradient(#0000, #0008 25%, #000 60%);
+        mask-image: linear-gradient(#0000, #0008 25%, #000 60%);
+      }
+      .zoomed #birds {
+        opacity: 0.3;
+      }
+      #tally {
+        display: block;
+        font-weight: 500;
+        letter-spacing: 0.14em;
+      }
+      #spot ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      /* (the box after a name; spotted, a tick stands in it) */
+      #spot li::after {
+        content: '';
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        margin-left: 7px;
+        border: 1px solid currentColor;
+        border-radius: 2px;
+        vertical-align: -1px;
+      }
+      #spot li.seen::after {
+        content: '✓';
+        border-color: #0000;
+        font:
+          700 12px/8px system-ui,
+          sans-serif;
+        vertical-align: 1px;
+      }
+      #spot li.seen {
+        color: #d9f0b4;
+      }
+      /* the ring: a fifth of the view's height across (scene.js SPOT_RING), its rim filling as a bird is told */
+      #ring {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        height: 22%;
+        aspect-ratio: 1;
+        border: 1px solid #fff3df40;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.4s;
+      }
+      .zoomed #ring,
+      [data-eye='seeing'] #ring,
+      [data-eye='known'] #ring,
+      [data-eye='far'] #ring,
+      .found #ring {
+        opacity: 1;
+      }
+      #ring i {
+        position: absolute;
+        inset: -2px;
+        border-radius: 50%;
+        background: conic-gradient(#fff3df var(--p, 0%), #0000 0);
+        -webkit-mask: radial-gradient(
+          farthest-side,
+          #0000 calc(100% - 3px),
+          #000 calc(100% - 2px)
+        );
+        mask: radial-gradient(
+          farthest-side,
+          #0000 calc(100% - 3px),
+          #000 calc(100% - 2px)
+        );
+      }
+      [data-eye='known'] #ring i,
+      [data-eye='far'] #ring i,
+      [data-eye='none'] #ring i {
+        opacity: 0;
+      }
+      #ring b {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 50%;
+        width: 70vw;
+        transform: translateX(-50%);
+        font:
+          500 12px/1.4 system-ui,
+          sans-serif;
+        letter-spacing: 0.14em;
+        text-align: center;
+        text-transform: uppercase;
+        text-shadow:
+          0 0 6px #120a05cc,
+          0 0 16px #120a0599;
+      }
+      .found #ring b {
+        color: #d9f0b4;
+      }
+      #book {
+        position: fixed;
+        inset: 0;
+        padding: 15px 15px 80px;
+        overflow-y: auto;
+        background: #120a05d9;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      #book h2 {
+        margin: 12px 0 14px;
+        font:
+          500 12px/1.5 system-ui,
+          sans-serif;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        opacity: 0.8;
+      }
+      #book li {
+        padding: 7px 0;
+        border-top: 1px solid #fff3df1f;
+      }
+      #book small {
+        display: block;
+        font-size: 11px;
+        opacity: 0.6;
+      }
+      #book li.seen small {
+        display: none;
+      }
+      #book p {
+        margin: 16px 0 0;
+        font-size: 11px;
+        opacity: 0.6;
+      }
     </style>
   </head>
   <body>
@@ -377,6 +577,38 @@
     <p id="hint">
       <span>Hold to walk</span><span>Drag anywhere to look around</span>
     </p>
+    <div id="spot" hidden>
+      <div id="ring"><i></i><b></b></div>
+      <button id="birds" aria-label="Birds to spot">
+        <ol></ol>
+        <span id="tally"></span>
+      </button>
+      <button id="glass" aria-label="Look closer">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.575"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="7" cy="15.5" r="4" />
+          <circle cx="17" cy="15.5" r="4" />
+          <path
+            d="M5 12.2 7.2 6h2.3l.8 6.6M19 12.2 16.8 6h-2.3l-.8 6.6M10.6 14.5h2.8"
+          />
+        </svg>
+        <b></b>
+      </button>
+      <div id="book" hidden>
+        <h2>Birds of the ash forest</h2>
+        <ol></ol>
+        <p>
+          Hold a bird in the ring until it fills. The glass brings a far one
+          near. Tap anywhere to go back to the walk.
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

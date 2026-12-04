@@ -13,6 +13,8 @@ export interface SceneInput {
   strafe: number;
   turn: number;
   fast: boolean;
+  /** how far the spotting glass is drawn in: 1 none, up to 12 (spotting.ts sets it; the scene eases to it) */
+  zoom: number;
 }
 
 export interface SceneEnv {
@@ -121,6 +123,26 @@ export interface Scene {
   ): Promise<Measure>;
   /** Where the walker stands: x and z, in metres. */
   walker(): number[];
+  /** Bird spotting: the forest's list (empty: none here), what has been spotted, and what the eye is on now. */
+  spotting: {
+    /** each bird of the list in its order: level 1 easy to 3 hard; where: a line on where to look */
+    species(): { id: string; name: string; level: number; where: string }[];
+    spotted(): string[];
+    /**
+     * status: 'none' nothing in the ring; 'far' a bird too small to tell; 'seeing' being told (progress 0 to 1);
+     * 'new' spotted this frame; 'known' one spotted before. species: its id once told. at: where it is in the frame.
+     */
+    state(): {
+      species: string;
+      status: 'none' | 'far' | 'seeing' | 'new' | 'known';
+      progress: number;
+      at?: number[] | null;
+    };
+    /** the zoom as it is now */
+    zoom(): number;
+    /** forgets every spotting */
+    reset(): void;
+  };
   /** For looking around from a debugger: jump to a viewpoint (0-5) or to any place and target, hold a state of the weather. */
   debug: {
     view(index: number): void;
@@ -247,6 +269,8 @@ export interface Scene {
       z?: number,
       bearing?: number,
     ): void;
+    /** The spotting glass: sets how far it is drawn in (1 to 12) if given; returns the zoom as it is now. */
+    zoom(to?: number): number;
     /**
      * Bird `index` does it now: 'hop' a run of hops (on the ground, or along its branch), 'peck', 'fly' (a tree
      * bird to another branch), 'flush' (one on the ground takes wing, its group's others near it after it), 'walk'
