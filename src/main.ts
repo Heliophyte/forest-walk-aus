@@ -2,6 +2,7 @@
 // The world is built on the first visible, not while the feed preloads: the build takes seconds and
 // hundreds of MB, which would stall the tik the user is looking at.
 import { attachControls } from './controls';
+import { attachSpotting, type Spotting } from './spotting';
 import { attachBudgetView, BUDGET_VIEW, type BudgetView } from './budget';
 import type { DebugMenu } from './debug-menu';
 import { attachReveal, decodeSheet, type Reveal } from './loader';
@@ -74,11 +75,15 @@ const input: SceneInput = {
   strafe: 0,
   turn: 0,
   fast: false,
+  zoom: 1,
 };
 // A dev machine (quality.js DEV): the tik served by `codetik dev` on this computer. Only there the scene is on
-// `forest` in the console, with keyboard walking. A published build has DEV false, so neither ships (the iOS app
-// serves tiks from 127.0.0.1 too: the hostname alone would not tell).
+// `forest` in the console. A published build has DEV false, so it does not ship (the iOS app serves tiks from
+// 127.0.0.1 too: the hostname alone would not tell).
 const ON_DEV_MACHINE = DEV;
+// A desk: a screen with a mouse that hovers, so most likely a keyboard too. There the keys walk (keys.ts) and the
+// hint names them; a phone or a tablet never loads them. (A touch laptop reports its mouse: the keys work there too.)
+const AT_A_DESK = matchMedia('(hover: hover) and (pointer: fine)').matches;
 // What is known about this run, printed under a problem; the scene adds its own lines (scene.js).
 const facts: Record<string, string> = {
   version: `v${VERSION}`,
@@ -105,6 +110,7 @@ let statsTimer = 0;
 let walkFrom: number[] | null = null;
 let leaveTimer = 0;
 let keys: Keys | null = null;
+let spotting: Spotting | null = null;
 
 function systemName(): string {
   const agent = navigator.userAgent;
@@ -218,12 +224,20 @@ async function start(): Promise<void> {
   facts.stage = 'running';
   stageAt.push(['', performance.now()]);
   budgetView?.attach(scene);
+  // (bird spotting: only a forest with a list of birds has it)
+  spotting = attachSpotting(
+    scene,
+    input,
+    document.getElementById('spot')!,
+    canvas,
+    AT_A_DESK,
+    onBook,
+  );
+  if (tik.visible()) spotting?.start();
   if (menuWanted()) void attachMenu(scene);
   // on a dev machine: `forest.debug.view(3)` in the console jumps between the six viewpoints
-  if (ON_DEV_MACHINE) {
-    Object.assign(window, { forest: scene, budgetView });
-    void attachDevTools();
-  }
+  if (ON_DEV_MACHINE) Object.assign(window, { forest: scene, budgetView });
+  if (ON_DEV_MACHINE || AT_A_DESK) void attachKeyboard();
   // The scene runs behind the loader for a moment, so the resolution and draw distance settle (and the
   // resizes that takes) before anyone sees it.
   document.body.dataset.state = 'settling';
@@ -234,8 +248,8 @@ async function start(): Promise<void> {
   }, SETTLE_MS);
 }
 
-// The dev machine's tool, loaded only there: the keyboard (keys.ts)
-async function attachDevTools(): Promise<void> {
+// The keyboard (keys.ts), loaded only at a desk and on a dev machine
+async function attachKeyboard(): Promise<void> {
   const { attachKeys } = await import('./keys');
   keys = attachKeys(input, markWalked);
 }
@@ -295,6 +309,16 @@ addEventListener('unhandledrejection', (event) => {
   showProblem(`Unhandled: ${message}`, reason);
 });
 
+// The book of birds (spotting.ts) covers the whole walk. Opening it lets go of every finger and key and stops the
+// scene, sound and all; closing it starts the scene again, if the tik is still on screen and nothing went wrong
+function onBook(open: boolean): void {
+  if (open) {
+    controls.release();
+    keys?.release();
+    scene?.pause();
+  } else if (tik.visible() && !problems.length) scene?.resume();
+}
+
 // The stats line is a tuning tool, shown or hidden from the testing menu.
 function startStats(): void {
   if (!statsOn || statsTimer || !scene) return;
@@ -345,6 +369,12 @@ function stopWatching(): void {
   leaveTimer = 0;
 }
 
+// (at a desk the hint's two lines name the keys and the mouse)
+if (AT_A_DESK) {
+  const [how, look] = document.querySelectorAll('#hint span');
+  how.textContent = 'W or ↑ to walk';
+  look.textContent = 'Drag to look around, or click to let the mouse look';
+}
 const controls = attachControls(
   canvas,
   walkButton,
@@ -359,6 +389,7 @@ function onVisible(): void {
   budgetView?.resume();
   if (!booted) void start();
   else scene?.resume();
+  spotting?.start();
   startStats();
   watchLeaving();
 }
@@ -367,6 +398,7 @@ function onHidden(): void {
   budgetView?.pause();
   controls.release();
   keys?.release();
+  spotting?.stop();
   scene?.pause();
   stopStats();
   stopWatching();

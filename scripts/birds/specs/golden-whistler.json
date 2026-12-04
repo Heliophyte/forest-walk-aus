@@ -1,0 +1,149 @@
+{
+  "id": "golden-whistler",
+  "name": "Golden Whistler",
+  "scientific": "Pachycephala pectoralis",
+  "lengthCm": 17,
+  "level": 2,
+  "where": "Middle branches of the tall forest, sitting upright",
+  "form": "adult male: the black-headed, white-throated, yellow male is unmistakable and the point of the species, though brown-grey females and immatures outnumber males in winter.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.18,
+    "bill": 0.96,
+    "billDrop": 0,
+    "head": 1.2,
+    "girth": 1.1,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#111111",
+    "face": "#111111",
+    "throat": "#f5f5f0",
+    "breast": "#f5d21d",
+    "belly": "#f5d21d",
+    "back": "#6e7b2e",
+    "rump": "#6e7b2e",
+    "wingCoverts": "#6e7b2e",
+    "flight": "#2e2e2e",
+    "tail": "#2e2e2e",
+    "tailTip": "#2e2e2e",
+    "bill": "#111111",
+    "legs": "#111111",
+    "iris": "#7a2e20",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0.6,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": {
+      "colour": "#757a4b",
+      "strength": 0.5
+    },
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.25,
+    "notes": "A broad black band crosses the upper breast below the white throat and joins the black face at each side, so the white throat is a closed bib. A bright yellow collar runs round the nape, joining the yellow underparts and parting the black head from the olive-green back. The bill is short and stout. Brown-grey females and immatures, most of the winter birds: head and back #7c7868, throat #cfcbc0, underparts #c9c2b0, tail #6e6a5e."
+  },
+  "behaviour": {
+    "guild": "percher",
+    "layer": "mid",
+    "zone": "tall-forest",
+    "groupSize": [
+      1,
+      1
+    ],
+    "population": 2,
+    "flushDistanceM": 5,
+    "perchSeconds": [
+      4,
+      15
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 13,
+    "flight": "direct",
+    "tail": "still, in line with the upright body",
+    "moves": "Sits upright and still on a branch at lower or middle height, turning its big round head to search the leaves and bark. Makes a short sally to pick an insect from a leaf or the bark, lands on another perch and is still again. Usually alone; it moves off through the mid-storey when a walker comes within about 5 m."
+  },
+  "voice": {
+    "phonetic": "we-we-we-tu-whit",
+    "bandKHz": [
+      2.0,
+      7.0
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.17,
+        "f0KHz": 2.8,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.55
+      },
+      {
+        "startS": 0.25,
+        "lengthS": 0.17,
+        "f0KHz": 2.8,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.5,
+        "lengthS": 0.17,
+        "f0KHz": 2.8,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.75,
+        "lengthS": 0.12,
+        "f0KHz": 3.4,
+        "f1KHz": 3.3,
+        "tone": "whistle",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.93,
+        "lengthS": 0.1,
+        "f0KHz": 2.0,
+        "f1KHz": 7.0,
+        "tone": "whistle",
+        "gain": 1.0
+      }
+    ],
+    "repeatEveryS": [
+      7,
+      15
+    ],
+    "carriesM": 120,
+    "xenoCanto": [
+      "XC1072326",
+      "XC1172737"
+    ]
+  },
+  "uncertain": [
+    "form: that brown-grey birds outnumber males in winter is the sheet's estimate; the male was chosen as the point of the species",
+    "measure.tail, measure.bill, measure.head, measure.girth: the sheet's proportions are estimates; girth is not stated",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.flight, paint.flightEdge: 'blackish with grey-olive edges' is unchecked; both hexes are mine (the edge a blend of the sheet's olive and grey)",
+    "paint.tail: unchecked row",
+    "paint.bill, paint.legs: black in the sheet, no hex of their own",
+    "paint.hood: the black band below the throat cannot be said by hood; see paint.notes",
+    "paint.gloss: not in the sheet",
+    "behaviour.zone: the sheet gives tree levels, not a zone; it left high Mountain Ash in winter but stays at Sherbrooke's height",
+    "behaviour.population: derived from section 5 and 'reduced numbers' in winter",
+    "behaviour.flushDistanceM: 'about 5 m' is an estimate",
+    "behaviour.perchSeconds: not in the sheet",
+    "behaviour.gait: not in the sheet",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "behaviour.flight: not in the sheet",
+    "behaviour.tail, behaviour.moves: 'sits upright and still between short sallies' is unchecked",
+    "voice.notes: the pitch of each whistle inside the measured 2.5 to 4.5 kHz band is my reading; two recordings, neither from winter, good to 10 to 15%",
+    "voice.repeatEveryS: measured at about 7 s in full song; stretched because winter birds sing less and more often give a single rising 'seep' (unchecked)",
+    "voice.carriesM: not in the sheet"
+  ]
+}

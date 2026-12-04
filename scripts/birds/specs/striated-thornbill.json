@@ -1,0 +1,159 @@
+{
+  "id": "striated-thornbill",
+  "name": "Striated Thornbill",
+  "scientific": "Acanthiza lineata",
+  "lengthCm": 9.5,
+  "level": 3,
+  "where": "High in the gum crowns, found by thin calls",
+  "form": "either: the sexes are alike (young birds only less streaked below), so one plumage is all a walker sees.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.09,
+    "bill": 0.85,
+    "billDrop": 0,
+    "head": 1.1,
+    "girth": 1.15,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#b06a2e",
+    "face": "#8c7350",
+    "throat": "#eee6c8",
+    "breast": "#eee6c8",
+    "belly": "#e8e0b8",
+    "back": "#7b7a3e",
+    "rump": "#7b7a3e",
+    "wingCoverts": "#6a683c",
+    "flight": "#6a683c",
+    "tail": "#6a683c",
+    "tailTip": "#6a683c",
+    "bill": "#2e2a26",
+    "legs": "#4a3a2e",
+    "iris": "#9a8f80",
+    "mask": null,
+    "brow": {
+      "colour": "#d9cfae",
+      "width": 0.25
+    },
+    "cheek": null,
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "streaks",
+      "colour": "#1e1c1a",
+      "strength": 0.85
+    },
+    "backMarks": null,
+    "tailBars": {
+      "count": 1,
+      "colour": "#35331f"
+    },
+    "tailTipShare": 0,
+    "gloss": 0.05,
+    "notes": "The russet crown is finely streaked cream-white #f0e6c8 (the streaks are on the crown, not the back), and the brown ear coverts are streaked white; the eyebrow is faint. Heavy black streaks cover the throat and breast over cream; flanks olive-grey. The back is greenish yellow-olive with no rufous rump patch, and the tail has one dark band near the tip."
+  },
+  "behaviour": {
+    "guild": "flitter",
+    "layer": "canopy",
+    "zone": "tall-forest",
+    "groupSize": [
+      2,
+      4
+    ],
+    "population": 2,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      1,
+      4
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 22,
+    "flight": "fluttering",
+    "tail": "held straight; spread a little as it hangs and flutters",
+    "moves": "Gleans in the outer eucalypt foliage high in the crown, hopping along a spray of leaves, then hanging from or fluttering briefly at a leaf cluster to pick something off. The party keeps together and drifts from crown to crown, calling all the time it feeds, often among other small insect-eaters. It takes no notice of a walker 20 m below."
+  },
+  "voice": {
+    "phonetic": "tiziz-tiziz",
+    "bandKHz": [
+      6.6,
+      9.1
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.07,
+        "f0KHz": 10.0,
+        "f1KHz": 7.2,
+        "tone": "buzz",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.0,
+        "lengthS": 0.06,
+        "f0KHz": 10.2,
+        "f1KHz": 7.4,
+        "tone": "buzz",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.11,
+        "lengthS": 0.09,
+        "f0KHz": 8.8,
+        "f1KHz": 7.4,
+        "tone": "buzz",
+        "gain": 0.8
+      },
+      {
+        "startS": 2.05,
+        "lengthS": 0.06,
+        "f0KHz": 10.0,
+        "f1KHz": 7.2,
+        "tone": "buzz",
+        "gain": 1.0
+      },
+      {
+        "startS": 2.16,
+        "lengthS": 0.09,
+        "f0KHz": 8.6,
+        "f1KHz": 7.3,
+        "tone": "buzz",
+        "gain": 0.75
+      }
+    ],
+    "repeatEveryS": [
+      3,
+      4
+    ],
+    "carriesM": 35,
+    "xenoCanto": [
+      "XC804363",
+      "XC1173780"
+    ]
+  },
+  "uncertain": [
+    "measure.tail, measure.bill, measure.head: the sheet's proportions are estimates, and the bill row is unchecked",
+    "measure.girth: not in the sheet",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: 'brown, streaked white on the ear coverts' is unchecked and has no hex",
+    "paint.brow: the faint pale eyebrow is unchecked; colour and width are mine",
+    "paint.rump: 'olive, no rufous patch' is unchecked, no hex (the back's used)",
+    "paint.tail: olive-brown with no hex of its own (the wing's used); the row is unchecked",
+    "paint.tailBars: the dark band near the tip is unchecked and its colour is mine",
+    "paint.bill: 'dark, fine' is unchecked, no hex",
+    "paint.legs: dark brown is unchecked, no hex",
+    "paint.iris: pale grey-brown is unchecked, no hex",
+    "paint.gloss: not in the sheet",
+    "behaviour.zone: the sheet names a layer (eucalypt canopy foliage), not a zone",
+    "behaviour.groupSize, behaviour.population: the sheet gives small flocks (checklist high counts of 36 to 50); the population is held to the two of a hard species and a sparse canopy, though a real party is three or more",
+    "behaviour.flushDistanceM: the sheet says indifferent to people and 20 m overhead; the figure matters only if a bird comes low",
+    "behaviour.perchSeconds: not in the sheet",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from its 7 g",
+    "behaviour.flight, behaviour.moves: 'hangs and flutters at leaf clusters' is unchecked; hopping along a spray of leaves and drifting from crown to crown are staging, not in the sheet",
+    "behaviour.tail: not in the sheet; field knowledge",
+    "voice.notes: single and doubled notes of 0.05 to 0.1 s about a second apart, from the sheet's measurements of XC804363 (Kallista, May) and XC1173780, good to 10 to 15%; each note spans 5 to 11 kHz, written here as a fast downward glide (the sheet gives the span, not the direction)",
+    "voice.repeatEveryS: the sheet gives about one note a second all the time the flock feeds; the phrase holds three of those beats, so its repeat (3 to 4 s) is derived from that, not measured",
+    "voice.carriesM: not in the sheet"
+  ]
+}

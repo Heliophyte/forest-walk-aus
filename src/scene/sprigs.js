@@ -3,9 +3,10 @@
 // branchlets, sprays and leaf clusters its picture shows, from where it shows them.
 // Pictures, P: 0-3 layer 2's boughs (cells 0-3: two firs', a hemlock's, a cedar's), made of branchlets; 4-14 layer
 // 1's cells 0-10: branchlets (fir, fir, hemlock, hemlock, cedar, dead) made of sprays, and limb ends (maple, maple,
-// birch, oak, vine maple) made of clusters of leaves. A sub-card: its foot (x, y in its picture's units: across 0
+// birch, oak, vine maple; in the ash forest three more, 15-17) made of clusters of leaves. A sub-card: its foot (x, y in its picture's units: across 0
 // to 1, along 0 to 1, a bough's 0 to 2), the angle it heads at, its length, its width (below 0 mirrored), its cell
 // of the layer below
+import { ASH } from './biome.js';
 import { SPRIGS, TWIGQ } from './quality.js';
 
 const fract = (x) => x - Math.floor(x);
@@ -98,6 +99,15 @@ export const PICS = [
   { ...limbEnd(6, 7, 8), mid: 0 },
   { ...limbEnd(8, 8, 9), mid: 0 },
   { ...limbEnd(9, 9, 10), mid: 0 },
+  // (the ash forest's limb ends, of its photographed sprays, photo.js: a gum's, of cells 12 and 13; a wattle's, of
+  // 11 and 14; a shrub's, of 10 and 15. Layer 1's cells 11, 12 and 13)
+  ...(ASH
+    ? [
+        { ...limbEnd(12, 13, 11), mid: 0 },
+        { ...limbEnd(11, 14, 12), mid: 0 },
+        { ...limbEnd(10, 15, 13), mid: 0 },
+      ]
+    : []),
 ];
 // the end of each limb end's middle twig (its second stick), in its picture's units: where W_LEAF limbPF roots a
 // tree card's second tuft, so it grows from the first's wood. By the atlas's cells 6-10 (maple, maple, birch, oak,

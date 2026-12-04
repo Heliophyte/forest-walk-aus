@@ -1,0 +1,151 @@
+{
+  "id": "bassian-thrush",
+  "name": "Bassian Thrush",
+  "scientific": "Zoothera lunulata",
+  "lengthCm": 28,
+  "level": 3,
+  "where": "On shaded leaf litter; it freezes, so scan slowly",
+  "form": "either: the sexes are alike, so the one scaled adult a walker meets on the litter stands for both.",
+  "build": "songbird",
+  "measure": {
+    "tail": 0.94,
+    "bill": 1.38,
+    "billDrop": 0,
+    "head": 1.0,
+    "girth": 1.25,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#7a6a45",
+    "face": "#bfb18c",
+    "throat": "#efe9d8",
+    "breast": "#e6dcc0",
+    "belly": "#f0ede0",
+    "back": "#7a6a45",
+    "rump": "#7a6a45",
+    "wingCoverts": "#6a5a3c",
+    "flight": "#6a5a3c",
+    "tail": "#6a5a3c",
+    "tailTip": "#f0ede0",
+    "bill": "#3a2e22",
+    "legs": "#c9a58c",
+    "iris": "#1e1712",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0,
+    "eyeRing": {
+      "colour": "#f0ede0"
+    },
+    "wingBar": {
+      "colour": "#a8946a",
+      "strength": 0.2
+    },
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "scallops",
+      "colour": "#1e1a14",
+      "strength": 0.9
+    },
+    "backMarks": {
+      "kind": "scallops",
+      "colour": "#1e1a14",
+      "strength": 0.9
+    },
+    "tailBars": null,
+    "tailTipShare": 0.04,
+    "gloss": 0,
+    "notes": "Every feather of the crown, back and rump ends in a black crescent, so the whole upper side looks scaled, the head included: the crown wants the same scallops as the back. Below, the scallops are bold on the buff-washed breast and sparser on the white belly. The face is buff-white mottled dark around a white eye-ring and a large dark eye; the bill is dark brown, paler at the base of its lower half. Seen only in flight: a white underwing crossed by a broad dark diagonal bar. Only the outer tail feathers carry the small white tips. The bill is stout and straight and the legs long and sturdy."
+  },
+  "behaviour": {
+    "guild": "ground",
+    "layer": "ground",
+    "zone": "gully",
+    "groupSize": [
+      1,
+      1
+    ],
+    "population": 2,
+    "flushDistanceM": 6,
+    "perchSeconds": [
+      3,
+      20
+    ],
+    "gait": "walk",
+    "wingbeatsPerSecond": 8,
+    "flight": "direct",
+    "tail": "held still, level with the back",
+    "moves": "Moves quietly over the leaf litter under closed canopy, alone: a few steps, a pause with the head held still to listen, then a flick of litter aside with the bill. When it sees it is watched it freezes and trusts its scaly camouflage, letting a walker come to 5 to 8 m. Pressed closer it flushes low to the next patch of shade, showing a dark bar across the white underwing."
+  },
+  "voice": {
+    "phonetic": "tyoo, tee-oo",
+    "bandKHz": [
+      1.8,
+      3.3
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.36,
+        "f0KHz": 2.1,
+        "f1KHz": 2.1,
+        "tone": "whistle",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.38,
+        "lengthS": 0.36,
+        "f0KHz": 2.45,
+        "f1KHz": 2.6,
+        "tone": "whistle",
+        "gain": 0.75
+      },
+      {
+        "startS": 0.76,
+        "lengthS": 0.5,
+        "f0KHz": 3.0,
+        "f1KHz": 3.0,
+        "tone": "whistle",
+        "gain": 0.7
+      }
+    ],
+    "repeatEveryS": [
+      3,
+      60
+    ],
+    "carriesM": 60,
+    "xenoCanto": [
+      "XC134387",
+      "XC174176"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "form: 'sexes alike' is unchecked",
+    "paint.face: 'buff-white mottled dark' has no hex; mine, a buff darkened to stand for the mottling",
+    "paint.throat: white is unchecked",
+    "paint.breast, paint.belly: named colours with no hex (whitish washed buff; white)",
+    "paint.breastMarks, paint.backMarks: the scallops are sourced; their strengths are mine, and the breast's brown-black borrows the hex of the crown's crescents",
+    "paint.rump: the same scaled olive-brown as the back, no hex of its own",
+    "paint.wingCoverts, paint.wingBar: 'brown with paler tips' is unchecked; the bar stands for the tips and its colour and strength are mine",
+    "paint.tail, paint.tailTip, paint.tailTipShare: 'brown' with no hex (the flight feathers' used); the small white tips on the outer feathers are unchecked and the share is mine",
+    "paint.bill: dark brown with a paler base below is unchecked and has no hex",
+    "paint.legs: pale pinkish-brown is unchecked",
+    "paint.iris: 'large and dark' is unchecked and has no hex",
+    "paint.gloss: not in the sheet",
+    "measure.tail: from the sheet's estimate of 35 to 38% of length; 36.5% was used",
+    "measure.bill: from the sheet's estimate of about 0.65 of head",
+    "measure.head, measure.girth: 'medium head on a plump body', no numbers",
+    "behaviour.zone: the sheet says leaf litter under closed canopy; gully for its deep shade",
+    "behaviour.groupSize: 'alone' is unchecked",
+    "behaviour.population: section 5's 1 to 2 for a hard bird; the two 2026 Sherbrooke morning lists hold 1 and 2 birds",
+    "behaviour.flushDistanceM: the sheet's 5 to 8 m is an estimate",
+    "behaviour.perchSeconds, behaviour.gait, behaviour.wingbeatsPerSecond, behaviour.tail: not in the sheet; field knowledge (it walks and runs in short bursts)",
+    "behaviour.flight: it flushes low; the sheet names no style",
+    "behaviour.moves: freezing when watched is unchecked",
+    "voice.phonetic: no transcription was found; 'tyoo, tee-oo' is unchecked",
+    "voice.notes: note lengths, phrase length and band are measured from two Royal National Park (NSW) recordings, neither Victorian nor from winter, good to 10 to 15%; the three pitches (2.1, then 2.45 rising to 2.6, then 3.0 kHz) are my reading of those spectrograms",
+    "voice.repeatEveryS: about every 3 s within a bout is measured; the long end stands for 'mostly silent' and is mine",
+    "voice.carriesM: not in the sheet beyond 'pure, soft'"
+  ]
+}

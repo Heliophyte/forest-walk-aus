@@ -1,0 +1,157 @@
+{
+  "id": "pilotbird",
+  "name": "Pilotbird",
+  "scientific": "Pycnoptilus floccosus",
+  "lengthCm": 18,
+  "level": 3,
+  "where": "On the ground, close behind a scratching lyrebird",
+  "form": "either: the sexes are alike, so one adult stands for both.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.09,
+    "bill": 0.96,
+    "billDrop": 0,
+    "head": 1.2,
+    "girth": 1.3,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#4a3626",
+    "face": "#b0703a",
+    "throat": "#b77a45",
+    "breast": "#b77a45",
+    "belly": "#d9cdba",
+    "back": "#4a3626",
+    "rump": "#6e4428",
+    "wingCoverts": "#4a3626",
+    "flight": "#4a3626",
+    "tail": "#5a3a24",
+    "tailTip": "#5a3a24",
+    "bill": "#2a211b",
+    "legs": "#3d2c20",
+    "iris": "#b5651d",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0,
+    "eyeRing": {
+      "colour": "#d2a473"
+    },
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "scallops",
+      "colour": "#8a5028",
+      "strength": 0.4
+    },
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0,
+    "notes": "The forehead is a contrasting rufous-brown #a5622e against the dark brown crown, running into the rufous-buff face. The fine cinnamon scallops start on the throat and run down over the breast. Only the centre of the belly is dull white, and it is speckled; the flanks are brown. The tail is broad and rounded and is carried half-raised. The amber eye is the brightest thing on the bird. The bill is short and finely pointed, and the legs strong."
+  },
+  "behaviour": {
+    "guild": "ground",
+    "layer": "ground",
+    "zone": "tall-forest",
+    "groupSize": [
+      1,
+      1
+    ],
+    "population": 1,
+    "flushDistanceM": 4,
+    "perchSeconds": [
+      1,
+      3
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 14,
+    "flight": "fluttering",
+    "tail": "half-raised, flicked up and down as it feeds",
+    "moves": "Hops briskly over the forest floor and feeds only on the ground, keeping 1 to 3 m behind a feeding lyrebird and darting in to take what its raking uncovers. While it feeds, the broad tail is held half-raised and flicked up and down. It flies rarely and reluctantly: when a walker comes within 3 to 5 m it runs off through the ferns instead."
+  },
+  "voice": {
+    "phonetic": "guinea-a-week",
+    "bandKHz": [
+      1.6,
+      4.7
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.5,
+        "f0KHz": 4.4,
+        "f1KHz": 4.4,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.65,
+        "lengthS": 0.17,
+        "f0KHz": 2.85,
+        "f1KHz": 1.6,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.0,
+        "lengthS": 0.18,
+        "f0KHz": 3.05,
+        "f1KHz": 3.05,
+        "tone": "whistle",
+        "gain": 0.75
+      },
+      {
+        "startS": 1.19,
+        "lengthS": 0.12,
+        "f0KHz": 2.0,
+        "f1KHz": 4.7,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.31,
+        "lengthS": 0.4,
+        "f0KHz": 4.7,
+        "f1KHz": 4.6,
+        "tone": "bell",
+        "gain": 0.5
+      }
+    ],
+    "repeatEveryS": [
+      2,
+      20
+    ],
+    "carriesM": 150,
+    "xenoCanto": [
+      "XC1072419",
+      "XC780939"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "form: 'sexes alike' is unchecked",
+    "paint.face: rufous-buff is unchecked and has no hex",
+    "paint.eyeRing: 'a paler ring around the eye' is sourced; its hex is mine",
+    "paint.breast: buff-brown to reddish-brown, no hex of its own (the throat's used)",
+    "paint.breastMarks: the fine cinnamon scallops are sourced; the hex and the strength are mine",
+    "paint.belly: the speckling and the brown flanks have no field and no hex",
+    "paint.rump: rufous-brown is unchecked",
+    "paint.wingCoverts, paint.flight: 'dark brown, plain', no hex (the back's used)",
+    "paint.bill: 'dark', no hex",
+    "paint.legs: dark brown is unchecked and has no hex",
+    "paint.gloss: not in the sheet",
+    "measure.tail: from the sheet's estimate of about 40% of length",
+    "measure.bill: from the sheet's estimate of about 0.45 of head",
+    "measure.head, measure.girth: 'large head on a plump body' is sourced but carries no numbers",
+    "behaviour.zone: the sheet ties it to a feeding lyrebird, not to a zone; tall-forest stands for wherever the lyrebirds are put",
+    "behaviour.groupSize, behaviour.population: alone, pairs or family parties in the sheet; one bird, because it is rare at Sherbrooke (regular only at Toolangi)",
+    "behaviour.flushDistanceM: the sheet's 3 to 5 m is an estimate",
+    "behaviour.perchSeconds, behaviour.wingbeatsPerSecond: not in the sheet; guesses from 'hops briskly' and its 27 g",
+    "behaviour.flight: 'flies rarely and reluctantly' names no style",
+    "voice.notes: measured from the Blue Mountains (NSW) recording, not Victorian and not from winter, good to 10 to 15%; the whistle's 0.5 s, the 0.7 s of the phrase and the ring are the sheet's. The swoop's start 0.65 s after the whistle's, the 0.18 s level note at 3.05 kHz before the last note, and the start and end pitches of the swoop and the rise, are a reading of its spectrogram. The sheet's second recording (XC780939, Wirrawilla) shows a different pattern on its spectrogram, and the phrase does not follow it",
+    "voice.bandKHz: the energy sits at 2.6 to 4.7 kHz; the low edge is set to 1.6 to take in the swoop",
+    "voice.repeatEveryS: about every 2 s within a bout is measured; the long end is mine",
+    "voice.carriesM: not in the sheet beyond 'loud, clear, ringing'"
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "id": "brown-thornbill",
+  "name": "Brown Thornbill",
+  "scientific": "Acanthiza pusilla",
+  "lengthCm": 9.5,
+  "level": 2,
+  "where": "At eye level in shrubs, never keeping still",
+  "form": "either: the sexes are alike and young birds differ only in a duller eye, so one plumage is all a walker sees.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.09,
+    "bill": 0.85,
+    "billDrop": 0,
+    "head": 1.2,
+    "girth": 1.2,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#6a5d45",
+    "face": "#857c6c",
+    "throat": "#dad6ca",
+    "breast": "#dad6ca",
+    "belly": "#e2ddcb",
+    "back": "#6a5d45",
+    "rump": "#9a5f38",
+    "wingCoverts": "#6a5d45",
+    "flight": "#5e5240",
+    "tail": "#6b6457",
+    "tailTip": "#cfc8b4",
+    "bill": "#2e2a26",
+    "legs": "#7d5f50",
+    "iris": "#7a1f1f",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "streaks",
+      "colour": "#2e2a26",
+      "strength": 0.55
+    },
+    "backMarks": null,
+    "tailBars": {
+      "count": 1,
+      "colour": "#2e2a26"
+    },
+    "tailTipShare": 0.08,
+    "gloss": 0.05,
+    "notes": "The forehead is warm reddish-brown #8a5a36 scalloped with pale buff, grading into the olive-brown crown; the face is grey-brown, finely mottled, with no eyebrow. The blackish streaks run from the throat down over the breast and stop at the plain belly; flanks olive-buff #c9bd8f. The tawny rump patch shows as it flits away, and the tail's one black band sits just inside the pale tip. The eye is large and dark red."
+  },
+  "behaviour": {
+    "guild": "flitter",
+    "layer": "low",
+    "zone": "anywhere",
+    "groupSize": [
+      2,
+      2
+    ],
+    "population": 4,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      1,
+      3
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 22,
+    "flight": "fluttering",
+    "tail": "flicked with each hop",
+    "moves": "Gleans insects in shrubs and low trees at about eye level, moving in restless, flicking hops from twig to twig and stopping a second to pick at a leaf or stem. Works in a pair a few metres apart, in winter often alongside other thornbills in a mixed flock. Tame: it lets a walker come to 2 to 4 m and may hop closer to look at a squeaking sound."
+  },
+  "voice": {
+    "phonetic": "pee-orr, pee-orr, with low churrs and a closing buzz; also mimics other birds",
+    "bandKHz": [
+      3.0,
+      7.3
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.12,
+        "f0KHz": 10.0,
+        "f1KHz": 3.6,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.18,
+        "lengthS": 0.13,
+        "f0KHz": 9.2,
+        "f1KHz": 3.2,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.36,
+        "lengthS": 0.13,
+        "f0KHz": 8.0,
+        "f1KHz": 3.0,
+        "tone": "whistle",
+        "gain": 0.95
+      },
+      {
+        "startS": 0.54,
+        "lengthS": 0.14,
+        "f0KHz": 5.8,
+        "f1KHz": 3.0,
+        "tone": "buzz",
+        "gain": 0.85
+      },
+      {
+        "startS": 0.72,
+        "lengthS": 0.04,
+        "f0KHz": 2.2,
+        "f1KHz": 1.9,
+        "tone": "buzz",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.79,
+        "lengthS": 0.04,
+        "f0KHz": 2.3,
+        "f1KHz": 2.0,
+        "tone": "buzz",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.96,
+        "lengthS": 0.14,
+        "f0KHz": 7.8,
+        "f1KHz": 5.4,
+        "tone": "buzz",
+        "gain": 0.9
+      }
+    ],
+    "repeatEveryS": [
+      5,
+      8
+    ],
+    "carriesM": 40,
+    "xenoCanto": [
+      "XC1173628",
+      "XC1173662"
+    ]
+  },
+  "uncertain": [
+    "measure.tail, measure.bill, measure.head: the sheet's proportions are estimates, and the bill row is unchecked",
+    "measure.girth: not in the sheet",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: 'grey-brown, finely mottled' is unchecked and has no hex",
+    "paint.breast: off-white with no hex of its own (the throat's used)",
+    "paint.wingCoverts: olive-brown has no hex of its own (the back's used)",
+    "paint.tailTip, paint.tailTipShare: the sheet gives a pale tip with no hex and no width",
+    "paint.tailBars: the black band is sourced; its hex is the sheet's blackish",
+    "paint.breastMarks.strength: the sheet says streaked, not how heavily",
+    "paint.bill: 'dark, fine' is unchecked, no hex",
+    "paint.legs: dark pinkish-brown is unchecked, no hex",
+    "paint.gloss: not in the sheet",
+    "behaviour.zone: the sheet names a layer (understorey shrubs and low trees), not a zone",
+    "behaviour.population: derived from section 5's estimate, not a count",
+    "behaviour.flushDistanceM: the 2 to 4 m is an estimate",
+    "behaviour.perchSeconds: not in the sheet beyond 'restless'",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from its 7 g",
+    "behaviour.flight: not in the sheet",
+    "behaviour.tail: the sheet says 'flicking hops', not what the tail does",
+    "behaviour.moves: 'a few metres apart' and 'stopping a second' are staging, not in the sheet",
+    "voice.notes: one phrase built from the sheet's measurements of XC1173628 and XC1173662 (three or four downslurs of 0.1 to 0.15 s, two or three quick notes near 2 kHz, a pause, a buzz at 5 to 8 kHz), good to 10 to 15%; the sheet lists neither among its cool-season recordings, and the bird has other phrases and mimicry. Each note's tone is a reading of 'buzzy and warbling, deep for the bird's size': the sheet gives no tone for the two quick low notes, drawn here as short low buzzes after its 'churrs'",
+    "voice.carriesM: not in the sheet"
+  ]
+}

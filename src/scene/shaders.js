@@ -6,6 +6,7 @@ import {
   AA,
   ATLAS,
   HIGH,
+  LOW,
   NEAR_D,
   RAYD,
   RAYN,
@@ -16,8 +17,60 @@ import {
 } from './quality.js';
 import { LAKE, NX, NY, NZ, OPEN, OX, OY, OZ, TDN, VS } from './math.js';
 import { DEER_WGSL } from './deer.js';
-import { SN } from './water.js';
 import { LIMB_TIPS, PICS, SLOTS, STEM_B, STEM_T, STEM_W } from './sprigs.js';
+import { ASH } from './biome.js';
+import { STRIP_PX, TILE_M } from './photo.js';
+import { FA, FC, FLOW_W, NCOURSE, SN } from './water.js';
+
+// What the ash forest's leaf kinds add to the leaf shaders (biome.js; 8 a gum, 9 a wattle, 10 a shrub or a herb), as
+// WGSL: the atlas cell of a limb's end (a gum's 11, a wattle's 12, a shrub's 13) and of a spray of leaves (a gum's
+// 12 and 13, a wattle's 11 and 14, a shrub's 10 and 15: photographs, photo.js SPRAY_CELLS), and which kinds are
+// leaves, each of its own hue, and not needles. LITTER: the colours of what lies fallen on
+// the ash forest's floor, by a leaf's own number (ft.y): gum leaves gone tan, grey and straw, and from .78 up strips
+// of bark, cinnamon (leafL draws those long)
+const LIMB_END = ASH
+    ? 'select(select(select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 11, kd == 8), 12, kd == 9), 13, kd == 10 || y.lay > .5)'
+    : 'select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5)',
+  CLUSTER = ASH
+    ? 'select(select(select(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4), 12 + i32(step(.5, s2)), kd == 8), 11 + 3 * i32(step(.62, s2)), kd == 9), 10 + 5 * i32(step(.5, s2)), kd == 10)'
+    : 'select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)',
+  LEAFY = ASH ? '(kd >= 2 && kd <= 4) || kd >= 8' : 'kd >= 2 && kd <= 4',
+  LITTER = ASH
+    ? '\n      fc = mix(mix(mix(vec3f(.34, .27, .15), vec3f(.25, .19, .12), ss(.3, .4, ft.y)), vec3f(.40, .34, .22), ss(.6, .7, ft.y)), vec3f(.34, .19, .10), ss(.78, .82, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);'
+    : '';
+// The ash forest's strips (photo.js STRIPS: a frond, a ribbon of shed bark) are cut-outs of a texture of their own:
+// pattern 8, sl the layer. A tree fern's frond is one of two takes, or the dead one; so is a ground fern's (its
+// dead frond is the tree fern's); a ribbon one of four side by side. Such a strip is a plain rectangle: the picture has the
+// outline (STRIP_SHAPE, but not in the shadow pass, which draws no picture: there the old lens stands in). So is a
+// strip showing a photographed spray
+// How high a tree's sway takes a point to be. The ash forest's gums stand 60 m and more, and a sway growing with
+// the height all the way up threw their crowns about by metres: over 16 m only a fifth of the height counts, and
+// all of it is less (a giant's top then moves a hand in a breeze, under a metre in a storm)
+const SWAY_H = ASH ? '(min(h, 16.) + max(h - 16., 0.) * .2) * .75' : 'h';
+const STRIP_AT = (at) =>
+    ASH
+      ? `
+  var sl = 0.;
+  if (ty == 17 || ty >= 19) { pat = 8.; sl = select(step(.45, s2), 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
+  else if (ty == 2) { pat = 8.; sl = select(select(3., 5., s2 > .46), 2., s2 > .92); ${at} = vec4f(0., 0., 1., 1.); }
+  else if (ty == 16) { pat = 8.; sl = 4.; ${at} = vec4f(floor(s2 * 3.99) * .25, 0., .25, 1.); }`
+      : '',
+  STRIP_SHAPE = (lens, shadow) =>
+    ASH
+      ? `select(${lens}, 1., ((ty >= 16 && ty != 18) || ty == 2 || (y.kind > 7.5 && y.pat > 1.5))${shadow ? ' && !shp_' : ''})`
+      : lens,
+  // A tree fern's frond above Low is two strips, one each side of its stalk (types 19 and 20, world.js treeFern),
+  // each lifted from the stalk toward the frond's upper face, less toward its tip: a shallow V, not a flat board.
+  // ux: where across the whole frond a corner is (-1 to 1, the stalk at 0)
+  FOLD = ASH
+    ? `
+  var ux = u;
+  if (ty >= 19) {
+    let side = select(-1., 1., ty == 20); let fa = mix(.6, .28, v) * (.55 + .9 * hs(s1 * 9.1));
+    ux = u * .5 + side * .5; S = cv.S * cos(fa) - cv.N2 * (side * sin(fa)); own = normalize(cv.N2 * cos(fa) + cv.S * (side * sin(fa)));
+  }`
+    : '',
+  UX = ASH ? 'ux' : 'u';
 
 // ============================================================================
 // WGSL sources
@@ -270,8 +323,9 @@ const WK = array<vec3f, 10>(vec3f(1., 2., 1.), vec3f(-2., 1., .9), vec3f(3., 1.,
 `;
 
 // ---------------------------------------------------------------- shared scene code
-// G.sun.w: how overcast it is (0 clear, 1 raining). G.mis: the old rule's exposure, light shafts, (free),
-// debug.sprigs. G.wx: how wet things are, wind, rain falling, haze per metre
+// G.sun.w: how overcast it is (0 clear, 1 raining). G.mis: the old rule's exposure, light shafts, how far the
+// spotting glass draws the view in (scene.js zoomNow: 1 without it, and read as 1 if less), debug.sprigs.
+// G.wx: how wet things are, wind, rain falling, haze per metre
 export const S_G = /*wgsl*/ `
 // (fl: the way to the lightning in the sky and how bright it is now; st: storm, thick fog, the flash's kind, its
 // seed; wy: how far the wind has blown things so far, how soaked the ground is, the walker's speed x and z;
@@ -326,7 +380,7 @@ fn hazeC(rd: vec3f) -> vec3f {
   let toSun = .5 + .5 * dot(normalize(rd.xz + vec2f(1e-4)), normalize(g.sun.xz));
   // (in the rain cooler, and no warmer toward the sun)
   // (thick fog is an even cool grey, the sun hardly through it)
-  return mix(mix(vec3f(.78, .9, .92), vec3f(.8, .88, .98), sat(g.wx.z * 2.)), vec3f(1.18, 1., .76), pow(toSun, 3.) * (1. - sat(g.wx.z * 3.)) * (1. - .8 * g.st.y)) * lum * (.78 - .2 * g.st.y) * (1. - .3 * g.st.x);
+  return mix(mix(${ASH ? 'vec3f(.76, .89, 1.)' : 'vec3f(.78, .9, .92)'}, vec3f(.8, .88, .98), sat(g.wx.z * 2.)), ${ASH ? 'vec3f(1.12, 1., .84)' : 'vec3f(1.18, 1., .76)'}, pow(toSun, 3.) * (1. - sat(g.wx.z * 3.)) * (1. - .8 * g.st.y)) * lum * (.78 - .2 * g.st.y) * (1. - .3 * g.st.x);
 }
 // How much light comes through d metres of fog along a ray that climbs ry a metre (the fog thins upward). Squared
 // in the exponent: what is near stays clear, and it closes in fast around 1 / wx.w metres. oy is unused. Then the
@@ -355,8 +409,13 @@ export const S_B =
 @group(0) @binding(7) var tV: texture_3d<f32>;
 @group(0) @binding(8) var tM: texture_2d<f32>;
 @group(0) @binding(9) var tS: texture_2d<f32>;
+@group(0) @binding(16) var tFl: texture_2d<f32>; // how the streams' water moves (water.js flow)
 @group(0) @binding(10) var tC: texture_2d<f32>;
-@group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)
+@group(0) @binding(11) var tF: texture_2d_array<f32>; // the foliage atlas (atlas.js)${
+    ASH
+      ? "\n// the ash forest's photographed surfaces (photo.js): colour, already linear, and relief\n@group(0) @binding(13) var tPh: texture_2d_array<f32>;\n@group(0) @binding(14) var tRl: texture_2d_array<f32>;\n// its strips (photo.js STRIPS): colour, already linear, and in alpha the outline as a distance field\n@group(0) @binding(15) var tCut: texture_2d_array<f32>;"
+      : ''
+  }
 fn shUV(p: vec3f) -> vec3f { let s = g.sm * vec4f(p, 1.); return vec3f(s.x * .5 + .5, .5 - s.y * .5, s.z - .0006); }
 fn shadow1(p: vec3f) -> f32 { let s = shUV(p); return textureSampleCompareLevel(tSh, sS, s.xy, s.z); }
 // shadow1 for vertex shaders: a plain read and compare. Safari's Metal output fails to build a vertex shader
@@ -452,7 +511,7 @@ fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz,
 fn sway(p: vec2f, h: f32, t: f32) -> vec2f {
   let ph = dot(p, vec2f(.031, .017));
   let gust = .5 + .5 * sin(t * .45 - dot(p, vec2f(.045, .02)));
-  let a = pow(max(h, 0.), 1.3) * (.002 + .016 * g.wx.y * (.35 + .65 * gust));
+  let a = pow(max(${SWAY_H}, 0.), 1.3) * (.002 + .016 * g.wx.y * (.35 + .65 * gust));
   // the way it pushes wanders from place to place, so neighbours do not all lean alike
   let way = .46 + 1.1 * sin(dot(p, vec2f(.13, .09))) + .5 * sin(dot(p, vec2f(-.07, .21)));
   return a * g.kn.w * (vec2f(cos(way), sin(way)) * (.15 + .35 * gust) + .6 * vec2f(sin(t * .7 + ph * 9. + h * .09), cos(t * .53 + ph * 12. + h * .07)) + .2 * vec2f(sin(t * 1.9 + ph * 3. + h * .3), cos(t * 1.6 + ph * 2. + h * .23)));
@@ -497,12 +556,27 @@ fn stoneAt(gq: vec2f) -> vec3f {
   return vec3f(1. - ss(.82, 1., r), h.y, sat(1. - r));
 }
 // A big fallen leaf with lobes (a maple's or an oak's), one to most cells of a grid, turned its own way; as leafAt
+${
+  ASH
+    ? `// (the ash forest: a gum's leaf, long, narrow and curved, or, its number over .78, a strip of shed bark, longer,
+// blunt and wavy)
 fn leafL(gq: vec2f) -> vec4f {
+  let c = floor(gq);
+  let h = fract(sin(vec2f(dot(c, vec2f(127.1, 311.7)), dot(c, vec2f(269.5, 183.3)))) * 43758.5453);
+  let q0 = fract(gq) - .5 - (h - .5) * .25; let an = h.x * TAU;
+  let q = vec2f(q0.x * cos(an) - q0.y * sin(an), q0.x * sin(an) + q0.y * cos(an));
+  let strip = h.y > .78; let u = q.x / select(.34, .42, strip);
+  let wd = select(.06 * (1. - u * u), .05, strip);
+  let mid = select(.1 * (u * u - 1.) * sign(h.x - .5), .03 * sin(u * 5. + h.y * 9.), strip);
+  return vec4f(step(abs(q.y - mid), wd) * step(abs(u), 1.) * step(.25, h.x), h.y, h.x, sat(abs(q.y - mid) / max(wd, 1e-3)));
+}`
+    : `fn leafL(gq: vec2f) -> vec4f {
   let c = floor(gq);
   let h = fract(sin(vec2f(dot(c, vec2f(127.1, 311.7)), dot(c, vec2f(269.5, 183.3)))) * 43758.5453);
   let q = fract(gq) - .5 - (h - .5) * .25; let r = length(q); let th = atan2(q.y, q.x) + h.x * TAU;
   let rim = select(.2 + .12 * abs(cos(th * 2.5)), .17 + .05 * cos(th * 7.) + .1 * abs(cos(th)), h.y > .55);
   return vec4f(step(r, rim) * step(.3, h.x), h.y, h.x, sat(r / rim));
+}`
 }
 // a twig or a stick lying on the ground, in some cells of a grid: 1 on it
 fn twigAt(gq: vec2f) -> f32 {
@@ -527,10 +601,69 @@ fn folC(kind: i32, h: f32, j: f32) -> vec3f {
   }
   if (kind == 3) { c = mix(vec3f(.72, .52, .05), vec3f(.84, .68, .12), j); }
   if (kind == 4) { c = mix(vec3f(.36, .13, .04), vec3f(.54, .23, .05), j); }
+  ${
+    ASH
+      ? `// (the ash forest: 8 a gum, a deep olive green, a leaf here and there bronze with new growth; 9 a wattle,
+  // grey-green, its leaves of the higher hues in yellow flower)
+  if (kind == 8) {
+    c = mix(mix(vec3f(.050, .095, .045), vec3f(.095, .150, .060), ss(.2, .8, h)), vec3f(.20, .25, .10), j * .6);
+    if (h > .95) { c = mix(vec3f(.20, .13, .06), vec3f(.30, .20, .08), j); }
+  }
+  if (kind == 9) {
+    c = mix(vec3f(.075, .13, .085), vec3f(.14, .21, .13), j);
+    if (h > .5) { c = mix(vec3f(.62, .47, .04), vec3f(.78, .62, .08), j); }
+  }
+  // (10 a shrub of the understory or a herb: evergreen, every hue of it a green)
+  if (kind == 10) { c = mix(mix(vec3f(.055, .125, .035), vec3f(.11, .20, .05), ss(.2, .8, h)), vec3f(.20, .29, .08), j * .6); }`
+      : ''
+  }
   if (kind >= 2 && kind <= 4) { c *= .84; }
   return c;
 }
-`;
+${
+  ASH
+    ? `// A photographed spray's colour (the atlas's layers 0 and 1 in the ash forest, photo.js): the picture's own, as its
+// file holds it, made linear and darker (a photograph is exposed to look bright; a leaf reflects a tenth of the
+// light), under its tree's own cast (hue h); a gum's of the highest hues lies fallen, gone brown. cf: the card's
+// own shade times; seen from the other side paler and duller
+fn sprayC(px: vec3f, kind: i32, sd: vec2f, cf: f32, ff: bool) -> vec3f {
+  var c = pow(px, vec3f(2.2)) * mix(vec3f(.52, .55, .50), vec3f(.74, .72, .62), sd.x) * cf;
+  if (kind == 8 && sd.x > .95) { c = dot(c, vec3f(.5, 1.2, .4)) * mix(vec3f(.62, .40, .24), vec3f(.85, .66, .42), sd.y); }
+  if (!ff) { c = mix(c, vec3f(dot(c, vec3f(.36))), .3) * 1.1; }
+  return c;
+}
+// A hashed cut's threshold (Wyman and McGuire's hashed alpha testing): a noise fixed to the card, at p in its
+// picture's texels, whose grain is a pixel and a half across at every distance (t: texels to a pixel) by blending
+// the two octaves nearest that, so it neither swims as the walker turns nor pops as they come nearer
+fn hashC(c: vec2f) -> f32 {
+  var n = (u32(i32(c.x)) * 1597334677u) ^ (u32(i32(c.y)) * 3812015801u);
+  n = (n ^ (n >> 16u)) * 2246822519u; n = n ^ (n >> 13u);
+  return f32(n >> 8u) / 16777216.;
+}
+fn hashT(p: vec2f, t: f32, seed: f32) -> f32 {
+  let l = -log2(max(t * 1.5, 1e-4)); let q = p + floor(seed * 251.) * vec2f(37., 17.);
+  let ha = hashC(floor(q * exp2(floor(l)))); let hb = hashC(floor(q * exp2(ceil(l))));
+  let lf = fract(l); let x = mix(ha, hb, lf); let a = max(min(lf, 1. - lf), 1e-4);
+  // (the blend of two even noises is not even: made so again)
+  let c = vec3f(x * x / (2. * a * (1. - a)), (x - .5 * a) / (1. - a), 1. - (1. - x) * (1. - x) / (2. * a * (1. - a)));
+  return clamp(select(select(c.y, c.x, x < a), c.z, x >= 1. - a), 1e-4, 1.);
+}
+// Whether a pixel of a photographed spray shows (kind 8 a gum's, 9 a wattle's, 10 a shrub's), a its outline's
+// field there, alod how many texels fall on the pixel as a level, lay the atlas layer (1: a limb's end, its sprays
+// a third the size). Near, the outline itself. From where a leaf is narrower than a pixel and a half (a gum's 12
+// texels of a spray's 256, a wattle's 14, a shrub's 60) the small levels hold only the spray's hull: there each
+// pixel is leaf or sky by the share of the hull its leaves fill (a gum's hang apart: half), so a crown stays open
+// against the sky instead of closing into clumps
+fn sprayCut(a: f32, alod: f32, kind: i32, lay: f32, uvT: vec2f, seed: f32) -> f32 {
+  let far0 = select(select(2.5, 2.8, kind == 9), 4.8, kind == 10) - 1.5 * step(.5, lay) - ${f(Math.log2(1024 / ATLAS))};
+  let k = sat((alod - far0) / 1.4);
+  if (k <= 0.) { return step(mix(.5, .43, sat(alod / 3.)), a); }
+  let hull = select(select(.52, .56, kind == 9), .7, kind == 10);
+  return step(hashT(uvT, exp2(alod), seed), mix(step(.46, a), ss(.2, .5, a) * hull, k));
+}
+`
+    : ''
+}`;
 
 // ---------------------------------------------------------------- solid meshes (ground, rocks, trunks, logs, woodwork, mushrooms, deer)
 // An instance: a = position + scale, b = quaternion, c = material, seed, texture scale (or where a small rock has
@@ -549,8 +682,8 @@ fn place(i: VI, grow: f32) -> VO {
   let cd = distance(i.a.xyz, g.cam.xyz);
   if (i.c.x < 1.5 && i.c.z > 1.5 && g.res.x > 0.) { sc *= 1. - ss(i.c.z * .7, i.c.z, cd); }
   var w = i.a.xyz + qrot(i.b, lp * sc);
-  // living trees (bark of kinds 0-4 and 6) bend in the wind; snags, logs and stumps stand still
-  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < 7.))) { let sw = sway(i.a.xz, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
+  // living trees (bark of kinds 0-4 and 6) bend in the wind; snags, logs and stumps stand still${ASH ? "\n  // (the ash forest: by where each point of the mesh is, as a card does by its root: a gum's limbs reach metres from\n  // its trunk, and the leaves hung on their tips must move with them)" : ''}
+  if (i.c.x > 1.5 && i.c.x < 2.5 && (i.c.y < 5. || (i.c.y >= 6. && i.c.y < ${ASH ? '8.' : '7.'}))) { let sw = sway(${ASH ? 'w.xz' : 'i.a.xz'}, lp.y * sc, g.cam.w); w.x += sw.x; w.z += sw.y; }
   w.y += sin(g.cam.w * .3 + i.c.y * 40.) * i.c.w;
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.b, i.n.xyz); o.op = i.p * i.a.w + i.c.y * 37.; o.on = i.n.xyz;
   o.m = i.c; o.q = i.b; o.ao = i.n.w;
@@ -587,7 +720,14 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   let mat = i32(i.m.x + .5); let sd = i.m.y; let fl_ = select(-1., 1., ff);
   let on = normalize(i.on) * fl_; let n0 = normalize(i.n) * fl_;
   let dist = select(length(i.wp - g.cam.xyz), 20., bake);
-  let ts = select(1., i.m.z, mat >= 2);
+  ${
+    ASH
+      ? `// (a photographed bark, a gum's or a tree fern's: its instance carries in m.z how many times its picture goes
+  // round the trunk, not a scale for the detail texture)
+  let photoBark = mat == 2 && (i32(sd) == 7 || i32(sd) == 10);
+  let ts = select(1., i.m.z, mat >= 2 && !photoBark);`
+      : 'let ts = select(1., i.m.z, mat >= 2);'
+  }
   // four scales of the detail texture; the finest (F) only shows within a few metres, on the ground, rock and bark
   let A = tri(i.op, on, .1 * ts); let B = tri(i.op, on, .43 * ts); let C = tri(i.op, on, 1.9 * ts); let F = tri(i.op, on, 6.7 * ts); let fk = ss(10., 1.5, dist) * f32(mat <= 2);
   // lp: the place on the mesh, scaled, without the seed's offset. Wd: streaks running along y (bark furrows, wood grain)
@@ -596,6 +736,23 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   let Wh = textureSample(tD, sR, vec2f((lp.x + lp.z) * .22, lp.y * 1.1)); // marks running round a trunk (birch)
   let big = textureSample(tD, sR, i.op.xz * .013 + i.op.y * .021).a;
   let big2 = textureSample(tD, sR, i.op.zx * .031 + i.op.y * .043 + .37).a;
+  ${
+    ASH
+      ? `// (for the photographed barks: the angle round a trunk's axis and its slopes across the screen, taken here,
+  // outside any branch. Where the angle wraps round, the slopes of the same angle counted from the other side
+  // are taken, so no line of the smallest level shows down the trunk)
+  let pAng = atan2(lp.z, lp.x) / TAU; let pUa = fract(pAng + .5); let pUb = fract(pAng);
+  let pFlip = fwidth(pUa) > fwidth(pUb);
+  let pDu = vec2f(select(dpdx(pUa), dpdx(pUb), pFlip), select(dpdy(pUa), dpdy(pUb), pFlip));
+  let pDv = vec2f(dpdx(lp.y), dpdy(lp.y));
+  // (and for the photographed floor, laid flat by the world's x and z)
+  let pFloor = i.wp.xz / ${f(TILE_M[3])}; let pFx = dpdx(pFloor); let pFy = dpdy(pFloor);
+  // (and for the rock's picture, laid on a stone from three sides: by the place on the mesh)
+  let pOx = dpdx(i.op); let pOy = dpdy(i.op);
+  var texN = vec3f(0.); // a photographed surface's own relief, in the mesh's frame
+  var litT = vec3f(0.); // the photographed litter here`
+      : ''
+  }
   let gm = textureSample(tM, sC, i.wp.xz / ${MAPW} + .5);
   // The running water here: under: below its surface; damp: the wet line just over it, on the ground and on
   // whatever stands in the water; shore: the strip along the water's edge where stones and gravel lie bare
@@ -631,7 +788,20 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     alb = mix(alb, mix(vec3f(.26, .21, .15), vec3f(.22, .22, .19), bed), ss(.42, .66, big) * .6);
     alb *= mix(.72, 1.15, bed) * (1. - .45 * ss(.12, .0, sf) * (1. - abs(on.y)));
     alb = mix(alb, vec3f(.50, .52, .40) * (.5 + .7 * C.h), ss(.60, .70, B.c * .6 + C.c * .5) * .45);
-    alb *= (.3 + 1.2 * hgt) * mix(1., .62 + .76 * F.h, fk);
+    alb *= (.3 + 1.2 * hgt) * mix(1., .62 + .76 * F.h, fk);${
+      ASH
+        ? `
+    // (the ash forest: a rock's face is a picture (photo.js), laid on it from the three sides, each face taking
+    // most from the side it looks to; the beds and the wear stay as shade on it)
+    {
+      let w3 = pow(abs(on), vec3f(4.)); let ww = w3 / (w3.x + w3.y + w3.z); let rq = i.op / ${f(TILE_M[7])};
+      let rp = textureSampleGrad(tPh, sR, rq.zy, 7, pOx.zy / ${f(TILE_M[7])}, pOy.zy / ${f(TILE_M[7])}).rgb * ww.x
+        + textureSampleGrad(tPh, sR, rq.xz, 7, pOx.xz / ${f(TILE_M[7])}, pOy.xz / ${f(TILE_M[7])}).rgb * ww.y
+        + textureSampleGrad(tPh, sR, rq.xy, 7, pOx.xy / ${f(TILE_M[7])}, pOy.xy / ${f(TILE_M[7])}).rgb * ww.z;
+      alb = rp * 1.25 * mix(.8, 1.12, bed) * (1. - .35 * ss(.12, .0, sf) * (1. - abs(on.y))) * (.7 + .6 * hgt);
+    }`
+        : ''
+    }
     sgro = -ss(.14, .0, sf) * (1. - abs(on.y)) * 1.2;
     // (on a stone only on its top and where the noise says so: its flanks stay bare rock, dark where wet)
     // A stone is dark grey rock, darker by the water where it stands wet, with moss only as a cap on its top, in
@@ -668,7 +838,11 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       let lk = sat((gm.g * 1.5 - .25 + (big2 - .5) * .7) * (.5 + 1.1 * ss(.35, .65, A.c)) + ct * .5);
       let lh = fract(F.c * 7. + C.h * 5.);
       var lc = mix(vec3f(.46, .33, .08), vec3f(.44, .22, .06), ss(.3, .4, lh));
-      lc = mix(mix(lc, vec3f(.32, .10, .05), ss(.62, .7, lh)), vec3f(.22, .14, .07), ss(.8, .9, lh));
+      lc = mix(mix(lc, vec3f(.32, .10, .05), ss(.62, .7, lh)), vec3f(.22, .14, .07), ss(.8, .9, lh));${
+        ASH
+          ? '\n      lc = mix(mix(mix(vec3f(.30, .24, .14), vec3f(.22, .17, .11), ss(.3, .4, lh)), vec3f(.36, .31, .20), ss(.62, .7, lh)), vec3f(.30, .17, .09), ss(.8, .9, lh));'
+          : ''
+      }
       gr = mix(gr, lc * (.5 + .7 * C.h), ss(.56 - .3 * lk, .64 - .3 * lk, F.c * .6 + C.c * .4) * sat(lk * 4.));
       // Near the walker the floor is drawn leaf by leaf, three sizes of them over each other: herbs over the moss
       // in their patches, darker in the gaps; and where the litter lies, fallen leaves with a midrib each, dark
@@ -686,10 +860,30 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       gr = mix(gr, mix(vec3f(.05, .14, .025), vec3f(.15, .28, .05), ft.z) * (.6 + .6 * C.h) * (.7 + .3 * ft.w), herbs * herby);
       gr *= 1. - .4 * herbs * (1. - herby);
       var fc = mix(vec3f(.50, .36, .08), vec3f(.48, .22, .05), ss(.3, .4, ft.y));
-      fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);
+      fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);${LITTER}
       let litter = sat(lk * 2.5) * nearF;
       gr = mix(gr, vec3f(.045, .032, .024), litter * (1. - leafy) * .75);
-      gr = mix(gr, fc, litter * leafy * .95);
+      gr = mix(gr, fc, litter * leafy * .95);${
+        ASH
+          ? `
+      // The ash forest's floor is a picture where the litter lies (photo.js), near and far: two pictures of the
+      // same floor, the second laid turned by 19 degrees (.946, .326), swapped by a slow noise, so neither's repeat
+      // shows
+      {
+        let q2 = vec2f(pFloor.x * .946 - pFloor.y * .326, pFloor.x * .326 + pFloor.y * .946) + .37;
+        let g2x = vec2f(pFx.x * .946 - pFx.y * .326, pFx.x * .326 + pFx.y * .946); let g2y = vec2f(pFy.x * .946 - pFy.y * .326, pFy.x * .326 + pFy.y * .946);
+        let sw2 = ss(.4, .6, A.c);
+        litT = mix(textureSampleGrad(tPh, sR, pFloor, 3, pFx, pFy).rgb, textureSampleGrad(tPh, sR, q2, 4, g2x, g2y).rgb, sw2);
+        var lr2 = textureSampleGrad(tRl, sR, q2, 4, g2x, g2y).rgb;
+        // (the second picture's slopes are turned with it: back into the world's x and z)
+        lr2 = vec3f(.5 + (lr2.r - .5) * .946 + (lr2.g - .5) * .326, .5 - (lr2.r - .5) * .326 + (lr2.g - .5) * .946, lr2.b);
+        let lr = mix(textureSampleGrad(tRl, sR, pFloor, 3, pFx, pFy).rgb, lr2, sw2);
+        let lw = sat(lk * 2.5);
+        gr = mix(gr, litT * (.8 + .4 * C.h), lw * .92);
+        texN = vec3f(lr.r * 2. - 1., 0., lr.g * 2. - 1.) * 1.3 * lw * ss(30., 6., dist);
+      }`
+          : ''
+      }
       let turf = mix(vec3f(.20, .22, .04), vec3f(.36, .30, .07), B.c) * (.5 + .8 * C.h);
       // (in patches near the walker, all of it further off: where the blades thin out and end, the ground under
       // them is already their colour, so no line shows)
@@ -723,9 +917,16 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       let fl = stoneAt(i.wp.xz * 12. + 7.);
       dirt = mix(dirt, vec3f(.34, .32, .29) * (.7 + .4 * fl.z), fl.x * step(.9, fl.y));
       dirt = mix(dirt, vec3f(.34, .18, .07), ss(.62, .72, F.c * .5 + C.c * .5) * fk * .45);
+${
+  ASH
+    ? `
+      // (the ash forest: the track's earth is a picture, laid as the floor is; the roots still cross it)
+      dirt = mix(dirt, textureSampleGrad(tPh, sR, pFloor, 5, pFx, pFy).rgb * (.85 + .3 * C.h) * mix(.82, 1., mid), .92);`
+    : ''
+}
       dirt = mix(dirt, vec3f(.09, .06, .04) * (.7 + .6 * C.h), root * .85);
       // the leaf-covered make: buried in leaves, the earth showing only in the gaps
-      let leaves = mix(vec3f(.045, .032, .024), fc, mix(.75, leafy, nearF));
+      ${ASH ? 'let leaves = litT * (.8 + .4 * C.h);' : 'let leaves = mix(vec3f(.045, .032, .024), fc, mix(.75, leafy, nearF));'}
       let worn = mix(mix(vec3f(.15, .25, .045), vec3f(.33, .38, .08), B.c) * (.55 + .8 * C.h), dirt, rut * .9);
       var path = gravel * isGravel + dirt * isDirt + leaves * max(1. - abs(mk - 2.), 0.) + worn * g3;
       // on the dirt track: dark wet patches, in the middle of some a shallow puddle; moss creeping in from the
@@ -736,7 +937,13 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       path = mix(path, vec3f(.07, .052, .038) * (.7 + .5 * C.h), pb * .8); mud = pb * tk;
       path = mix(path, mossC, ss(.8, .5, gm.r + (C.c - .5) * .4) * ss(.42, .6, B.c) * .6 * (1. - g3));
       path = mix(path, fc, leafy * nearF * (.08 + .4 * sat(lk * 2.)) * step(mk, 1.5));
-      gr = mix(gr, path, tk);
+      gr = mix(gr, path, tk);${
+        ASH
+          ? `
+      // (a path has no drawn edge: along it the litter lies over the track in drifts, thinning toward its middle)
+      gr = mix(gr, litT * (.8 + .4 * C.h), tk * (1. - ss(.5, .86, gm.r + (C.c - .5) * .3)) * ss(.38, .62, C.c * .6 + F.c * .4) * (1. - g3) * .85);`
+          : ''
+      }
       nearK = vec4f(sat(lk * 2.5) * (1. - tk), herbK * (1. - sat(lk * 3.)) * (1. - tk), isGravel * tk, max(1. - abs(mk - 2.), 0.) * tk);
       // twigs and sticks lying on the forest floor (hardly any on a path)
       if (!bake) { gr = mix(gr, vec3f(.13, .10, .075) * (.7 + .6 * C.h), twigAt(i.wp.xz * 2.7 + 4.4) * nearF * (1. - grass) * (1. - .85 * tk) * .8); }
@@ -753,16 +960,38 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
       // them; and its cut bank where that stands steep: dark bare earth (the leaf litter lies right to its top)
       // (seen through the water the bed's pattern is shifted by the slope of the surface over it: .25 of the depth
       // times the slope, for water's bending of light)
-      let rs = textureSampleLevel(tW, sR, i.wp.xz * .4 + g.cam.w * vec2f(.11, .07), 0.).ba + textureSampleLevel(tW, sR, i.wp.zx * .85 - g.cam.w * vec2f(.19, .05), 0.).ba * .7;
-      let bx = i.wp.xz + rs * (1.1 * max(-over, 0.) * under);
+      // (bent a little, and by a smooth slope: more of it, or a sharp one, folds the bed into thin dark lines that
+      // drift straight through the rocks, which the water over them does not)
+      let rs = textureSampleLevel(tW, sR, i.wp.xz * .4 + g.cam.w * vec2f(.05, .03), 2.).ba + textureSampleLevel(tW, sR, i.wp.zx * .85 - g.cam.w * vec2f(.08, .02), 2.).ba * .7;
+      let bx = i.wp.xz + rs * (.4 * max(-over, 0.) * under);
       let sa = stoneAt(bx * 3.3); let sb = stoneAt(vec2f(bx.x * .8 - bx.y * .6, bx.x * .6 + bx.y * .8) * 8.3 + 3.7);
       let sn = select(sb, sa, sa.x > .5); let stony = max(sa.x, sb.x);
       var bedC = mix(mix(vec3f(.30, .29, .27), vec3f(.48, .39, .26), ss(.3, .7, sn.y)), vec3f(.16, .19, .15), ss(.82, .9, sn.y)) * (.5 + .7 * sn.z) * (.7 + .5 * C.h);
       bedC = mix(vec3f(.07, .06, .045) * (.6 + .7 * F.h), bedC, stony);
-      let shore = max(under, ss(.45, .1, sw.x + (B.c - .5) * .8) * byWater);
+      var shore = max(under, ss(.45, .1, sw.x + (B.c - .5) * .8) * byWater);${
+        ASH
+          ? `
+      // (the ash forest: the bed and the bars are a picture of pebbles and sand (photo.js), read twice: once as it
+      // is and once turned and nearly twice the size, the two swapped in patches, so the stones are not all of a
+      // size nor in rows. The bars reach further up the bank and end raggedly, the litter lying over their edge)
+      {
+        let bg = ${f(TILE_M[3] / TILE_M[6])};
+        let q2 = vec2f(bx.x * .8 - bx.y * .6, bx.x * .6 + bx.y * .8) / ${f(TILE_M[6] * 1.8)} + .37;
+        let g2x = vec2f(pFx.x * .8 - pFx.y * .6, pFx.x * .6 + pFx.y * .8) * ${f(TILE_M[3] / (TILE_M[6] * 1.8))};
+        let g2y = vec2f(pFy.x * .8 - pFy.y * .6, pFy.x * .6 + pFy.y * .8) * ${f(TILE_M[3] / (TILE_M[6] * 1.8))};
+        let big3 = ss(.42, .6, B.c * .6 + big2 * .5);
+        bedC = mix(textureSampleGrad(tPh, sR, bx / ${f(TILE_M[6])}, 6, pFx * bg, pFy * bg).rgb, textureSampleGrad(tPh, sR, q2, 6, g2x, g2y).rgb, big3) * (1.5 + .6 * C.h);
+        shore = max(under, ss(.85, .05, sw.x + (B.c - .5) * 1.1 + (C.c - .5) * .5) * byWater * ss(.3, .55, C.c * .5 + F.c * .3 + .35 * ss(.5, .0, sw.x)));
+        let br = textureSampleGrad(tRl, sR, bx / ${f(TILE_M[6])}, 6, pFx * bg, pFy * bg).rgb;
+        texN = mix(texN, vec3f(br.r * 2. - 1., 0., br.g * 2. - 1.) * 1.5 * ss(30., 6., dist), shore * (1. - big3));
+      }`
+          : ''
+      }
       let cutB = ss(1.2, .3, sw.x + (C.c - .5) * .6) * ss(.94, .72, n0.y) * byWater * (1. - shore);
       gr = mix(gr, vec3f(.075, .055, .038) * (.6 + .7 * C.h) * (.7 + .5 * B.h), cutB * .8);
       gr = mix(gr, bedC, shore);
+      // (Low lays its near litter and herbs over the baked floor by nearK: none of either on a stream's bed)
+      nearK = vec4f(nearK.xy * (1. - shore), nearK.zw);
       alb = mix(alb, gr, max(ss(.55, .8, n0.y), max(shore, cutB * .6)));
     }
   } else if (mat == 2) {
@@ -777,11 +1006,44 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     if (kind == 2 || kind == 4) { bk = mix(vec3f(.07, .065, .06), vec3f(.32, .30, .26), fur); }
     if (kind == 3) { bk = mix(vec3f(.80, .78, .72), vec3f(.08, .07, .065), ss(.60, .66, Wh.a) * .9) * (.85 + .25 * Wh.b); }
     if (kind == 5) { bk = mix(vec3f(.16, .15, .14), vec3f(.48, .46, .42), fur); }
-    alb = bk * (.6 + .6 * B.h) * mix(1., .6 + .8 * F.h, fk);
+    ${
+      ASH
+        ? `// (the ash forest: 7 a gum: a stocking of rough brown bark on its foot, to a ragged height, and smooth
+    // above, cream streaked grey-green, tan where a strip has lately peeled; 10 a tree fern's trunk, dark fibre)
+    var gumK = 0.;
+    if (kind == 7) {
+      // (the stocking reaches higher on a thicker trunk: the picture's wraps, m.z, stand for its girth)
+      gumK = ss(.25, .6, (lp.y - 1.5 - 1.6 * i.m.z) / 6. + (big2 - .5) * 1.1 + (Wd.b - .5) * .5);
+      let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + big2 * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + big * .5));
+      bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
+    }
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }
+    // The photographed barks (photo.js) over those: wrapped round the trunk, across by the angle a whole number
+    // of times (m.z, world.js), up by the height. A gum's two barks join where gumK says, the rough one's ridges
+    // reaching further up than its furrows. Its relief as the picture lies: red falls to the right (round the
+    // trunk), green falls downward
+    if (photoBark) {
+      let ply = select(0, 2, kind == 10); let tm = select(${f(TILE_M[0])}, ${f(TILE_M[2])}, kind == 10);
+      let uv = vec2f(pAng * i.m.z, -lp.y / tm);
+      let gx = vec2f(pDu.x * i.m.z, -pDv.x / tm); let gy = vec2f(pDu.y * i.m.z, -pDv.y / tm);
+      var pc = textureSampleGrad(tPh, sR, uv, ply, gx, gy).rgb; var pr = textureSampleGrad(tRl, sR, uv, ply, gx, gy).rgb;
+      if (kind == 7) {
+        let rc = textureSampleGrad(tPh, sR, uv, 1, gx, gy).rgb; let rr = textureSampleGrad(tRl, sR, uv, 1, gx, gy).rgb;
+        let k = ss(.35, .65, gumK + (.5 - rr.b) * .6);
+        pc = mix(rc, pc, k); pr = mix(rr, pr, k);
+      }
+      bk = pc;
+      let aro = normalize(cross(on, vec3f(0., 1., 0.)) + vec3f(1e-5, 0., 0.));
+      texN = (aro * (pr.r * 2. - 1.) - vec3f(0., 1., 0.) * (pr.g * 2. - 1.)) * 1.5 * ss(45., 10., dist);
+      vao = .62 + .5 * pr.b;
+    }`
+        : ''
+    }
+    alb = bk * (.6 + .6 * B.h) * mix(1., .6 + .8 * F.h, fk);${ASH ? '\n    if (photoBark) { alb = bk * (.85 + .3 * B.h); }' : ''}
     // a fallen log has shed its bark in plates: bare grey wood shows between them
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.h), ss(.44, .52, big2 * .55 + B.c * .5) * isLog);
-    grain = 3.2 * f32(kind != 3);
+    grain = 3.2 * f32(kind != 3)${ASH ? ' * (1. - .85 * gumK) * f32(!photoBark)' : ''};
     // Moss: on a standing trunk's foot, more on the side away from the sun and thinning out by 3 m up, in
     // patches; on whatever faces up (a log's back); none on birch. The bark shows everywhere else
     let shady = .3 + .7 * ss(.3, -.5, dot(normalize(n0.xz + vec2f(1e-4)), normalize(g.sun.xz)));
@@ -792,7 +1054,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
     // cut and broken wood (aux under .3) is pale; the inside of a hollow log or stump (aux near 0) dark and rotten
     alb = mix(alb, vec3f(.50, .40, .26) * (.6 + .5 * C.h), ss(.3, .2, abs(i.ao)));
     alb = mix(alb, vec3f(.05, .03, .02), ss(.11, .03, abs(i.ao)) * f32(kind >= 8));
-    gloss = .12; bump = 1.2;
+    gloss = .12; bump = 1.2${ASH ? ' * (1. - .7 * gumK) * select(1., .3, photoBark)' : ''};
   } else if (mat == 3) {
     // Timber left out of doors (world.js woodwork): each piece carries in aux its own shade and the way its grain
     // runs. Silver grey where the sky sees it and browner where it is sheltered, split along the grain, its end
@@ -849,6 +1111,9 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   // (rock and planks are wet at once; soil and bark soak)
   let soak = max(mix(soaked, wet, f32(mat == 1 || mat == 3)), max(under, damp) * .9) * f32(mat <= 3);
   alb *= 1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3);
+  // (a rock's part under the water wears a dark brown slime, as the bed's stones do: bare, it showed through as a
+  // pale many-sided patch round the rock)
+  alb = mix(alb, vec3f(.05, .044, .032) * (.7 + .6 * A.h), under * .78 * f32(mat == 1));
   // (the trodden path and timber take the most sheen)
   // (wet earth only a little glossier: its sheen is the soft sky light below, not a highlight on every lump)
   gloss = mix(mix(gloss, max(gloss, mix(.28, .6, f32(mat == 3))), soak), .95, film);
@@ -857,7 +1122,7 @@ fn shade(i: VO, ff: bool, bake: bool) -> SS {
   // raindrops' rings on the standing water (near the walker: further off they are finer than a pixel)
   var rg = vec3f(0.);
   if (film * g.wx.z > .01 && dist < 14. && !bake) { rg = rings(i.wp.xz * 3.6, g.cam.w) * (film * sat(g.wx.z * 2.5) * ss(14., 6., dist)); }
-  let N = normalize(qrot(i.q, normalize(on + (A.n * .85 * (1. - .85 * onPath) + B.n * .65 * (1. - .85 * pathMid) + C.n * .45 * (1. - .6 * pathMid) * ss(60., 12., dist) + F.n * (.5 + .3 * onPath) * fk) * bump + vec3f(.8, sgro, .35) * vec3f(rip, 1., rip) + vec3f(rg.x, 0., rg.y) * 1.6 + vec3f(Wd.r - .5, 0., Wd.g - .5) * grain)));
+  let N = normalize(qrot(i.q, normalize(on + (A.n * .85 * (1. - .85 * onPath) + B.n * .65 * (1. - .85 * pathMid) + C.n * .45 * (1. - .6 * pathMid) * ss(60., 12., dist) + F.n * (.5 + .3 * onPath) * fk) * bump + vec3f(.8, sgro, .35) * vec3f(rip, 1., rip) + vec3f(rg.x, 0., rg.y) * 1.6 + vec3f(Wd.r - .5, 0., Wd.g - .5) * grain${ASH ? ' + texN' : ''})));
   let L = g.sun.xyz; let V = select(normalize(g.cam.xyz - i.wp), vec3f(0., 1., 0.), bake);
   let ao = (sat((v1.r - .5) * 8.) * .55 + sat((v2.r - .5) * 2.7) * .45) * vao * ss(.12, .6, hgt);
   let sh9 = shadow9(i.wp + n0 * .1 + L * .12);
@@ -954,13 +1219,19 @@ fn low(o: VO) -> VL {
     let ft = select(select(fb, fa, fa.x > .5), fg, fg.x > .5);
     let leafy = max(fg.x, max(fa.x * step(.3, fa.z), fb.x * step(.35, fb.z))); let herby = max(fa.x, fb.x);
     var fc = mix(vec3f(.50, .36, .08), vec3f(.48, .22, .05), ss(.3, .4, ft.y));
-    fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);
+    fc = mix(mix(fc, vec3f(.36, .09, .04), ss(.6, .7, ft.y)), vec3f(.24, .15, .07), ss(.8, .9, ft.y)) * (.5 + .6 * ft.z) * (.65 + .35 * ft.w);${LITTER}
     let herbs = n.g * nearF;
     alb = mix(alb, mix(vec3f(.05, .14, .025), vec3f(.15, .28, .05), ft.z) * (.6 + .6 * F) * (.7 + .3 * ft.w), herbs * herby);
     alb *= 1. - .4 * herbs * (1. - herby);
     let litter = max(n.r, n.a) * nearF;
     alb = mix(alb, vec3f(.045, .032, .024), litter * (1. - leafy) * .75);
-    alb = mix(alb, fc, litter * leafy * .95);
+    alb = mix(alb, fc, litter * leafy * .95);${
+      ASH
+        ? '\n    // (the photographed litter, as fs has it near the walker: the bake holds it further off)\n    alb = mix(alb, textureSampleLevel(tPh, sR, wp / ' +
+          f(TILE_M[3]) +
+          ', 3, log2(max(dist * .5, 1.))).rgb * (.8 + .4 * F), litter * .92);'
+        : ''
+    }
     let ga = stoneAt(wp * 13.); let gb = stoneAt(vec2f(wp.x * .8 - wp.y * .6, wp.x * .6 + wp.y * .8) * 31. + 3.7);
     let gs = select(gb, ga, ga.x * step(.62, ga.y) > .5);
     let stones = max(ga.x * step(.62, ga.y), gb.x * step(.5, gb.y));
@@ -997,11 +1268,11 @@ fn low(o: VO) -> VL {
     moss = select(max(ss(3., .2, lp.y) * shady * f32(kind < 8), ss(.45, .9, n0.y)), max(ss(.1, .65, n0.y), shady * ss(-.4, .2, n0.y) * .4), kind == 8) * f32(kind != 3);
   }
   if (mat == 3) { moss = max(ss(.3, .9, n0.y), ss(.2, -.6, sunSide) * (1. - abs(n0.y)) * .7); }
-  l.k = vec4f((1. - .45 * foot) * (1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3)), moss, foot, byWater);
+  l.k = vec4f((1. - .45 * foot) * (1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3)) * (1. - .6 * under * f32(mat == 1)), moss, foot, byWater);
   return l;
 }
 @fragment fn fsO(l: VL, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let mat = i32(l.m.x + .5); let sd = l.m.y; let ts = select(1., l.m.z, mat >= 2); let fl_ = select(-1., 1., ff);
+  let mat = i32(l.m.x + .5); let sd = l.m.y; let ts = select(1., l.m.z, mat >= 2${ASH ? ' && !(mat == 2 && (i32(l.m.y) == 7 || i32(l.m.y) == 10))' : ''}); let fl_ = select(-1., 1., ff);
   let on = normalize(l.on) * fl_; let n0 = normalize(l.n) * fl_; let dist = length(l.wp - g.cam.xyz);
   let lp = l.op - sd * 37.;
   // the detail texture on the face's main plane at two of fs's scales (B, C), and its streaks along y (Wd)
@@ -1030,7 +1301,27 @@ fn low(o: VO) -> VL {
       bk = mix(vec3f(.80, .78, .72), vec3f(.08, .07, .065), ss(.60, .66, Wh.a) * .9) * (.85 + .25 * Wh.b);
     }
     if (kind == 5) { bk = mix(vec3f(.16, .15, .14), vec3f(.48, .46, .42), fur); }
-    alb = bk * (.6 + .6 * B.b);
+    ${
+      ASH
+        ? `// (the ash forest's gum and tree fern, as fs has them)
+    var gumK = 0.;
+    if (kind == 7) {
+      gumK = ss(.25, .6, (lp.y - 1.5 - 1.6 * l.m.z) / 6. + (B.a - .5) * 1.1 + (Wd.b - .5) * .5);
+      let smoothC = mix(mix(vec3f(.52, .49, .41), vec3f(.30, .32, .27), ss(.42, .62, Wd.a * .6 + B.a * .5)), vec3f(.50, .38, .25), ss(.62, .78, Wd.b * .6 + C.a * .5));
+      bk = mix(mix(vec3f(.045, .032, .024), vec3f(.30, .21, .14), fur), smoothC * (.9 + .15 * Wd.b), gumK);
+    }
+    if (kind == 10) { bk = mix(vec3f(.028, .021, .014), vec3f(.135, .095, .06), fur); }
+    // (the photographed barks, their colour only, at the level the distance asks for)
+    let photoBark = kind == 7 || kind == 10;
+    if (photoBark) {
+      let ply = select(0, 2, kind == 10); let tm = select(${f(TILE_M[0])}, ${f(TILE_M[2])}, kind == 10);
+      let uv = vec2f(atan2(lp.z, lp.x) / TAU * l.m.z, -lp.y / tm); let lod = log2(max(dist * .6, 1.));
+      bk = textureSampleLevel(tPh, sR, uv, ply, lod).rgb;
+      if (kind == 7) { bk = mix(textureSampleLevel(tPh, sR, uv, 1, lod).rgb, bk, gumK); }
+    }`
+        : ''
+    }
+    alb = bk * (.6 + .6 * B.b);${ASH ? '\n    if (photoBark) { alb = bk * (.85 + .3 * B.b); }' : ''}
     let isLog = f32(kind == 8);
     alb = mix(alb, vec3f(.42, .39, .34) * (.55 + .6 * Wd.b) * (.7 + .4 * C.b), ss(.44, .52, B.a * .55 + C.a * .5) * isLog);
     let patchy = select(ss(.44, .62, B.a * .5 + C.a * .5), ss(.3, .44, B.a * .45 + C.a * .55), kind == 8);
@@ -1139,9 +1430,23 @@ fn typeOf(ty: i32, s1: f32, s2: f32) -> TY {
     case 10 { o.col = folC(1, s1, s2); o.tl = .4; o.shp = vec2f(.42, .4); o.wav = .12; o.fls = .25; o.twk = .25; o.pat = 1.; o.ser = 8.; o.kind = 1.; o.crk = vec2f(1., .6); o.grow = 1.; o.rig = 1.; }
     case 11 { o.col = folC(2, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .5; o.fls = 1.2; o.pat = 2.; o.ser = 5.; o.kind = 2.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
     case 13 { o.col = vec3f(.2, .18, .15); o.tl = 0.; o.shp = vec2f(.42, .4); o.wav = .04; o.fls = .1; o.twk = 0.; o.pat = 1.; o.kind = 7.; o.crk = vec2f(0., .6); o.grow = 1.; o.rig = 1.; }
-    case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }
+    ${
+      ASH
+        ? `// (the ash forest: 14 a gum's leaves, 15 a wattle's, 16 a ribbon of shed bark hanging; a limb of hue over
+    // .75 is a gum's, pale)
+    case 14 { o.col = folC(8, s1, s2); o.tl = .8; o.shp = vec2f(.8, .4); o.wav = .22; o.fls = .5; o.pat = 2.; o.ser = 9.; o.kind = 8.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    case 15 { o.col = folC(9, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .28; o.fls = .7; o.pat = 2.; o.ser = 16.; o.kind = 9.; o.crk = vec2f(1., .3); o.grow = 1.; }
+    // (a strip of the ash forest's that shows a photograph, 16, 17 and a fern's 2: col is what its picture's colour is times)
+    case 16 { o.col = vec3f(.62 + .3 * s1); o.tl = .1; o.shp = vec2f(.45, .2); o.wav = .5; o.fls = .8; o.twk = .7; o.crk = vec2f(0., .4); }
+    // (17 a tree fern's frond, a dead one a dull brown; 19 and 20 the two sides of one folded along its stalk, FOLD;
+    // 18 a shrub's leaves, lying level in tiers as a bush's do, and a herb's)
+    case 17, 19, 20 { o.col = mix(mix(vec3f(.62, .64, .60), vec3f(.96, .96, .88), s1), vec3f(.78, .74, .70), step(.92, s2)); o.shp = vec2f(.55, .6); o.wav = .2; o.fls = .4; o.twk = .25; o.pat = 3.; o.ser = 34.; o.crk = vec2f(.5, 1.2); }
+    case 18 { o.col = folC(10, s1, s2); o.tl = 1.; o.shp = vec2f(.8, .4); o.wav = .35; o.fls = .7; o.pat = 2.; o.ser = 5.; o.kind = 10.; o.crk = vec2f(1., .3); o.grow = 1.; o.lay = 1.; }
+    case 8 { o.col = mix(vec3f(.21, .16, .11), vec3f(.46, .43, .36), step(.75, s1)); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
+        : `case 8 { o.col = vec3f(.21, .16, .11); o.tl = 0.; o.wav = .05; o.fls = .2; o.twk = 0.; o.crk = vec2f(0., .6); }`
+    }
     default { o.col = folC(4, s1, s2); o.shp = vec2f(.8, .4); o.wav = .5; o.pat = 2.; o.ser = 12.; o.kind = 4.; o.crk = vec2f(1., .3); o.grow = 1.; }
-  }
+  }${ASH ? "\n  // (the ash forest's fern: its picture's green; a dead one shows the dead frond's picture, STRIP_AT)\n  if (ty == 2) { o.col = mix(mix(vec3f(.62, .64, .60), vec3f(.96, .96, .88), s1), vec3f(.78, .74, .70), step(.92, s2)); }" : ''}
   return o;
 }
 // A card's middle line at v (0 its root, 1 its tip) and its frame there: T0 along it, S across it, N2 out of its
@@ -1162,7 +1467,7 @@ fn curve(i: LI, y: TY, v: f32, t: f32, len: f32) -> CV {
   let N = normalize(pe * cK - d * sl); o.T0 = normalize(d * cK + pe * sl);
   // (a sheet, rig, keeps the twist of its middle all along it, so each of its halves is flat: vsN lays sub-cards
   // on them)
-  let tw = ((hs(s2 * 7.7) - .5) * 2.4 + sin(t * .9 + s2 * 20.) * .25) * y.twk * select(v, .5, y.rig > .5);
+  let tw = ((hs(s2 * 7.7) - .5) * 2.4 + sin(t * .9 + s2 * 20.) * .25${ASH ? ' * select(1., .3, y.kind > 7.5)' : ''}) * y.twk * select(v, .5, y.rig > .5);
   o.S = sd * cos(tw) + select(N, pe, y.rig > .5) * sin(tw); o.N2 = N * cos(tw) - sd * sin(tw);
   o.d = d; o.head = vec3f(cy, 0., sy);
   return o;
@@ -1272,22 +1577,22 @@ export const W_LEAF =
   // th: thinned by its rank at this distance; in the shadow pass every card stands whole
   let th = select(thin(rankOf(i), distance(i.a.xyz, g.cam.xyz)) * (1. - solidK(y, hA)), 1., shp_);
   let cv = curve(i, y, v, t, i.a.w);
-  let shape = select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8);
+  let shape = ${STRIP_SHAPE('select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8)', true)};
   // (a bare limb or stem turns to face the walker, so it reads as round from every side)
   var S = cv.S; var own = normalize(cv.N2 + cv.S * u * .55);
-  if (ty == 8 && !shp_) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }
-  var p = cv.c + S * (u * select(i.b.z * .5 * shape * th, select(max(i.b.z * .5, .09) * shape, 0., ty == 1), shp_));
+  if (ty == 8 && !shp_) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }${FOLD}
+  var p = cv.c + S * (${UX} * select(i.b.z * .5 * shape * th, select(max(i.b.z * .5, .09) * shape, 0., ty == 1), shp_));
   // hA: how high up its tree the leaf is rooted, so it rides the trunk's bend (sway in S_B). A bare limb sways by
   // each point of its line, so a card rooted on it, swaying by its root, moves with it
   let sw = sway(select(i.a.xz, cv.c.xz, ty == 8), hA + (p.y - i.a.y), t);
   p.x += sw.x; p.z += sw.y;
-  o.cp = clipAt(p); o.wp = p; o.n = litN(cv, y, hA, own, .35); o.uv = vec2f(u, v);
+  o.cp = clipAt(p); o.wp = p; o.n = litN(cv, y, hA, own, .35); o.uv = vec2f(${UX}, v);
   // A fern's frond and a herb's leaves are pictures of the atlas (atlas.js): one of four fronds, a cluster of the
   // herb's kind of leaf
   var pat = 0.; let kd = i32(y.kind + .5);
   if (ty == 2) { pat = 7.; o.at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
-  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)); }
-  o.col = y.col; o.pr = vec4f(y.tl, pat, 0., y.kind); o.sd = vec2f(s1, s2); o.fx = vec4f(0., 1., -1., 0.);
+  else if (y.pat > 1.5) { pat = 7.; o.at = cell4(${CLUSTER}); }${STRIP_AT('o.at')}
+  o.col = y.col; o.pr = vec4f(y.tl, pat, ${ASH ? 'sl' : '0.'}, y.kind); o.sd = vec2f(s1, s2); o.fx = vec4f(0., 1., -1., 0.);
   return o;
 }
 // A card of a tree or a shrub, as quads of six vertices, each showing a picture of the foliage atlas. The first
@@ -1318,7 +1623,7 @@ export const W_LEAF =
   let conifer = y.pat < 1.5; let kd = i32(y.kind + .5); let alt = i32(step(.5, hs(s2 * 13.7)));
   let br = select(select(select(alt, 4, kd == 1), 2 + alt, kd == 5), 5, kd == 7);
   let bo = select(select(alt, 3, kd == 1), 2, kd == 5);
-  let le = select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5);
+  let le = ${LIMB_END};
   // a bough (a young hemlock's short ones too: the bough's picture is the lacy one); any other short card of a
   // conifer is a branchlet itself. P: its picture in sprigs.js
   let isLong = len > 2.2 || ty == 9;
@@ -1405,11 +1710,15 @@ export const W_LEAF =
 // A whole tree's crown far off in the fog (world.js farT): one upright quad along the tree's lean that turns to
 // face the walker, with the picture of a far tree (atlas.js; which one: c.w). It is all there always, blended in
 // as its tree's cards thin out, from lf.x to lf.y metres (fx.w, fsFar)
-const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);
+${
+  ASH
+    ? '// (the ash forest: a second row of pictures: 8 and 9 a gum, 10 a wattle)\nconst FARKIND = array<f32, 16>(0., 0., 0., 1., 6., 2., 3., 4., 8., 8., 9., 0., 0., 0., 0., 0.);'
+    : 'const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);'
+}
 @vertex fn vsFar(@builtin(vertex_index) vi: u32, i: LI) -> LO {
   var o: LO;
   let q = vec2f(f32(vi & 1u) * 2. - 1., f32(vi >> 1u));
-  let s1 = i.c.y; let s2 = i.c.z; let pic = floor(i.c.w * 8.);
+  let s1 = i.c.y; let s2 = i.c.z; let pic = floor(i.c.w * ${ASH ? '16.' : '8.'});
   let inK = sat((distance(i.a.xz, g.cam.xz) - g.lf.x) / (g.lf.y - g.lf.x));
   o.cp = vec4f(0., 0., 2., 1.); o.wp = i.a.xyz; o.n = vec3f(0., 1., 0.); o.uv = q;
   if (inK <= 0. || isoOut(i.a.xyz) || isoSkip(true)) { return o; }
@@ -1421,7 +1730,7 @@ const FARKIND = array<f32, 8>(0., 0., 0., 1., 6., 2., 3., 4.);
   p.x += sw.x; p.z += sw.y;
   let kd = FARKIND[i32(pic)];
   o.col = folC(i32(kd), s1, s2) * .85; o.sd = vec2f(s1, s2);
-  o.pr = vec4f(.3, 7., 2., kd); o.at = vec4f(pic * .125, .5, .125, .25); o.fx = vec4f(0., 1., -1., inK);
+  o.pr = vec4f(.3, 7., 2., kd); o.at = ${ASH ? 'vec4f((pic % 8.) * .125, .5 + floor(pic / 8.) * .25, .125, .25)' : 'vec4f(pic * .125, .5, .125, .25)'}; o.fx = vec4f(0., 1., -1., inK);
   o.cp = clipAt(p); o.wp = p;
   o.n = normalize(vec3f(g.cam.x - i.a.x, 0., g.cam.z - i.a.z)) * .6 + vec3f(0., .8, 0.);
   return o;
@@ -1442,8 +1751,17 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
   // A card of a tree or a shrub shows a picture of the foliage atlas (atlas.js): rgb its shade, hue and blade,
   // a its outline as a distance field. alod: how many of the picture's texels fall on a pixel, as a level
   let auv = i.at.xy + vec2f(i.uv.x * .5 + .5, i.uv.y) * i.at.zw;
-  var tx = textureSample(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2));
-  var alod = log2(max(max(fwidth(auv.x), fwidth(auv.y)) * ${ATLAS}., 1.));
+  ${
+    ASH
+      ? `// (a strip's cut-out comes from its own texture: one read, of whichever it is)
+  let agx = dpdx(auv); let agy = dpdy(auv);
+  var tx: vec4f;
+  if (pat == 8) { tx = textureSampleGrad(tCut, sR, auv, i32(i.pr.z + .5), agx, agy); }
+  else { tx = textureSampleGrad(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2), agx, agy); }
+  var alod = log2(max(max(fwidth(auv.x) * select(${ATLAS}., ${STRIP_PX}., pat == 8), fwidth(auv.y) * select(${ATLAS}., ${STRIP_PX * 4}., pat == 8)), 1.));`
+      : `var tx = textureSample(tF, sR, auv, clamp(i32(i.pr.z + .5), 0, 2));
+  var alod = log2(max(max(fwidth(auv.x), fwidth(auv.y)) * ${ATLAS}., 1.));`
+  }
   // A sub-card (vsN). Flat on its card it shows the card's own pixels, wherever its own picture has any; turning
   // out, its own picture (or bare wood), never more of it than the card's picture holds
   let odx = dpdx(i.ou); let ody = dpdy(i.ou);
@@ -1463,7 +1781,15 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
     // with gaps, not a mist of specks)
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.w + .5);
-    if (kd >= 2 && kd <= 4) {
+    ${
+      ASH
+        ? `if (kd >= 8 && i.pr.z < 1.5) {
+      base = sprayC(tx.rgb, kd, i.sd, i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3), ff);
+      cut = sprayCut(tx.a, alod, kd, i.pr.z, auv * ${ATLAS}., i.sd.y);
+    } else {
+    `
+        : ''
+    }if (${LEAFY}) {
       // leaves: each of its own hue (on a maple yellow, orange, red and still green on one twig); seen from the
       // other side paler and duller
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * (i.col.g / max(folC(kd, i.sd.x, i.sd.y).g, 1e-3));
@@ -1473,7 +1799,19 @@ fn leafC(i: LO, ff: bool, blended: bool) -> vec4f {
       base = mix(i.col, i.col * 1.5 + vec3f(.025, .045, 0.), tx.g * .7) * (.45 + .75 * tx.r) * mix(.4, 1.1, ss(-.75, .15, V.y));
       under = 1. - i.fx.y;
     }
-    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);
+    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);${ASH ? '\n    }' : ''}
+  }${
+    ASH
+      ? `
+  // (a strip's cut-out: its picture's colour, times the card's own cast; paler and duller from the other side)
+  // (a leaflet is rounded, and a flat picture of it is not: darker toward its edge and the crease between it and
+  // the next, by how deep inside the outline the texel is, which is what the alpha holds)
+  if (pat == 8) {
+    cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
+    base = tx.rgb * i.col * mix(.55, 1.3, ss(.5, .9, tx.a));
+    if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; }
+  }`
+      : ''
   }
   var alb = base * (.8 + .2 * ss(0., .25, ax)) * mix(.48, 1.15, i.uv.y) * (.55 + .9 * lt.b) * (.7 + .6 * lt.a);
   alb *= 1. - .25 * g.wx.x;
@@ -1557,7 +1895,7 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   let conifer = y.pat < 1.5; let kd = i32(y.kind + .5); let alt = i32(step(.5, hs(s2 * 13.7)));
   let br = select(select(select(alt, 4, kd == 1), 2 + alt, kd == 5), 5, kd == 7);
   let bo = select(select(alt, 3, kd == 1), 2, kd == 5);
-  let le = select(select(select(6 + alt, 8, kd == 3), 9, kd == 4), 10, y.lay > .5);
+  let le = ${LIMB_END};
   let isLong = len > 2.2 || ty == 9; let sheet = conifer && ty != 6;
   var layer = 1.; var at = cell4(le); var yS = 1.;
   if (sheet) { layer = select(1., 2., isLong); yS = select(1., .5, isLong); at = select(cell4(br), vec4f(f32(bo) * .25, 0., .25, .5), isLong); }
@@ -1593,30 +1931,44 @@ fn endL(p: vec3f, n: vec3f, uv: vec2f, at: vec4f, lr: vec4f, y: TY, col: vec3f, 
   let y = typeOf(ty, s1, s2);
   let th = thin(rankOf(i), distance(i.a.xyz, g.cam.xyz)) * (1. - solidK(y, hA));
   let cv = curve(i, y, v, 0., i.a.w);
-  let shape = select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8);
+  let shape = ${STRIP_SHAPE('select(pow(max(sin(3.14159 * pow(v, y.shp.x)), 0.), y.shp.y), 1. - .75 * v, ty == 8)', false)};
   var S = cv.S; var own = normalize(cv.N2 + cv.S * u * .55);
-  if (ty == 8) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }
-  let p = cv.c + S * (u * i.b.z * .5 * shape * th);
+  if (ty == 8) { S = normalize(cross(cv.T0, cv.c - g.cam.xyz)); own = normalize(S * u * .8 - cross(S, cv.T0)); }${FOLD}
+  let p = cv.c + S * (${UX} * i.b.z * .5 * shape * th);
   var pat = 0.; var at = vec4f(0., 0., .0625, .25); let kd = i32(y.kind + .5);
   if (ty == 2) { pat = 7.; at = vec4f(.75 + floor(s2 * 3.99) * .0625, .5, .0625, .25); }
-  else if (y.pat > 1.5) { pat = 7.; at = cell4(select(select(4, 6, kd == 3) + i32(step(.5, s2)), 8, kd == 4)); }
-  return endL(p, litN(cv, y, hA, own, .35), vec2f(u, v), at, lr, y, y.col, vec2f(s1, s2), 0., pat, 0.);
+  else if (y.pat > 1.5) { pat = 7.; at = cell4(${CLUSTER}); }${STRIP_AT('at')}
+  return endL(p, litN(cv, y, hA, own, .35), vec2f(${UX}, v), at, lr, y, y.col, vec2f(s1, s2), ${ASH ? 'sl' : '0.'}, pat, 0.);
 }
 // fs at Low: one read of the atlas, the cut, the colour (fs's), the light and fog from the vertex
 @fragment fn fsL(i: LL, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let tx = textureSample(tF, sR, i.auv, i32(i.pr.x + .5));
-  let alod = log2(max(max(fwidth(i.auv.x), fwidth(i.auv.y)) * ${ATLAS}., 1.));
+  ${
+    ASH
+      ? `let agx = dpdx(i.auv); let agy = dpdy(i.auv); let strip = i.pr.y > 7.5;
+  var tx: vec4f;
+  if (strip) { tx = textureSampleGrad(tCut, sR, i.auv, i32(i.pr.x + .5), agx, agy); }
+  else { tx = textureSampleGrad(tF, sR, i.auv, i32(i.pr.x + .5), agx, agy); }
+  let alod = log2(max(max(fwidth(i.auv.x) * select(${ATLAS}., ${STRIP_PX}., strip), fwidth(i.auv.y) * select(${ATLAS}., ${STRIP_PX * 4}., strip)), 1.));`
+      : `let tx = textureSample(tF, sR, i.auv, i32(i.pr.x + .5));
+  let alod = log2(max(max(fwidth(i.auv.x), fwidth(i.auv.y)) * ${ATLAS}., 1.));`
+  }
   var base = i.col; var cut = 1.;
   if (i.pr.y > 6.5) {
     cut = step(mix(.5, .43, sat(alod / 3.)), tx.a);
     let kd = i32(i.pr.z + .5);
-    if (kd >= 2 && kd <= 4) {
+    ${
+      ASH
+        ? `if (strip) { base = tx.rgb * i.col * mix(.55, 1.3, ss(.5, .9, tx.a)); if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .3) * 1.1; } }
+    else if (kd >= 8 && i.pr.x < 1.5) { base = sprayC(tx.rgb, kd, i.sd, i.pr.w, ff); cut = sprayCut(tx.a, alod, kd, i.pr.x, i.auv * ${ATLAS}., i.sd.y); } else {
+    `
+        : ''
+    }if (${LEAFY}) {
       base = folC(kd, fract(i.sd.x + (tx.g - .5) * .5 + 1.), i.sd.y) * (.45 + .75 * tx.r) * i.pr.w;
       if (!ff) { base = mix(base, vec3f(dot(base, vec3f(.36))), .35) * 1.12; }
     } else {
       base = mix(i.col, i.col * 1.5 + vec3f(.025, .045, 0.), tx.g * .7) * (.45 + .75 * tx.r) * i.nf;
     }
-    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);
+    base = mix(select(vec3f(.15, .12, .085), vec3f(.21, .2, .18), kd == 7) * (.6 + .8 * tx.r), base, tx.b);${ASH ? '\n    }' : ''}
   }
   if (cut < .5) { discard; }
   if (g.dbg.w > .5 && g.dbg.w < 1.5) { return vec4f(-1., 0., 0., 1.); }
@@ -1653,14 +2005,14 @@ fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.);
 `;
 
 // ---------------------------------------------------------------- the birds of birds.js (vsJay)
-export const W_ANIM =
-  S_B +
-  /*wgsl*/ `
-// The crow family's birds, the jay and the raven (birds.js meshCorvid). An instance (birds.js write): a = where its
+export const W_BIRD = /*wgsl*/ `
+// The birds: the northern forest's jay and raven, the ash forest's kookaburra, cockatoo and lyrebird (birds.js
+// meshCorvid builds them all, of the same parts). An instance (birds.js write): a = where its
 // feet are and its length, q = its turn, c = its species with its own seed in the fraction; the wings' phase; how
 // far they are spread (2 more in the air); the head's turn (-1 to 1, packed into the fraction) with the tail's fan
-// (fifteenths) in the whole part; d = how far the crest is raised, how far the toes are closed, the body's pitch
-// (the feet and shanks do not take it) and the head's own pitch. Each part moves in its own way, told by the
+// (fifteenths) in the whole part; d = how far the crest is raised (a lyrebird's fan beside it, where the others'
+// ruffle rides), how far the toes are closed, the body's pitch (the feet and shanks do not take it) and the
+// head's own pitch. Each part moves in its own way, told by the
 // vertex's aux (a whole number of 127ths); a feather's place across and along its vane rides in its normal
 const JAX = .2; // a jay's axis over its feet, in lengths (birds.js meshCorvid)
 const RAX = .30; // a raven's: its heavy body carried higher on longer legs (birds.js RAVEN.lift)
@@ -1671,29 +2023,42 @@ const RAX = .30; // a raven's: its heavy body carried higher on longer legs (bir
 // upright, the head's turning part (from z, to z) with its pivot (y over the axis, z); the wingbeat (the arm's swing,
 // the hand's, how far the hand lags, the arm's mean lift), a walk's stride (0: it hops, not walks), and how the shut
 // wing covers the flank (its top edge raised, its depth, the share of that its primaries lose over the tail, its top
-// edge drawn in over the back), and how far the spread hand reaches out against its build (a raven spans 2.2 lengths)
-struct Form { ax: f32, sh: vec2f, wl: f32, wr: f32, fe: f32, fold: f32, flank: vec4f, tr: f32, fan: vec2f, foot: f32, shank: f32, head: vec4f, beat: vec4f, stride: f32, cover: vec4f, span: f32 };
-fn formOf(raven: bool) -> Form {
-  if (raven) { return Form(RAX, vec2f(.07, .19), 1.18, .48, .66, .8, vec4f(.134, .035, .2, .4), -.12, vec2f(.02, .14), .065, .14, vec4f(.215, .28, .09, .24), vec4f(.9, 1.1, .5, .05), .2, vec4f(.045, 1.25, .35, .4), .82); }
-  return Form(JAX, vec2f(.07, .21), .62, .26, .36, 1., vec4f(.128, .03, .2, .42), -.14, vec2f(.012, .1), .055, .1, vec4f(.235, .3, .095, .26), vec4f(.7, 1., .9, .12), 0., vec4f(0., .85, .85, 0.), 1.);
+// edge drawn in over the back), and how far the spread hand reaches out against its build (a raven spans 2.2 lengths);
+// its crest (the point it turns about: y over the axis, z; how far back it lies when lowered; how much it shrinks),
+// and its tail: over 0 a lyrebird's plumes (the crest's number raises them over its back), and the root's height
+struct Form { ax: f32, sh: vec2f, wl: f32, wr: f32, fe: f32, fold: f32, flank: vec4f, tr: f32, fan: vec2f, foot: f32, shank: f32, head: vec4f, beat: vec4f, stride: f32, cover: vec4f, span: f32, crest: vec4f, lyre: vec2f };
+// (birds.js SPECIES and ausbirds.js KINDS: 0 the jay, 1 the raven, 2 the kookaburra, 3 the cockatoo, 4 the lyrebird)
+// (a stride here is that build's pose.stride in birds.js, which paces the walk on the ground: a different one
+// here and the planted feet slide)
+fn axOf(k: i32) -> f32 { return select(select(select(select(JAX, RAX, k == 1), .155, k == 2), .15, k == 3), .32, k == 4); }
+fn formOf(k: i32) -> Form {
+  if (k == 1) { return Form(RAX, vec2f(.07, .19), 1.18, .48, .66, .8, vec4f(.134, .035, .2, .4), -.12, vec2f(.02, .14), .065, .14, vec4f(.215, .28, .09, .24), vec4f(.9, 1.1, .5, .05), .2, vec4f(.045, 1.25, .35, .4), .82, vec4f(0.), vec2f(0., .03)); }
+  if (k == 2) { return Form(.155, vec2f(.075, .17), .66, .275, .40, 1., vec4f(.134, .035, .2, .42), -.15, vec2f(.012, .1), .054, .06, vec4f(.15, .22, .1, .2), vec4f(.65, .9, .7, .1), 0., vec4f(.005, .92, .8, .1), 1., vec4f(0.), vec2f(0., .03)); }
+  if (k == 3) { return Form(.15, vec2f(.08, .2), .95, .40, .572, .85, vec4f(.136, .035, .2, .4), -.135, vec2f(.02, .13), .06, .065, vec4f(.2, .27, .11, .25), vec4f(.45, .6, .4, .12), .14, vec4f(.03, 1.1, .5, .3), .9, vec4f(.2, .375, 1.5, .8), vec2f(0., .03)); }
+  if (k == 4) { return Form(.32, vec2f(.07, .18), .65, .26, .37, 1., vec4f(.128, .045, .2, .5), -.33, vec2f(.01, .16), .065, .17, vec4f(.3, .37, .19, .37), vec4f(.8, 1., .6, .1), .4, vec4f(.02, 1., .6, .25), 1., vec4f(0.), vec2f(1., .062)); }
+  return Form(JAX, vec2f(.07, .21), .62, .26, .36, 1., vec4f(.128, .03, .2, .42), -.14, vec2f(.012, .1), .055, .1, vec4f(.235, .3, .095, .26), vec4f(.7, 1., .9, .12), 0., vec4f(0., .85, .85, 0.), 1., vec4f(.178, .34, .75, .6), vec2f(0., .03));
 }
 struct JI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) q: vec4f, @location(4) c: vec4f, @location(5) d: vec4f };
 struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) @interpolate(flat) part: f32, @location(4) lt: f32, @location(5) fe: vec2f, @location(6) @interpolate(flat) open: f32, @location(7) @interpolate(flat) kind: f32 };
 @vertex fn vsJay(i: JI) -> JV {
   var o: JV; var l = i.p; var n = i.n.xyz; let code = round(i.n.w * 127.);
-  let raven = i.c.x >= 1.; let F = formOf(raven); // (birds.js SPECIES: the jay 0, the raven 1, each with its seed; a stick 0)
+  let kind = i32(floor(i.c.x)); let F = formOf(kind); // (the species, with the bird's own seed in the fraction; a stick 0)
   let air = step(1.5, i.c.z); let spread = i.c.z - 2. * air; let ph = i.c.y;
   let fan = floor(i.c.w) / 15.; let turn = (fract(i.c.w) - .5) / .45; let pitch = i.d.z;
   // (d holds two to a number: birds.js write)
   let crest = floor(i.d.x) / 31.; let ruffle = (fract(i.d.x) - .05) / .9; let toes = floor(i.d.y) / 15.; let fwd = (fract(i.d.y) - .05) / .9;
   let hpitch = floor(i.d.w) / 40. - 2.; let cock = (fract(i.d.w) - .5) / .9;
-  var fe = vec2f(0.); var part = 0.; // 0 body and bill, 1 wing, 2 tail, 3 crest, 4 leg and toes, 5 eye, 6 a perch's stick, 7 a hackle
+  // 0 body and bill, 1 wing, 2 tail, 3 crest, 4 leg and toes, 5 eye, 6 a perch's stick, 7 a hackle; a lyrebird's
+  // tail: 8 a lyrate, 9 a filmy plume, 10 a wire
+  var fe = vec2f(0.); var part = 0.;
   if (abs(code + 24.) < .5) { part = 6.; } // (only -24: a left wing's codes run on below it)
   else if (code < -19. && code > -21.) {
     // the crest stands swept back, or lies along the back of the head as a small point (it is built standing)
     part = 3.; fe = i.n.xy / max(i.n.z, .01);
-    let th = (1. - crest) * .75; let k = mix(.6, 1., crest); let dy = (l.y - (JAX + .178)) * k; let dz = (l.z - .34) * k;
-    l = vec3f(l.x * k, JAX + .178 + dy * cos(th) + dz * sin(th), .34 + dz * cos(th) - dy * sin(th));
+    // (a cockatoo's long one fans up and a little forward, or lies back along its nape with only the tips showing)
+    let th = (1. - crest) * F.crest.z; let k = mix(F.crest.w, 1., crest); let cy = F.ax + F.crest.x;
+    let dy = (l.y - cy) * k; let dz = (l.z - F.crest.y) * k;
+    l = vec3f(l.x * k, cy + dy * cos(th) + dz * sin(th), F.crest.y + dz * cos(th) - dy * sin(th));
     n = normalize(vec3f(sign(l.x) * .5, .7, -.5));
   } else if (abs(code) > 25.) {
     // The wing. A feather's root lies cx out along the bones: the arm to the wrist, then the short hand. Spread,
@@ -1722,9 +2087,35 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   } else if (abs(code) > 2. && abs(code) < 12.) {
     // a tail feather turns about the tail's root, the further out the more: hardly at all shut, wide when fanned
     part = 2.; fe = i.n.xy / max(i.n.z, .01);
+    if (F.lyre.x > .5) {
+      // A lyrebird's plumes (built lying straight back): the two wires, six filmy plumes a side, the two lyrates
+      // outermost. Carried, they trail shut behind it in one long train that droops to its tips. In display the
+      // whole of it is thrown up and forward over the back (the crest's number) and fanned wide, each plume
+      // arching on over the head, its pale underside uppermost: a veil with the lyrates out at its sides.
+      // A plume is an arc: s along it, turning K a length
+      // (its fan rides where the others' ruffle does, a fraction: in the tail's fifteenths it opened in jerks)
+      let idx = abs(code); let sd = sign(code); let raise = crest; let fanL = ruffle;
+      part = select(select(9., 10., idx < 3.5), 8., idx > 10.);
+      var phi = sd * (idx - 3.5) / 6. * (.05 + 1.15 * fanL);
+      if (idx < 3.5) { phi = sd * (.01 + .12 * fanL); }
+      if (idx > 10.) { phi = sd * (.09 + 1.36 * fanL); }
+      // (raised, the fan shivers: each plume a fiftieth of its turn to and fro, 3.7 times a second, no two together)
+      phi *= 1. + .02 * raise * sin(g.cam.w * 23. + idx * 1.7);
+      let s = max(F.tr - l.z, 0.); let ry = F.ax + F.lyre.y;
+      var K = mix(-.3, .8, raise) * select(1., .6, idx > 10.); if (abs(K) < .001) { K = .001; }
+      let back = sin(K * s) / K; let rise = (1. - cos(K * s)) / K;
+      var x = l.x; let y = l.y - ry + rise; let z = -back;
+      // (a lyrate bows outward along its middle and curls out at its tip)
+      if (idx > 10.) { x += sd * (.08 * sin(fe.y * 3.1416) * fanL + .05 * ss(.82, 1., fe.y)); }
+      let x2 = x * cos(phi) - z * sin(phi); let z2 = x * sin(phi) + z * cos(phi);
+      let A = raise * 2.3;
+      l = vec3f(x2, ry + y * cos(A) - z2 * sin(A), F.tr + y * sin(A) + z2 * cos(A));
+      n = vec3f(0., cos(A + K * s), sin(A + K * s));
+    } else {
     let phi = sign(code) * (abs(code) - 3.) * .5 * (F.fan.x + F.fan.y * fan); let rz = l.z - F.tr;
     l = vec3f(l.x * cos(phi) - rz * sin(phi), l.y, F.tr + l.x * sin(phi) + rz * cos(phi));
     n = vec3f(0., 1., 0.);
+    }
   } else if (code < -21. && code > -23.) {
     // a raven's throat hackle: it hangs as built, lit as the throat it lies over; ruffled, its tip stands out
     part = 7.; fe = i.n.xy / max(i.n.z, .01);
@@ -1737,7 +2128,17 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
       if (code < -15.) {
         // the toes close down round what the foot stands on
         let off = l.xz - fc.xz; let r = length(off);
+        if (kind >= 2) {
+          // (the ash forest's: each toe bent round the perch, a round of .035 lengths, as far as two thirds of the
+          // way round it and straight on from there)
+          let k = max(toes, .02) / .035; let ang = min(r * k, 2.1); let past = r - ang / k;
+          let hor = sin(ang) / k + past * cos(ang); let drop = (1. - cos(ang)) / k + past * sin(ang);
+          // (a toe's own height goes out along the round's radius there: left upright, a wrapped toe is a flat strap)
+          let hgt = l.y - fc.y; let out = (hor + hgt * sin(ang)) / max(r, 1e-4);
+          l = vec3f(fc.x + off.x * out, fc.y + hgt * cos(ang) - drop, fc.z + off.y * out);
+        } else {
         l = vec3f(fc.x + off.x * (1. - .3 * toes), l.y - toes * r * r * 16., fc.z + off.y * (1. - .3 * toes));
+        }
       }
       // the foot and the shank stay as they stand while the body pitches up over them
       let un = pitch * (1. - ss(.03, F.shank, l.y)); let ry = l.y - fc.y; let rz = l.z - fc.z;
@@ -1756,10 +2157,11 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
       l = mix(l, vec3f(l.x, F.ax - .08 + l.y * .12, l.z * .5 - .09), air * (1. - fwd));
     }
   }
-  // ruffled, the body's feathers stand out from it
-  if (part < .5) { let rad = normalize(vec2f(l.x, l.y - (F.ax + .03)) + vec2f(1e-5, 0.)); let puff = ruffle * .016 * ss(.3, .2, i.p.z); l = vec3f(l.x + rad.x * puff, l.y + rad.y * puff, l.z); }
-  // the head turns, nods and cocks on the neck: bill, eyes and crest with it
-  let hw = ss(F.head.x, F.head.y, i.p.z) * select(step(part, 5.5), 1., part > 6.5); let pv = vec3f(0., F.ax + F.head.z, F.head.w);
+  // ruffled, the body's feathers stand out from it (not a lyrebird's: that number is its fan)
+  if (part < .5 && F.lyre.x < .5) { let rad = normalize(vec2f(l.x, l.y - (F.ax + .03)) + vec2f(1e-5, 0.)); let puff = ruffle * .016 * ss(.3, .2, i.p.z); l = vec3f(l.x + rad.x * puff, l.y + rad.y * puff, l.z); }
+  // the head turns, nods and cocks on the neck: bill, eyes and crest with it (never the wing: a kookaburra's
+  // coverts begin ahead of where its neck does, and their front row sheared in and out of the flank at every glance)
+  let hw = ss(F.head.x, F.head.y, i.p.z) * select(step(part, 5.5), 1., part > 6.5) * step(.5, abs(part - 1.)); let pv = vec3f(0., F.ax + F.head.z, F.head.w);
   let hk = -hw * turn * 1.3; let hp2 = hw * hpitch; let hr = hw * cock;
   var r3 = l - pv;
   r3 = vec3f(r3.x * cos(hr) - r3.y * sin(hr), r3.x * sin(hr) + r3.y * cos(hr), r3.z);
@@ -1769,23 +2171,169 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   n = vec3f(n.x * cos(hk) + n.z * sin(hk), n.y, n.z * cos(hk) - n.x * sin(hk));
   let w = i.a.xyz + qrot(i.q, l * i.a.w);
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.q, n); o.op = i.p; o.part = part; o.fe = fe; o.open = spread;
-  o.kind = select(0., 1., raven);
+  o.kind = f32(kind);
   o.lt = shadowV(w + vec3f(0., .04, 0.));
   return o;
 }
+// ---- the ash forest's birds: what each wears. p: the place on the bird as built (birds.js: one length from bill
+// to tail tip, the axis ax over the feet), h: its height over the axis; u, v: across a feather and along it
+struct Coat { alb: vec3f, gloss: f32, occ: f32, cut: f32 };
+// The body's small feathers, laid like tiles in rows round it, each row half a feather round from the last: 1 on
+// a feather's face, toward 0 in the shade its rounded tip casts on the one behind it
+fn tiles(p: vec3f, ax: f32, size: f32) -> f32 {
+  let row = floor(p.z / size); let a = atan2(p.x, p.y - ax - .03) / 6.2832;
+  let q = vec2f(fract(a * round(.75 / size) + .5 * fract(row * .5) * 2.), fract(p.z / size));
+  let dx = q.x * 2. - 1.; let tip = (1. - sqrt(max(1. - dx * dx, 0.))) * .8;
+  return select(1., ss(0., .3, tip - q.y), q.y < tip);
+}
+// A flight feather's own shading: the edge its neighbour covers darker, a dark line down its shaft
+fn webK(u: f32, v: f32, deep: f32) -> f32 { return mix(1. - deep, 1., ss(-1., -.35, u)) * (1. - deep * .9 * ss(.07, 0., abs(u)) * step(0., v)); }
+// A Laughing Kookaburra: off-white head and underparts; a brown cap streaked darker; a broad dark brown stripe
+// from the bill back through the eye and over the ear; a dark brown back and wings, the wing's coverts tipped
+// sky blue on the shoulder; a rufous tail barred black and tipped white; the bill's upper half black, its lower
+// half the colour of bone
+fn kookaC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32) -> Coat {
+  let cream = vec3f(.74, .70, .60); let brown = vec3f(.17, .115, .075); let dusk = vec3f(.06, .045, .035);
+  var c = Coat(cream, .06, 1., 0.); let ax = abs(p.x);
+  if (part == 0) {
+    let back = ss(.19, .13, p.z) * ss(.012, .05, h);
+    var alb = mix(cream * (.9 + .1 * fluff.a), brown * (.8 + .4 * fluff.a), back);
+    // (the rump a dull blue, more on some than others; the breast and flanks faintly barred with wavy grey-brown)
+    alb = mix(alb, vec3f(.2, .36, .5), back * ss(-.04, -.1, p.z) * .4);
+    alb *= 1. - .13 * (1. - back) * ss(.2, .12, p.z) * ss(.55, .9, sin(p.z * 310. + fluff.r * 7.) * .5 + .5);
+    let cap = ss(.176, .192, h) * ss(.075, .04, ax) * ss(.21, .24, p.z) * ss(.338, .31, p.z);
+    alb = mix(alb, brown * 1.15, cap * (.5 + .5 * ss(.3, .6, fluff.b)));
+    let wide = mix(.04, .017, ss(.2, .33, p.z));
+    let stripe = ss(wide, wide * .62, abs(h - .139)) * ss(.344, .334, p.z) * ss(.178, .198, p.z) * ss(.03, .045, ax);
+    alb = mix(alb, vec3f(.075, .05, .035), stripe * .95) * mix(1., .8 + .2 * tile, 1. - stripe * .5);
+    // the bill: its halves meet on a line that falls a little toward the tip
+    let bill = ss(.3455, .3468, p.z); let hm = mix(.108, .09, sat((p.z - .34) / .165));
+    alb = mix(alb, mix(vec3f(.60, .52, .38), vec3f(.035, .03, .028), ss(-.01, -.003, h - hm)), bill);
+    c.alb = alb; c.gloss = mix(.06, .4, bill); c.occ = mix(.6, 1., ss(-.15, -.02, h));
+  } else if (part == 1) {
+    let out = ax - .075;
+    if (v < -.05) {
+      // The coverts in rows, brown, over the shoulder each feather's tip a spot of pale blue, here and there none.
+      // (the shut wing's arm is drawn up to a quarter of its length: the rows are counted wider there, so a spot
+      // stays a spot)
+      let t = (v + .3) * 22.; let cell = vec2f(out * 40. * mix(.3, 1., open) + .5 * fract(floor(t) * .5) * 2., t); let f = fract(cell);
+      let some = step(.3, fract(sin(dot(floor(cell), vec2f(12.9898, 78.233))) * 43758.5453));
+      let tipK = ss(.3, .12, length((f - vec2f(.5, .68)) * vec2f(1., 1.25))) * some * ss(.01, .06, out) * ss(.42, .24, out);
+      c.alb = mix(brown * (.8 + .4 * fluff.a) * (.72 + .28 * ss(0., .35, f.y)), vec3f(.42, .62, .78), tipK * .85);
+    } else {
+      // a flight feather dark brown, its outer edge paler; the primaries white at their roots (a pale window in
+      // the spread wing)
+      c.alb = mix(dusk * 1.3, brown * 1.1, ss(.35, .95, abs(u)) * .6) * webK(u, v, .45) * mix(1., .7, ss(.8, 1., v));
+      c.alb = mix(c.alb, vec3f(.78, .76, .70), step(.28, out) * ss(.4, .2, v) * .9);
+    }
+    if (!ff && open > .5) { c.alb = mix(c.alb, vec3f(.5, .46, .4), .7); }
+    c.gloss = .15;
+  } else if (part == 2) {
+    let bar = ss(.24, .42, abs(fract(v * 6. + .15) - .5) * 2.);
+    var alb = mix(vec3f(.04, .032, .028), vec3f(.37, .17, .065), bar);
+    alb = mix(alb, vec3f(.82, .79, .72), ss(.9, .945, v)) * webK(u, v, .3);
+    c.alb = mix(alb, alb * .6 + vec3f(.1, .09, .08), f32(!ff));
+    c.gloss = .12;
+  } else if (part == 4) { c.alb = vec3f(.27, .25, .2); c.gloss = .2; }
+  else if (part == 5) { c.alb = vec3f(.012, .008, .006); c.gloss = 1.; }
+  return c;
+}
+// A Sulphur-crested Cockatoo: white all over, its form read in soft shade; the crest sulphur yellow from white
+// roots; a wash of pale yellow on the ear and under the wings and tail; a dark grey bill and feet; a ring of
+// bare bluish-white skin round a dark eye
+fn cockyC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32) -> Coat {
+  let white = vec3f(.80, .80, .77); let lemon = vec3f(.88, .81, .42);
+  var c = Coat(white, .1, 1., 0.); let ax = abs(p.x);
+  if (part == 0) {
+    var alb = white * (.94 + .06 * fluff.a) * (.86 + .14 * tile);
+    let ear = ss(.05, .015, length(vec2f(p.z - .3, h - .122))) * ss(.04, .06, ax);
+    alb = mix(alb, lemon, ear * .4 + ss(-.07, -.12, p.z) * ss(.02, -.03, h) * .45);
+    let ring = ss(.026, .019, length(vec2f(p.z - .345, h - .15))) * ss(.055, .07, ax);
+    alb = mix(alb, vec3f(.70, .76, .80), ring);
+    let bill = ss(.4005, .4018, p.z); alb = mix(alb, vec3f(.045, .045, .05), bill);
+    c.alb = alb; c.gloss = mix(.08, .45, bill); c.occ = mix(.7, 1., ss(-.16, -.02, h));
+  } else if (part == 1 || part == 2) {
+    var alb = white * mix(1., .88, ss(.85, 1., v));
+    if (v < -.05) { let t = fract((v + .3) * 15.); alb *= .84 + .16 * ss(0., .35, t); }
+    else { alb *= webK(u, v, .16); }
+    // (from under, the flight feathers' inner halves and the tail are washed with yellow)
+    if (!ff && (part == 2 || open > .5)) { alb = mix(alb, lemon, select(.25, .4, part == 2) * step(0., v)); }
+    c.alb = alb; c.gloss = .12;
+  } else if (part == 3) {
+    c.alb = mix(white, vec3f(.90, .74, .10), ss(.06, .3, v)) * (.78 + .22 * ss(1., .3, abs(u)));
+  } else if (part == 4) { c.alb = vec3f(.1, .1, .105); c.gloss = .25; }
+  else if (part == 5) { c.alb = vec3f(.01, .008, .008); c.gloss = 1.; }
+  return c;
+}
+// A male Superb Lyrebird: dark umber above, grey-brown below, the throat and the wings tinged rufous; black bill
+// and legs. Its tail from above is dark; from below (the side it shows in display) silver white: each lyrate
+// notched with chestnut along its broad inner half, dark along its outer edge, a black club at its tip; a filmy
+// plume a bare shaft with fine barbs standing well apart (cut out here: the forest shows between them)
+fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32, fwb: f32, px: vec2f) -> Coat {
+  let umber = vec3f(.12, .092, .07); let grey = vec3f(.26, .24, .215); let rufous = vec3f(.33, .17, .075);
+  let silver = vec3f(.70, .70, .68);
+  var c = Coat(umber, .08, 1., 0.);
+  if (part == 0) {
+    let mid = mix(.04, .2, ss(.2, .38, p.z)); let under = ss(.02, -.05, h - mid);
+    var alb = mix(umber, grey, under) * (.85 + .3 * fluff.a) * (.8 + .2 * tile);
+    alb = mix(alb, rufous, under * ss(.25, .32, p.z) * ss(.45, .42, p.z) * .65);
+    let bill = ss(.4505, .4518, p.z); alb = mix(alb, vec3f(.03), bill);
+    c.alb = alb; c.gloss = mix(.08, .35, bill); c.occ = mix(.6, 1., ss(-.16, -.02, h));
+  } else if (part == 1) {
+    c.alb = mix(umber, rufous, .32) * select(webK(u, v, .4) * mix(1., .7, ss(.8, 1., v)), .8 + .4 * fluff.a, v < -.05) * .7;
+    if (!ff && open > .5) { c.alb = mix(c.alb, grey, .6); }
+  } else if (part == 8) {
+    let outw = u * sign(p.x); let notch = 1. - ss(.3, .5, abs(fract(v * 11.) - .5) * 2.);
+    let inner = ss(.3, -.1, outw);
+    var alb = mix(mix(silver, vec3f(.42, .2, .08), notch * inner * .9), umber * .9 + rufous * notch * inner * .35, f32(ff));
+    alb = mix(alb, vec3f(.035, .03, .028), max(ss(.55, .9, outw) * .85, ss(.885, .93, v)));
+    c.alb = alb * (1. - .3 * ss(.1, 0., abs(u))); c.gloss = .2;
+  } else if (part == 9) {
+    // the shaft, and barbs slanting out from it toward the tip, a hand apart. Further off every other barb goes and
+    // the rest widen, time and again (lod; by ign a pixel takes the step before or after): none finer than pixels
+    let shaft = step(abs(u), .07);
+    let lod = max(log2(max(fwb, 1e-5) * 4.), 0.); let coarse = exp2(-floor(lod) - step(ign(px), fract(lod)));
+    // (halved about a barb's own middle, so those left stay where they were)
+    let barb = step(abs(fract((v * 46. - abs(u) * 2.6 - .5) * coarse + .5) - .5), .19) * ss(.02, .12, v);
+    c.cut = 1. - max(shaft, barb);
+    c.alb = mix(silver, umber * .95, f32(ff)) * mix(1., .6, shaft * f32(!ff)); c.gloss = .15;
+  } else if (part == 10) { c.alb = mix(silver * .8, umber * .7, f32(ff)); }
+  else if (part == 4) { c.alb = vec3f(.05, .046, .042); c.gloss = .25; }
+  else if (part == 5) { c.alb = vec3f(.01, .008, .007); c.gloss = 1.; }
+  return c;
+}
 @fragment fn fsJay(i: JV, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let part = i32(i.part + .5); let p = i.op; let h = p.y - JAX; let u = i.fe.x; let v = i.fe.y;
-  let feathery = part == 1 || part == 2 || part == 3 || part == 7;
+  let kind = i32(i.kind + .5);
+  let part = i32(i.part + .5); let p = i.op; let h = p.y - axOf(kind); let u = i.fe.x; let v = i.fe.y;
+  // (how fine the body's feathers are drawn here: not at all once one of them is under two pixels; and how many
+  // of a filmy plume's barbs a pixel spans, lyreC's own count of them: taken here, outside every branch)
+  let fineK = ss(.011, .004, fwidth(p.z) + fwidth(p.y)); let fwb = fwidth(v * 46. - abs(u) * 2.6);
+  let feathery = part == 1 || part == 2 || part == 3 || part >= 7;
   var n = normalize(i.n); if (!feathery) { n = n * select(-1., 1., ff); }
   let V = normalize(g.cam.xyz - i.wp); let L = g.sun.xyz;
-  if (i.kind > .5) { return ravenC(i.op, i.fe, i.wp, i.lt, ff, part, n, V, i.open); }
+  if (kind == 1) { return ravenC(i.op, i.fe, i.wp, i.lt, ff, part, n, V, i.open); }
   // A Steller's jay: the whole front of it sooty charcoal with a brown cast (head, crest, neck, breast, shoulders,
   // upper back), melting into a dusky grey-blue on the belly and the rump; only the wings and the tail a deeper
   // blue, barred finely with black; short pale streaks on the forehead, a faint pale arc over the eye
   let coal = vec3f(.19, .168, .152); let dusk = vec3f(.13, .21, .42); let wingB = vec3f(.06, .15, .48);
   let fluff = textureSampleLevel(tD, sR, p.zy * 2.3 + p.x * 1.7, 0.);
   var alb = vec3f(.02, .018, .017); var gloss = .08; var occ = 1.;
-  if (part == 0) {
+  var thru = 0.; // (a spread feather seen from under lets some of the light on its upper side through)
+  if (kind >= 2 && part != 6) {
+    // (the ash forest's: each its own coat)
+    let tile = mix(1., tiles(p, axOf(kind), .021), fineK);
+    var coat = Coat(alb, gloss, occ, 0.);
+    // (top: a feather seen from its upper side, the front face being the default, counter-clockwise. A tail's and a
+    // right wing's feathers are wound facing down, a left wing's are mirrored, the coverts wound the other way)
+    let top = select(!ff, (ff == (p.x >= 0.)) == (v < -.05), part == 1);
+    if (kind == 2) { coat = kookaC(part, p, h, u, v, top, i.open, fluff, tile); }
+    else if (kind == 3) { coat = cockyC(part, p, h, u, v, top, i.open, fluff, tile); }
+    else { coat = lyreC(part, p, h, u, v, top, i.open, fluff, tile, fwb, i.cp.xy); }
+    if (coat.cut > .5) { discard; }
+    alb = coat.alb; gloss = coat.gloss; occ = coat.occ;
+    // (a spread feather seen from under is lit from under)
+    if (!top && (part == 2 || part >= 8 || (part == 1 && i.open > .5))) { n = -n; thru = 1.; }
+  } else if (part == 0) {
     // (the charcoal ends at the shoulders and the middle of the breast; the rump is the clearest blue)
     let dark = ss(.1, .26, p.z + h * .2);
     alb = mix(mix(dusk, vec3f(.09, .2, .55), ss(0., -.12, p.z)) * (1. + .25 * ss(0., -.1, h)), coal, dark) * (.7 + .6 * fluff.a);
@@ -1813,6 +2361,7 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   // the sun, the sky's glint in the eye, and a thin rim of sky light along its upper outline
   let E = sunE() * i.lt; let sky = vol(i.wp).g; let up = vec3f(0., 1., 0.);
   var c = alb * (E * sat(dot(n, L)) + amb(n, sky) * occ * 1.5);
+  c += alb * thru * (E * sat(dot(-n, L)) * .4 + amb(-n, sky) * .7);
   c += E * pow(sat(dot(n, normalize(L + V))), mix(20., 90., f32(part == 5))) * gloss * .5;
   c += amb(up, sky) * f32(part == 5) * pow(sat(dot(n, normalize(up + V))), 40.) * 1.2;
   c += amb(up, sky) * alb * pow(1. - sat(dot(n, V)), 3.) * .45 * sat(n.y + .3);
@@ -1871,6 +2420,7 @@ fn ravenC(p: vec3f, fe: vec2f, wp: vec3f, lt: f32, ff: bool, part: i32, n0: vec3
   return fin(fog(c, wp));
 }
 `;
+export const W_ANIM = S_B + W_BIRD;
 
 // ---------------------------------------------------------------- the lake's surface, and the sky behind everything
 export const W_SURF =
@@ -1946,7 +2496,7 @@ fn mirror(p: vec3f, R: vec3f) -> vec2f {
   let la = leafAt(lq * 3.4 + 5.); let lb = leafAt(lq * 6.7 + 9.);
   let lf = select(lb, la, la.x * step(.62, la.y) > .5);
   let leaf = max(la.x * step(.62, la.y), lb.x * step(.55, lb.y)) * drift;
-  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), folC(2, fract(lf.z * 3.7), .5), step(.8, fract(lf.z * 9.1)));
+  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), ${ASH ? 'vec3f(.36, .30, .18)' : 'folC(2, fract(lf.z * 3.7), .5)'}, step(.8, fract(lf.z * 9.1)));
   c = mix(c, leafC * (amb(vec3f(0., 1., 0.), 1.) + sunE() * shadow1(i.wp) * g.sun.y) * (.7 + .7 * lf.z), leaf * .9); a = max(a, leaf * .9 * ss(0., .02, depth));
   c = fog(c, i.wp);
   return vec4f(min(max(c * a, vec3f(0.)), vec3f(40.)), a);
@@ -2022,44 +2572,127 @@ fn mirror(p: vec3f, R: vec3f) -> vec2f {
 // One mesh at the water's level (water.js bake), blended over its bed. p: place, metres across from the middle;
 // a: metres to the water's edge (below 0 in it), metres along from the head, how white it runs, its own slope;
 // t: the way it runs (x z)
+// What of the stream's surface only the tiers above Low pay for, as WGSL: nothing added to it may cost Low a
+// texture read or a derivative. FINE: the hand-long ripple (Low has none)
+const STREAM_FINE = LOW
+  ? 'let slF = vec2f(0.);'
+  : `let turn = abs(vel.y) / max(speed, .05) * ss(.03, .12, speed);
+  let r3 = (textureSample(tW, sR, ua * vec2f(1.7, 4.1) + .11).ba * wA + textureSample(tW, sR, ub * vec2f(1.7, 4.1) + .11).ba * wB) * wN;
+  let slF = r3 * mix(.25, 1.3, sat(speed / .9)) * (1. + 1.5 * ss(.05, .4, turn)) * ss(26., 5., d);`;
+// WAKE: the wake's lines, each faded as its phase turns faster to the pixel (gone at a third of a turn: a bare
+// wave past that flickers). Low's are bare and end at 20 m, about where its pixels grow too coarse for them
+const STREAM_WAKE = LOW
+  ? 'sl += vec2f(sin((qv.x * 2.1 + dev * 9.) * 3.), cos(qv.y * 14.)) * wake * .9 * ss(20., 7., d);'
+  : `let wk = vec2f((qv.x * 2.1 + dev * 9.) * 3., qv.y * 14.);
+  sl += vec2f(sin(wk.x) * ss(2.2, .7, fwidth(wk.x)), cos(wk.y) * ss(2.2, .7, fwidth(wk.y))) * wake * .9 * ss(40., 8., d);`;
+// ARCS: the arcs round a rock (Low has none): they stand, as the wake does, and fade as its lines do. gdev: dev's
+// slope over the ground, its slope on the screen undone by uv's (jc = gdev.x * ja + gdev.y * jb)
+const STREAM_ARCS = LOW
+  ? ''
+  : `let ja = vec2f(dpdx(uv.x), dpdy(uv.x)); let jb = vec2f(dpdx(uv.y), dpdy(uv.y)); let jc = vec2f(dpdx(dev), dpdy(dev));
+  let det = ja.x * jb.y - ja.y * jb.x;
+  let gdev = vec2f(jc.x * jb.y - jc.y * jb.x, jc.y * ja.x - jc.x * ja.y) / select(det, 1e-9, abs(det) < 1e-9);
+  let spreadK = ss(.06, .3, length(gdev));
+  let aph = sqrt(dev + .002) * 46.;
+  let arcs = ss(.08, .4, turn) * (1. - fast) * ss(30., 6., d) * ss(-.12, -.45, e) * spreadK * ss(2.2, .7, fwidth(aph));
+  sl += vec2f(.35, 1.) * cos(aph) * arcs * .8;`;
+// STREAK: the foam's threads, carried and blended as the ripples are. Low's one read drifts at one speed for all
+// the water (the clock times each place's own speed sheared the picture more for as long as the walk lasted)
+// The detail picture's channels do not average one half: b .594 and a .511 (W_DETAIL as scene.js bakes it, read
+// back). Two reads blended are levelled about these, or the foam, a threshold on b and a, swells at every half blend
+const DETAIL_MEAN = 'vec4f(.5, .5, .594, .511)';
+const STREAM_STREAK = LOW
+  ? 'let streak = textureSample(tD, sR, vec2f(uv.x * .16 - t * .1, fl.z * hw * 1.7)).b;'
+  : 'let streak = .594 + (textureSample(tD, sR, ua * vec2f(.16, .85)).b * wA + textureSample(tD, sR, ub * vec2f(.16, .85)).b * wB - .594) * wN;';
 export const W_STREAM =
   S_B +
   /*wgsl*/ `
-struct VI { @location(0) p: vec4f, @location(1) a: vec4f, @location(2) t: vec2f };
-struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a: vec4f, @location(2) t: vec3f };
+struct VI { @location(0) p: vec4f, @location(1) a: vec4f, @location(2) t: vec4f };
+struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a: vec4f, @location(2) t: vec4f, @location(3) ac: f32 };
 @vertex fn vs(i: VI) -> VO {
   var o: VO;
-  o.cp = g.vp * vec4f(i.p.xyz, 1.); o.wp = i.p.xyz; o.a = i.a; o.t = vec3f(i.t, i.p.w);
+  o.cp = g.vp * vec4f(i.p.xyz, 1.); o.wp = i.p.xyz; o.a = i.a; o.t = i.t; o.ac = i.p.w;
   return o;
+}
+// The flow at a place of a stream (water.js flow, the texture tFl): fu its row, band its course, v across it from
+// bank (0) to bank (1). x the speed along the stream, y across it (metres a second), z psi (the water runs along
+// the lines where it is the same), w how much white water is carried there
+fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
+  return textureSampleLevel(tFl, sC, vec2f(fu, band + (.5 + clamp(v, 0., 1.) * ${FC - 1}.) / ${FC * NCOURSE}.), 0.);
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
   let e = i.a.x; let steep = i.a.z; let t = g.cam.w;
   let T = normalize(vec3f(i.t.x, 0., i.t.y)); let B = vec3f(-T.z, 0., T.x);
   let v = i.wp - g.cam.xyz; let d = length(v); let V = v / d;
-  let uv = vec2f(i.a.y, i.t.z);
-  // how fast it runs: 0 on a pool, 1 down a fall and just below it (water.js carries it on downstream), uneven
-  // across the stream so a fall has a ragged lip
+  // (uv: metres along the stream and across it from its middle)
+  let uv = vec2f(i.a.y, i.ac);
+  // How the water moves here: round the rocks, quick where the stream is narrow, idling in a pool (water.js)
+  let hw = max(abs(i.ac) - e, .05); let fv = i.ac / hw * .5 + .5;
+  let fl = flowAt(i.t.z, i.t.w, fv);
+  let vel = fl.xy; let speed = length(vel);
+  // Its surface stands higher where it is slow and lower where it is quick (by its speed squared over twice
+  // gravity): a hump on the upstream face of a rock, a dip beside it, a slope down into a narrows. hump: that
+  // height's slope along and across, from the flow a step on each way
+  let fa = flowAt(i.t.z + ${f(1.5 / FLOW_W)}, i.t.w, fv); let fb = flowAt(i.t.z, i.t.w, fv + ${f(1.5 / (FC - 1))});
+  let hraw = vec2f((dot(fa.xy, fa.xy) - speed * speed) / ${f(1.5 * FA)}, (dot(fb.xy, fb.xy) - speed * speed) / (hw * ${f(3 / (FC - 1))})) * -.051;
+  // (eased toward its most, never cut off at it: a cut left a flat tilted patch beside a rock, mirroring the sky
+  // as one pale many-sided shape)
+  let hump = hraw / (1. + abs(hraw) / .28);
+  // how fast it runs down a fall: 0 on a pool, 1 down a fall and just below it (water.js carries it on downstream),
+  // uneven across the stream so a fall has a ragged lip
   let lipN = textureSample(tD, sR, uv * vec2f(.9, 2.6));
   let fast = ss(.03, .3, steep * (.1 + 1.9 * lipN.a));
-  // ripples: two layers running downstream at their own speeds, longer along the flow than across; small on a
-  // pool, strong on a run
-  let r1 = textureSample(tW, sR, uv * vec2f(.15, .4) - vec2f(t * .12, 0.)).ba;
-  let r2 = textureSample(tW, sR, uv * vec2f(.36, .85) - vec2f(t * .3, .37)).ba;
-  var sl = (r1 + r2 * .7) * mix(.5, 3.2, fast) * ss(70., 10., d);
+  // Everything that rides on the water rides at the water's own speed and on its own way. Its way: the pictures
+  // are laid not across the channel but across the lines of the flow (psi, the same all along one line: as
+  // metres, it is the place across the stream where the flow is open, and bends with the lines where they part
+  // round a rock and close behind it), so a ripple's crest lies along the flow there and its length goes round
+  // the rock with the water. Its speed: a picture is read twice, each carried down its line for a second and a
+  // half and then set back, the two a half turn apart and each faded out as it is set back (ua, ub: where to
+  // read; wA, wB: how much of each)
+  let qv = vec2f(uv.x, (fl.z - .5) * 2. * hw);
+  let ph = fract(vec2f(t / 1.6, t / 1.6 + .5));
+  let wA = 1. - abs(ph.x * 2. - 1.); let wB = 1. - wA;
+  // (wN: two unlike pictures half and half make only .7 of one's strength. It keeps the blend level, or every
+  // ripple and all the foam swell and sink together each .8 s; a picture about a middle is levelled about .5)
+  let wN = inverseSqrt(wA * wA + wB * wB);
+  let ua = qv - vec2f(speed * (ph.x - .5) * 1.6, 0.); let ub = qv - vec2f(speed * (ph.y - .5) * 1.6, 0.) + vec2f(3.7, 1.3);
+  // (and their slopes tilt the surface along the flow and across it, not along and across the channel)
+  let way = normalize(mix(vec2f(1., 0.), vel / max(speed, .02), ss(.03, .12, speed)));
+  let Tf = normalize(T * way.x + B * way.y); let Bf = vec3f(-Tf.z, 0., Tf.x);
+  // ripples: two sizes, longer along the flow than across; small on a pool, strong on a run and where it breaks
+  let r1 = (textureSample(tW, sR, ua * vec2f(.2, .46)).ba * wA + textureSample(tW, sR, ub * vec2f(.2, .46)).ba * wB) * wN;
+  let r2 = (textureSample(tW, sR, ua * vec2f(.47, 1.) + .37).ba * wA + textureSample(tW, sR, ub * vec2f(.47, 1.) + .37).ba * wB) * wN;
+  var sl = (r1 + r2 * .7) * mix(.4, 3.2, max(sat(speed / 1.3), fast)) * (1. + 1.2 * fl.w) * ss(70., 10., d);
+  // (and a fine one, a hand long: small enough to be seen bending as the lines part round a rock a foot across.
+  // turn: how far the water goes aside here, 0 where it runs straight down the channel)
+  // (slF: its slopes, kept out of what the water mirrors: so fine, they broke the mirror into specks. None at Low)
+  ${STREAM_FINE}
+  // Behind a rock the water it parted comes together again in a wake: lines that stand where they are, slanting
+  // in from both sides and fading downstream, strongest where the flow is most disturbed (the white water's
+  // share there tells where). They lie along the flow's own lines, a little aslant
+  // (and where the water is pushed aside by a rock it stands in arcs wrapped round it, closer the nearer the
+  // rock: dev is how far a line of the flow has been pushed off its place across the stream)
+  let wake = fl.w * ss(.02, .2, fl.w) * (1. - fast);
+  let dev = abs(qv.y - uv.y);
+  ${STREAM_WAKE}
+  // (not along the banks: the water idles there and its lines lie off their places all the way down)
+  // (nor where the lines do not spread: behind a rock they lie all one way, and an arc there is one flat tilted
+  // patch that mirrors the sky as a pale many-sided shape. spreadK: how fast dev changes over the ground)
+  ${STREAM_ARCS}
   // raindrops' rings on the pools and the slow runs
   var rg = vec3f(0.);
   if (g.wx.z > .01 && d < 22.) { rg = rings(i.wp.xz * 4.2, t) * (sat(g.wx.z * 2.5) * (1. - sat(fast * 2.5)) * ss(22., 6., d)); sl += rg.xy * 1.2; }
-  let fu = uv + vec2f(0., .05 * sin(uv.x * 1.9 + uv.y * 2.3) + .03 * sin(uv.x * 4.3 - uv.y * 1.1));
-  let f1 = textureSample(tD, sR, fu * vec2f(.5, .9) - vec2f(t * .5, 0.));
-  let f2 = textureSample(tD, sR, fu * vec2f(1.4, 2.3) - vec2f(t * 1.1, .2));
-  // N0: the surface's own tilt (it leans downstream where it falls). N: with the ripples, for how much it
-  // mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's outline breaks up along them
-  let N0 = normalize(vec3f(0., 1., 0.) + T * i.a.w);
-  let N = normalize(N0 - T * sl.x - B * sl.y); let Nr = normalize(N0 - T * sl.x * 2.5 - B * sl.y * 2.5);
+  let f1 = ${DETAIL_MEAN} + (textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB - ${DETAIL_MEAN}) * wN;
+  let f2 = ${DETAIL_MEAN} + (textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB - ${DETAIL_MEAN}) * wN;
+  // N0: the surface's own tilt (it leans downstream where it falls, and by the flow's humps and dips). N: with the
+  // ripples, for how much it mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's
+  // outline breaks up along them
+  let N0 = normalize(vec3f(0., 1., 0.) + T * (i.a.w - hump.x * 3.) - B * (hump.y * 3.));
+  let N = normalize(N0 - Tf * (sl.x + slF.x) - Bf * (sl.y + slF.y)); let Nr = normalize(N0 - Tf * (sl.x * 2.5 + slF.x * .6) - Bf * (sl.y * 2.5 + slF.y * .6));
   let R0 = reflect(V, Nr); let R = normalize(vec3f(R0.x, abs(R0.y) + .03, R0.z));
   // how much it mirrors: by the angle it is seen at, never all of it (running water is no pane of glass), and
   // unevenly, in patches that travel with it
-  let fr = min(.05 + .95 * pow(1. - sat(dot(-V, N)), 5.), .7) * (.45 + .9 * f1.b) * (1. - .9 * ss(.03, .2, i.a.w * (.2 + 1.8 * lipN.b))); // (water that falls is torn, and mirrors nothing)
+  let fr = min(.05 + .95 * pow(1. - sat(dot(-V, N)), 5.), .7) * (.62 + .5 * f1.b) * (1. - .9 * ss(.03, .2, i.a.w * (.2 + 1.8 * lipN.b))); // (water that falls is torn, and mirrors nothing)
   // What it mirrors: the dark mass of the trees over it, of uneven tone; sky only where the light volume says the
   // mirrored ray gets well out between the crowns; low over the water the pale fog between the trunks, in upright
   // streaks; darker along the banks. (What lies under it is the ground shader's work)
@@ -2075,42 +2708,26 @@ struct VO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) a
   let lit = amb(vec3f(0., 1., 0.), vv.g) + E * .25;
   var c = refl * fr;
   var a = fr;
-  // white water: ragged patches carried along where it breaks over a fall and for a metre below it; never quite
-  // opaque, and no whiter than the light under the trees makes it
-  // (it breaks in tongues, between the stones, not right across: long patches that stay where they are, wider
-  // on a fall than on a run)
-  let ln = textureSample(tD, sR, vec2f(uv.x * .07, uv.y * 1.1) + 3.3).b;
-  let lanes = mix(ss(.44, .6, ln), ss(.34, .46, ln), ss(.5, .95, fast));
-  let foot = ss(.25, .6, steep) * (1. - ss(.18, .42, i.a.w)); // (just below a fall: more of it breaks white)
-  let white = ss(.66 - .1 * fast - .12 * foot, .78 - .1 * fast - .12 * foot, f1.b * .55 + f2.a * .5 + (f1.a - .5) * .6) * ss(.06, .5, fast) * ss(.05, -.3, e + (f1.a - .5) * .7) * ss(-.02, -.22, e) * .85 * lanes; // (none of it at the very banks)
-  // Down a fall no white sheet: dark water sliding over the slope. The white gathers below the stones that
-  // stand in it and at its foot (foamAt): soft ragged patches a few hands wide, their outline from a noise at two
-  // scales that churns in place. By the place itself, not the stream's own measure, and none at the banks
-  let slopeK = ss(.18, .42, i.a.w);
+  // White water: made where the flow breaks, round a rock's waterline and down a cascade, and carried on
+  // downstream fading (water.js: fl.w). Where there is much of it, a churned patch, never quite whole; as it
+  // thins, broken pieces and then only threads drawn out along the lines of the flow (psi). Never quite opaque,
+  // and no whiter than the light under the trees makes it
+  ${STREAM_STREAK}
+  let foam = fl.w * ss(.04, -.1, e); // (none on the bank itself)
+  let churned = f1.b * .55 + f2.a * .45;
+  let fth = mix(.8, .36, foam);
+  let white = ss(fth, fth + .13, mix(streak * .6 + churned * .4, churned, foam)) * ss(.05, .3, foam * (.5 + churned)) * .86;
+  // Down a cascade the water between the white is dark and sliding
+  let slopeK = ss(.14, .4, i.a.w);
   let slide = slopeK * (.3 + .25 * f1.b);
   c = mix(c, vec3f(.03, .04, .034) * lit, slide); a = max(a, slide);
-  let fm = foamAt(i.wp);
-  let churn = textureSample(tD, sR, i.wp.xz * 1.1 + vec2f(t * .3, 0.)).a * .55 + textureSample(tD, sR, i.wp.xz * 2.9 - vec2f(0., t * .45)).b * .45;
-  let gathered = ss(.9 - .6 * fm, 1.1 - .6 * fm, churn) * ss(.22, .5, fm) * ss(-.02, -.22, e) * .8;
-  let torn = max(white * (1. - slopeK), gathered);
-  c = mix(c, vec3f(.72, .74, .70) * (amb(vec3f(0., 1., 0.), vv.g) + E * .5) * (.55 + .45 * f2.b), torn); a = max(a, torn);
+  let torn = white;
+  c = mix(c, vec3f(.74, .76, .72) * (amb(vec3f(0., 1., 0.), vv.g) + E * .5) * (.55 + .45 * f2.b), torn); a = max(a, torn);
   // What shows a clear shallow run to be water: the light on the faces of its ripples that tilt toward the
   // sky. Soft, of uneven width, mostly dim; bright only where the mirrored ray gets out between the crowns
-  let tiltK = ss(.1, .34, r1.x + r2.x * .7) * ss(30., 6., d) * (1. - white) * ss(.1, -.2, e);
-  let glow = tiltK * (.05 + .3 * ss(.5, .85, out)) * (.5 + .8 * f1.b) * (.3 + .7 * lanes) * (1. - .9 * slopeK);
+  let tiltK = ss(.1, .34, r1.x + r2.x * .7) * ss(30., 6., d) * (1. - torn) * ss(.1, -.2, e);
+  let glow = tiltK * (.05 + .3 * ss(.5, .85, out)) * (.5 + .8 * f1.b) * (.35 + .65 * sat(speed * 1.6)) * (1. - .9 * slopeK);
   c += mix(skyC(R), hazeC(R), .6) * (glow + rg.z * .3); a = max(a, max(glow, rg.z * .3));
-  // Fallen leaves lying on the pools: in drifts where a noise says the water idles, thickest along the banks,
-  // bare water between; of two sizes, each leaf of its own dull brown or gold and a few still bright; none on
-  // fast water. Each throws a little shadow to one side, onto the bed under it: it lies on a surface
-  let drift = ss(.5, .62, textureSample(tD, sR, uv * vec2f(.11, .3) + 7.3).a + .16 * ss(-.5, -.05, e)) * (1. - sat(fast * 3.)) * (1. - white) * ss(40., 14., d);
-  let lq = vec2f(uv.x - t * .04, uv.y);
-  let la = leafAt(lq * 4.3 + 11.); let lb = leafAt(lq * 8.5 + 3.); let ls = leafAt(lq * 4.3 + 11. + vec2f(.2, .16));
-  let lf = select(lb, la, la.x * step(.6, la.y) > .5);
-  let leaf = max(la.x * step(.6, la.y), lb.x * step(.5, lb.y)) * drift;
-  let shade = ls.x * step(.6, ls.y) * drift * (1. - leaf) * .45;
-  c *= 1. - shade; a = max(a, shade);
-  let leafC = mix(mix(vec3f(.20, .12, .05), vec3f(.42, .29, .07), fract(lf.z * 5.3)), folC(2, fract(lf.z * 3.7), .5), step(.8, fract(lf.z * 9.1)));
-  c = mix(c, leafC * lit * (.7 + .7 * lf.z), leaf * .9); a = max(a, leaf * .9);
   // (its mesh reaches into the bank, so the ground cuts the waterline where it really rises; where a bank lies
   // too low for that, by a bridge, the mesh's own rim fades out raggedly)
   let k = ss(.36, .04, e + (f1.a - .5) * .5) * ss(.3, .25, textureSample(tM, sC, i.wp.xz / ${MAPW} + .5).b);
@@ -2168,11 +2785,14 @@ fn rainAt(p: vec3f) -> f32 { return mix(.25, 1., ss(.22, .62, vol(p).g)); }
   // (drawn along the way it falls as the walker sees it: walking into the rain it leans toward them)
   let vd = normalize(vec3f(g.wx.y * 1.6, -9.5, g.wx.y * .8) * fast - vec3f(g.wy.z, 0., g.wy.w)); let d = length(p - g.cam.xyz);
   let across = normalize(cross(vd, p - g.cam.xyz));
-  let wd = max(.0018, d * .0016);
+  // (zk: through the spotting glass a pixel is that much less of the view: the streak keeps its pixel of width,
+  // and is that much fainter, or every drop near the eye is a broad pale bar across the bird)
+  let zk = 1. / max(g.mis.z, 1.);
+  let wd = max(.0018, d * .0016 * zk);
   let w = p + vd * q.y * (.24 + .16 * a.w) + across * q.x * wd;
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
   let falls = ss(a.w * .9, a.w * .9 + .12, g.wx.z);
-  o.pr = vec4f(ss(B * .5, B * .34, d) * ss(.7, 2.2, d) * falls * rainAt(p) * min(1., .006 / wd), 0., a.w, d);
+  o.pr = vec4f(ss(B * .5, B * .34, d) * ss(.7, 2.2, d) * falls * rainAt(p) * min(1., .006 / wd) * zk, 0., a.w, d);
   o.col = rainC();
   return o;
 }
@@ -2190,10 +2810,11 @@ fn rainAt(p: vec3f) -> f32 { return mix(.25, 1., ss(.22, .62, vol(p).g)); }
   p = mid + (fract((p - mid) / B + .5) - .5) * B;
   let d = length(p - g.cam.xyz);
   let across = normalize(cross(vec3f(0., 1., 0.), p - g.cam.xyz));
-  let w = p + vec3f(0., q.y * .07, 0.) + across * q.x * max(.006, d * .0016);
+  let zk = 1. / max(g.mis.z, 1.); // (through the glass: as vsRain)
+  let w = p + vec3f(0., q.y * .07, 0.) + across * q.x * max(.006, d * .0016 * zk);
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
   let under = ss(.55, .25, vol(p + vec3f(0., 1.5, 0.)).g) * step(groundAt(p), p.y);
-  o.pr = vec4f(ss(B.x * .5, B.x * .36, d) * ss(.8, 2., d) * under * max(sat(g.wx.z * 2.5), g.wx.x * .7), 0., a.w, d);
+  o.pr = vec4f(ss(B.x * .5, B.x * .36, d) * ss(.8, 2., d) * under * max(sat(g.wx.z * 2.5), g.wx.x * .7) * zk, 0., a.w, d);
   o.col = rainC() * 1.3;
   return o;
 }
@@ -2210,7 +2831,9 @@ struct RO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
 }
 @fragment fn fsVeil(i: RO) -> @location(0) vec4f {
   let v = i.wp - g.cam.xyz; let t = g.cam.w; let far = i.lay > .5;
-  let w = select(.04, .085, far); // a column's width in metres: about three pixels on a phone
+  // a column's width in metres: about three pixels on a phone. (Through the glass it is not narrowed, or the
+  // columns are dealt anew all the while the zoom eases: the sheets are fainter there instead, as the streaks are)
+  let w = select(.04, .085, far);
   let u = (atan2(v.z, v.x) * length(v.xz) + v.y * g.wx.y * .16) / w; // (the columns lean with the wind)
   let c = floor(u); let h = hs(c * .37 + i.lay * 5.3); let h2 = hs(c * 1.31 + 7.7);
   let L = select(2., 2.6, far);
@@ -2218,7 +2841,7 @@ struct RO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
   let on = step(hs(floor(yy) * 3.7 + c * 1.9 + 2.3), g.wx.z * select(.55, .9, far));
   let along = sin(3.14159 * sat(fract(yy) / select(.26, .34, far)));
   let across = 1. - abs(fract(u) - .5) * 2.;
-  let a = min(on * along * across * across * rainAt(i.wp) * ss(11., 5., abs(v.y)) * select(.8, .75, far) * sat(g.wx.z * 4.) * hazeT(length(v), 0., 0.) * (1. + .15 * g.fl.w), 1.);
+  let a = min(on * along * across * across * rainAt(i.wp) * ss(11., 5., abs(v.y)) * select(.8, .75, far) * sat(g.wx.z * 4.) * hazeT(length(v), 0., 0.) * (1. + .15 * g.fl.w), 1.) / max(g.mis.z, 1.);
   return vec4f(i.col * a, a);
 }
 // A bolt of lightning (scene.js growBolt): a quad to each segment of its channels, in the sky's plane round the
@@ -2281,12 +2904,36 @@ struct FO { @builtin(position) cp: vec4f, @location(0) uv: vec2f, @location(1) @
   let sz = .06 * (.7 + .6 * a.y) * ss(B.x * .5, B.x * .4, d) * ss(1.2, 3., d);
   let w = p + (ax * q.x + bx * q.y) * sz;
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
-  o.col = folC(2, a.w, a.y) * (sunE() * shadowV(p) * .8 + amb(vec3f(0., 1., 0.), vol(p).g) * 1.4);
+  o.col = ${ASH ? 'mix(mix(vec3f(.30, .24, .13), vec3f(.40, .33, .20), a.y), vec3f(.16, .22, .08), step(.7, a.w))' : 'folC(2, a.w, a.y)'} * (sunE() * shadowV(p) * .8 + amb(vec3f(0., 1., 0.), vol(p).g) * 1.4);
   return o;
 }
 @fragment fn fsFall(i: FO) -> @location(0) vec4f {
   if (abs(i.uv.x) > .62 * (1. - i.uv.y * i.uv.y)) { discard; }
   return fin(fog(i.col, i.wp));
+}
+// What floats down the streams (drift.js): a leaf or a flake of bark lying on the water, turned as the water
+// turns it; one still in the air comes down rolling. a: its place and its turn; b: its size, its own number,
+// metres over the water. Never thinner than a pixel
+@vertex fn vsDrift(@builtin(vertex_index) vi: u32, @location(0) a: vec4f, @location(1) b: vec4f) -> FO {
+  var o: FO; let q = quad(vi);
+  let along = vec3f(cos(a.w), 0., sin(a.w));
+  var side = vec3f(-along.z, 0., along.x);
+  let roll = b.z * 2.3 + b.y * 6.;
+  if (b.z > 0.) { side = side * cos(roll) + vec3f(0., 1., 0.) * sin(roll); }
+  let d = length(a.xyz - g.cam.xyz);
+  let sz = max(b.x, d * .0011) * ss(60., 42., d);
+  let w = a.xyz + along * (q.y * sz) + side * (q.x * sz * .32);
+  o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = a.xyz;
+  // (dull browns and tans, a few still olive; darker once wet)
+  let c = mix(mix(vec3f(.26, .17, .09), vec3f(.44, .33, .18), fract(b.y * 7.3)), vec3f(.20, .24, .09), step(.82, fract(b.y * 3.1)));
+  o.col = c * mix(.72, 1., sat(b.z)) * (sunE() * shadowV(a.xyz) * .8 + amb(vec3f(0., 1., 0.), vol(a.xyz + vec3f(0., 1., 0.)).g) * 1.4);
+  if (b.x <= 0.) { o.cp = vec4f(0., 0., 2., 1.); }
+  return o;
+}
+// (a gum leaf's shape: long, pointed at both ends, widest below its middle, its midrib a shade darker)
+@fragment fn fsDrift(i: FO) -> @location(0) vec4f {
+  if (abs(i.uv.x) > .95 * (1. - i.uv.y * i.uv.y) * (1. - .25 * i.uv.y)) { discard; }
+  return fin(fog(i.col * (1. - .25 * ss(.14, 0., abs(i.uv.x))), i.wp));
 }
 `;
 

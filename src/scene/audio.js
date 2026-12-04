@@ -7,10 +7,11 @@
 // each flash as late as it was far. Every type has its own gain (the debug menu's toggles and levels); the steps
 // sink under the weather and never go; thunder pushes the rest down a little. Suspended while the tik is hidden.
 import { abs, clamp, cos, exp, max, min, pow, sin } from './math.js';
-import { makeStep, SHAPE_RATE, SURFACES, thunderShape } from './sounds.js';
+import { makeStep, SHAPE_RATE, SR, SURFACES, thunderShape } from './sounds.js';
 
 // the frame state's slots audio.js reads (scene.js F)
 const CX = 0,
+  CY = 1,
   CZ = 2,
   YAW = 3,
   TIME = 16,
@@ -78,6 +79,7 @@ export const TYPES = [
   'lake',
   'jays',
   'ravens',
+  'birds', // (the ash forest's: kookaburras, cockatoos, lyrebirds)
 ];
 // each type's own level in the mix (dB; set by ear: the debug menu's offsets are on top of it)
 const TYPE_DB = { steps: -9, wind: -18, brook: -6, creek: -9, falls: -6 },
@@ -198,8 +200,9 @@ function makeMix(ac, probe) {
         loop(bank.wind, 0.94, windBand, windG),
       ),
   );
-  // one-shot voices: buffer at t through gain g into `to` (a new source each time: they cannot be restarted)
-  const shot = (buffer, t, g, to, rate = 1) => {
+  // one-shot voices: buffer at t through gain g into `to` (a new source each time: they cannot be restarted);
+  // done: called once it has played out, which is by the context's clock (nothing ends while it is suspended)
+  const shot = (buffer, t, g, to, rate = 1, done) => {
     const s = N(AudioBufferSourceNode, {
         buffer: buffer.ab,
         playbackRate: rate,
@@ -207,7 +210,10 @@ function makeMix(ac, probe) {
       v = G(g, to);
     s.connect(v);
     s.start(t);
-    s.onended = () => v.disconnect();
+    s.onended = () => {
+      v.disconnect();
+      if (done) done();
+    };
     return v;
   };
   // Thunder from t0, d km off, from `bearing` (-1 left to 1 right): the roll under a shape drawn anew each time
@@ -336,6 +342,76 @@ function makeMix(ac, probe) {
     );
     return at;
   };
+  // The ash forest's birds call when they are seen to (ausbirds.js: a bird's voice is an event with a kind). A
+  // kookaburra's laugh or chuckle, a cockatoo's one to three screeches, a lyrebird's song: for as long as it
+  // displays, strung from its own whistles, clicks and "pew" and from what it copies, no two songs the same.
+  // Returns what tick keeps it at its bird's place by and cuts a song short by: the gain it plays through (g), when
+  // its last sound is over (end), and move(metres, bearing, when), which eases it to a new place
+  const voice = (t, bird, d, bearing) => {
+    const AU = bank.aus;
+    if (!AU) return null;
+    calls++;
+    const sp = bird.species,
+      near = sp === 'kookaburra' ? 22 : sp === 'cockatoo' ? 30 : 16, // (the metres that halve it)
+      // its level, its low pass (Hz) and its pan, m metres off at bearing b: quieter and duller with distance
+      where = (m, b) => [
+        (sp === 'lyrebird' ? 0.3 : 0.5) * (near / (near + m)),
+        9000 / (1 + m / 60),
+        clamp(b, -1, 1) * 0.9,
+      ],
+      [level, tone, side] = where(d, bearing),
+      g = G(level, layer.birds),
+      pan = N(StereoPannerNode, { pan: side }, g),
+      lp = BQ('lowpass', tone, 0.7, 0, pan),
+      any = (list) => list[(Math.random() * list.length) | 0],
+      kind = bird.voice.kind;
+    // Its nodes are let go when the last of its sounds has played out, not by a timer: a timer runs on while the
+    // tik is off screen and the context stands still, and the rest of a song would then play into nothing
+    let left = 0,
+      at = t;
+    const drop = () => {
+        for (const n of [lp, pan, g]) n.disconnect();
+      },
+      // (each sound a little off its pitch, 4 percent either way)
+      play = (x, gain) => {
+        left++;
+        shot(x, at, gain, lp, 0.96 + 0.08 * Math.random(), () => {
+          if (!--left) drop();
+        });
+      };
+    if (kind === 'laugh' || kind === 'chuckle') {
+      play(any(AU[kind]), 1);
+      at += kind === 'laugh' ? 7 : 1.7;
+    } else if (kind === 'screech')
+      for (let k = 1 + ((Math.random() * 3) | 0); k > 0; k--) {
+        play(any(AU.screech), 0.8 + 0.2 * Math.random());
+        at += 0.9 + 0.5 * Math.random();
+      }
+    else {
+      // (a song: mostly its own notes, every third or so a copy; a phrase where it stands: a few of its own)
+      const L = AU.lyre,
+        own = [...L.whistle, L.pew, L.clicks, L.whistle[0]],
+        copies = [L.whip, L.mini, L.wail, L.bell, AU.screech[0]],
+        until = t + (bird.voice.secs || 4) - 1.5;
+      for (let k = 0; at < until; k++) {
+        const x = kind === 'song' && k % 3 === 2 ? any(copies) : any(own);
+        play(x, 0.7 + 0.3 * Math.random());
+        at += x.length / SR + 0.25 + 0.5 * Math.random();
+      }
+    }
+    if (!left) drop(); // (a song too short for a single clip)
+    return {
+      g,
+      end: at,
+      // (eased as the water's emitters are: the level and tone over 0.3 s, the bearing over 0.08)
+      move(m, b, when) {
+        const [to, hz, across] = where(m, b);
+        g.gain.setTargetAtTime(to, when, 0.3);
+        lp.frequency.setTargetAtTime(hz, when, 0.3);
+        pan.pan.setTargetAtTime(across, when, 0.08);
+      },
+    };
+  };
   // A step at t on surface code (SURFACES), the wetness and puddles of the ground now; left and right in turn. One
   // of the surface's few not played yet if there is one: the idle work makes each played one anew
   let foot = 0,
@@ -404,7 +480,9 @@ function makeMix(ac, probe) {
     nextSwell = lt,
     swellEnd = 0,
     period = 4.5;
-  const busy = []; // (when each bird may call again)
+  const busy = [], // (when each bird may call again)
+    heard = [], // (the ash forest's: the last call taken of each, and what voice() gave for it while it sounds)
+    live = [];
   const set = (param, v, t, tau) => param.setTargetAtTime(v, t, tau);
   out.gain.setTargetAtTime(VOL, lt, 0.7); // (fades in over two seconds: never a bang on the first touch)
   const tick = () => {
@@ -509,27 +587,53 @@ function makeMix(ac, probe) {
       period = clamp(period + (Math.random() - 0.5) * 1.6, 3, 6);
       nextSwell = at + period;
     } else if (em.lake.d >= 30) nextSwell = t;
-    // the birds: each now and then, more often in flight; less in rain, none in thunder or a downpour
-    if (now > quiet && rain < 0.8)
-      probe.birds().forEach((bird, i) => {
-        const jay = bird.species === 'jay',
-          dx = bird.at[0] - lx,
-          dz = bird.at[2] - lz,
-          d = Math.hypot(dx, dz);
-        if (d > (jay ? 80 : 150) || now < (busy[i] || 0)) return;
-        const flying = bird.state === 'flying',
-          rate =
-            (jay ? (flying ? 1 / 8 : 1 / 90) : flying ? 1 / 15 : 1 / 80) *
-            (1 - rain);
-        if (Math.random() < rate * dt)
-          busy[i] =
-            call(
-              t,
-              bird.species,
-              d,
-              (dx * cos(F[YAW]) + dz * sin(F[YAW])) / max(d, 1),
-            ) + 4;
-      });
+    // the birds: each now and then, more often in flight; less in rain, none in thunder or a downpour (aloud: they
+    // may be heard now. Not named `open`: that is the feet's low pass, wide open, and the steps below read it)
+    const aloud = now > quiet && rain < 0.8;
+    probe.birds().forEach((bird, i) => {
+      const jay = bird.species === 'jay',
+        dx = bird.at[0] - lx,
+        dz = bird.at[2] - lz,
+        d = Math.hypot(dx, dz);
+      if (bird.voice) {
+        // The ash forest's call by their own minds, each call heard once and from its start. Its id is taken
+        // whether or not it may be heard: one made in the hush is let go, not played late when the hush ends
+        const kind = bird.voice.kind,
+          v = live[i],
+          // (the true distance: a cockatoo's fork is tens of metres over a walker who stands by its tree)
+          d3 = Math.hypot(d, bird.at[1] - F[CY]),
+          b = (dx * cos(F[YAW]) + dz * sin(F[YAW])) / max(d3, 1);
+        if (bird.voice.id !== heard[i]) {
+          heard[i] = bird.voice.id;
+          live[i] =
+            aloud && bird.singing && kind && d3 < 170
+              ? voice(t, bird, d3, b)
+              : null;
+        } else if (v) {
+          // A song ends with its bird's display, at once if it runs off; every other call plays out whole. Till
+          // it is over a voice stays where its bird is, as the walker turns and walks on
+          if (!bird.singing && (kind === 'song' || kind === 'phrase')) {
+            v.g.gain.setTargetAtTime(0, t, 0.08);
+            live[i] = null;
+          } else if (now > v.end + 1) live[i] = null;
+          else v.move(d3, b, t);
+        }
+        return;
+      }
+      if (!aloud || d > (jay ? 80 : 150) || now < (busy[i] || 0)) return;
+      const flying = bird.state === 'flying',
+        rate =
+          (jay ? (flying ? 1 / 8 : 1 / 90) : flying ? 1 / 15 : 1 / 80) *
+          (1 - rain);
+      if (Math.random() < rate * dt)
+        busy[i] =
+          call(
+            t,
+            bird.species,
+            d,
+            (dx * cos(F[YAW]) + dz * sin(F[YAW])) / max(d, 1),
+          ) + 4;
+    });
     // the wind: the gust the trees lean by (the shaders' sway at the walker), heard half a second before the near
     // boughs move, times the weather's wind; a storm deepens the gusts
     const T = F[TIME],
@@ -630,6 +734,7 @@ function makeMix(ac, probe) {
     step,
     thunder,
     call,
+    voice,
     steps: () => steps,
     calls: () => calls,
     water: () =>
@@ -725,6 +830,24 @@ export function sound(probe) {
   }
   soundResume();
 }
+// A soft two-note chime as a bird is spotted (scene.js spotStep), through the same output as all else
+export function soundSpot() {
+  if (!mix) return;
+  const t = AC.currentTime + 0.02;
+  for (const [f, at] of [
+    [1318.5, 0],
+    [1760, 0.13],
+  ]) {
+    const o = new OscillatorNode(AC, { type: 'sine', frequency: f }),
+      g = new GainNode(AC, { gain: 0 });
+    o.connect(g).connect(mix.out);
+    g.gain.setValueAtTime(0, t + at);
+    g.gain.linearRampToValueAtTime(0.05, t + at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + at + 0.6);
+    o.start(t + at);
+    o.stop(t + at + 0.65);
+  }
+}
 // The timer and the context run only while the tik is on screen and the sound is on
 export function soundResume() {
   if (!AC || !on) return;
@@ -748,6 +871,14 @@ export function soundPause() {
 }
 
 // ---------------------------------------------------------------- the debug menu's and the checks' handles
+// the ash forest's voices by kind (ausbirds.js call), and whose each is
+const VOICES = {
+  laugh: 'kookaburra',
+  chuckle: 'kookaburra',
+  screech: 'cockatoo',
+  phrase: 'lyrebird',
+  song: 'lyrebird',
+};
 export const soundDebug = {
   // the sound on or off (it fades either way)
   master(v) {
@@ -800,11 +931,18 @@ export const soundDebug = {
     mix.thunder(AC.currentTime + 0.1, d, 0);
     return d;
   },
-  // a bird's call now, d m off, ahead (species: jay or raven)
+  // A bird's call now, d m off, ahead: a jay's or a raven's, or one of the ash forest's by its kind (VOICES; a
+  // song 20 s long, a phrase 5). -1: nothing played (no graph yet, or no such bird in the bank: the other forest's,
+  // or not made yet)
   callNow(species, d) {
     if (!mix) return -1;
-    mix.call(AC.currentTime + 0.1, species, d, 0);
-    return d;
+    const who = VOICES[species],
+      t = AC.currentTime + 0.1,
+      secs = species === 'song' ? 20 : 5,
+      played = who
+        ? mix.voice(t, { species: who, voice: { kind: species, secs } }, d, 0)
+        : mix.call(t, species, d, 0) > t;
+    return played ? d : -1;
   },
   // the limiter's gain reduction (dB, 0 when it is idle): now, and the deepest in the last render (read each 0.1 s)
   reduction: () => [

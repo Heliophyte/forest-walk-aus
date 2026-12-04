@@ -41,6 +41,7 @@ import {
   LAST_FAILED,
   PROMOTABLE,
   promote,
+  ULTRA,
   SHADOW,
   SIZE,
   STEP,
@@ -80,7 +81,7 @@ import {
   VS,
   OPEN,
 } from './math.js';
-import { W_ATLAS } from './atlas.js';
+import { W_ATLAS, W_CUT } from './atlas.js';
 import { slotTable } from './sprigs.js';
 import {
   W_ANIM,
@@ -104,7 +105,19 @@ import {
   W_SURF,
   W_WATER,
 } from './shaders.js';
-import { alongStreams, bake, creekAt, half16, probes, SN } from './water.js';
+import { drift, NDRIFT, stepDrift } from './drift.js';
+import {
+  alongStreams,
+  bake,
+  creekAt,
+  FC,
+  flow,
+  FLOW_W,
+  half16,
+  NCOURSE,
+  probes,
+  SN,
+} from './water.js';
 import {
   buildTerrain,
   heightAt,
@@ -115,6 +128,7 @@ import {
   meshLog,
   meshShroom,
   LABELS,
+  SHOWN,
   meshSlab,
   meshStick,
   meshStump,
@@ -134,20 +148,25 @@ import {
   soundFrame,
   soundPause,
   soundResume,
+  soundSpot,
 } from './audio.js';
 import { bakeSounds, SURFACES } from './sounds.js';
 import { makeDeer } from './deer.js';
+import { ASH } from './biome.js';
+import { LAYERS, STRIPS, STRIP_PX, cutUrl, photoUrl } from './photo.js';
 import {
   FIRST_JAY_AT,
   JAY_SPACING,
   JAYS,
   JAYS_ON_SIDE_PATHS,
   makeBirds,
+  meshBird,
   meshJayNear,
   meshPerchStick,
   meshRaven,
   RAVEN_REACH,
 } from './birds.js';
+import { makeAusBirds } from './ausbirds.js';
 
 // SOUND: the soundscape of audio.js (false silences it, for work on the picture alone)
 const SOUND = true;
@@ -172,8 +191,9 @@ const DRIFT = [
 // FOG: one over the distance at which the fog has taken two thirds of a thing on a dry day (hazeT in shaders.js:
 // clear up close, half left at 26 m, 6% at 60, 2% at 72). FOG_END: nothing but the ground is drawn beyond it. The
 // short view is the budget for the detail up close
-const FOG = 0.031,
-  FOG_END = 72;
+// (Ultra, quality.js: the same fog a third thinner, the view as much longer)
+const FOG = ULTRA ? 0.0228 : 0.031,
+  FOG_END = ULTRA ? 98 : 72;
 // No leaf may appear, vanish or change size while the fog still shows it. By V, what the fog lets through (hazeT):
 // a tree's cards stay whole down to the first, thin by rank to the second, then end between the last two; a
 // shrub's the same, ending from where its thinning ends to the last. The fog closes over V's CLOSE (by the
@@ -201,7 +221,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // Medium, and this device keeps to Medium (quality.js); lower, in the load, the next start goes a step down
   const stop = (m, retry, error) => {
     if (retry && HIGH) {
-      demote('gpu');
+      demote('gpu', ULTRA ? 'High' : 'Medium');
       location.reload();
       return;
     }
@@ -427,6 +447,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // the running water over the world: metres to its edge and its level (water.js bake), for the shaders to wet things
   // by; and in b the ground's height (world.js), for what stands on the ground to tell its foot by
   const tStream = tex(SN, SN, 'rgba16float', TU.TEXTURE_BINDING | TU.COPY_DST);
+  // how the streams' water moves (water.js flow): a band to a course, a texel to a row along it and a cell across
+  const tFlow = tex(
+    FLOW_W,
+    FC * NCOURSE,
+    'rgba16float',
+    TU.TEXTURE_BINDING | TU.COPY_DST,
+  );
   // what stands on the ground, as soft discs (world.js): the ground is darker round the foot of things
   const tContact = tex(1024, 1024, 'r8unorm', TU.TEXTURE_BINDING | TU.COPY_DST);
 
@@ -437,6 +464,31 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_SRC,
     mipLevelCount: ATLAS_MIPS,
   });
+  // The ash forest's photographed surfaces (photo.js): colour and relief, a layer to a picture, filled from their
+  // files during the load (below, after the atlas). The colour is read through an sRGB view, so the shaders get it
+  // linear. 1024 texels across on High, half below it; the relief half of that again
+  const PHOTO_PX = HIGH ? 1024 : 512,
+    photoTex = (px, srgb) =>
+      device.createTexture({
+        size: [px, px, LAYERS.length],
+        format: 'rgba8unorm',
+        viewFormats: srgb ? ['rgba8unorm-srgb'] : [],
+        usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_DST,
+        mipLevelCount: Math.log2(px) + 1,
+      }),
+    tPhoto = ASH ? photoTex(PHOTO_PX, true) : null,
+    tRelief = ASH ? photoTex(PHOTO_PX / 2, false) : null;
+  // its strips (photo.js STRIPS: fronds, ribbons of bark): a layer each, four times as long as wide, colour (read
+  // through an sRGB view, as the surfaces are) with the outline in alpha. W_CUT fills them during the load
+  const tCut = ASH
+    ? device.createTexture({
+        size: [STRIP_PX, STRIP_PX * 4, STRIPS.length],
+        format: 'rgba8unorm',
+        viewFormats: ['rgba8unorm-srgb'],
+        usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING,
+        mipLevelCount: Math.log2(STRIP_PX) + 3,
+      })
+    : null;
 
   // the scene's uniforms (struct G in shaders.js): two matrices and seventeen vec4, for the view and for the shadow
   // pass
@@ -468,6 +520,15 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       { binding: 10, visibility: VF, texture: {} },
       { binding: 11, visibility: VF, texture: { viewDimension: '2d-array' } },
       { binding: 12, visibility: SS.VERTEX, buffer: {} },
+      { binding: 16, visibility: SS.FRAGMENT, texture: {} },
+      // (the ash forest's photographed surfaces)
+      ...(ASH
+        ? [13, 14, 15].map((binding) => ({
+            binding,
+            visibility: SS.FRAGMENT,
+            texture: { viewDimension: '2d-array' },
+          }))
+        : []),
     ],
   });
   const mkBG0 = (u, sh) =>
@@ -487,6 +548,29 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         { binding: 10, resource: tContact.createView() },
         { binding: 11, resource: tAtlas.createView({ dimension: '2d-array' }) },
         { binding: 12, resource: { buffer: uboLay } },
+        { binding: 16, resource: tFlow.createView() },
+        ...(ASH
+          ? [
+              {
+                binding: 13,
+                resource: tPhoto.createView({
+                  dimension: '2d-array',
+                  format: 'rgba8unorm-srgb',
+                }),
+              },
+              {
+                binding: 14,
+                resource: tRelief.createView({ dimension: '2d-array' }),
+              },
+              {
+                binding: 15,
+                resource: tCut.createView({
+                  dimension: '2d-array',
+                  format: 'rgba8unorm-srgb',
+                }),
+              },
+            ]
+          : []),
       ],
     });
   const bg0 = mkBG0(ubo, tShadow),
@@ -576,17 +660,23 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     stepMode: 'instance',
     attributes: [A(0, 0, 'float32x4')],
   };
+  // (what floats down the streams: drift.js)
+  const ibDrift = {
+    arrayStride: 32,
+    stepMode: 'instance',
+    attributes: [A(0, 0, 'float32x4'), A(1, 16, 'float32x4')],
+  };
   const ibBolt = {
     arrayStride: 32,
     stepMode: 'instance',
     attributes: [A(0, 0, 'float32x4'), A(1, 16, 'float32x4')],
   };
   const vbStream = {
-    arrayStride: 40,
+    arrayStride: 48,
     attributes: [
       A(0, 0, 'float32x4'),
       A(1, 16, 'float32x4'),
-      A(2, 32, 'float32x2'),
+      A(2, 32, 'float32x4'),
     ],
   }; // water.js bake
 
@@ -663,7 +753,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // Leaf pipelines. Each store thins with distance (W_LEAF thin: the share kept goes from K0 to KMIN): the trees'
   // and the shrubs' cards by distances that follow the fog (STORE 1 and 2, lodNow), the ground's plants by their
   // own (PD1, PD2) and ending at PLANT_END
-  const PLANT_END = HIGH ? 46 : 38;
+  const PLANT_END = ULTRA ? 60 : HIGH ? 46 : 38;
+  // rows of vertices along a limb's strip: three for a straight limb, seven where fronds are filed with them
+  const LIMB_ROWS = ASH ? 7 : 3;
   const THIN_TREE = { STORE: 1, K0: 1.25, KMIN: 0.25 },
     THIN_SHRUB = { STORE: 2, K0: 1.25, KMIN: 0.25 },
     THIN_SMALL = { FAR: PLANT_END, PD1: 6, PD2: 28, K0: 1, KMIN: 0.15 };
@@ -683,9 +775,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       strip: true,
       constants: { ROWS: 3, ...THIN_SMALL },
     }),
+    // (the ash forest's limb store holds its tree ferns' fronds too, which arch right over: rows enough to curve)
     pLeafLAsk = leafPipe('vs', 'vsL', {
       strip: true,
-      constants: { ROWS: 3, ...THIN_TREE },
+      constants: { ROWS: LIMB_ROWS, ...THIN_TREE },
     });
   const pLeafMAsk = leafPipe('vsN', 'vsNL', { constants: THIN_TREE }),
     pLeafMSAsk = leafPipe('vsN', 'vsNL', { constants: THIN_SHRUB });
@@ -782,7 +875,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pen.textBaseline = 'middle';
     pen.font = `600 ${row * 0.74}px Georgia, 'Times New Roman', serif`;
     LABELS.forEach((name, i) =>
-      pen.fillText(name, wide / 2, (i + 0.52) * row, wide * 0.96),
+      pen.fillText(
+        SHOWN[name] ?? name, // (world.js: what the ash forest calls it)
+        wide / 2,
+        (i + 0.52) * row,
+        wide * 0.96,
+      ),
     );
     Q.copyExternalImageToTexture(
       { source: sheet },
@@ -803,6 +901,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     ],
   });
   const pFallAsk = scenePipe(mSpr, 'vsFall', 'fsFall', [ibSnow], {
+    strip: true,
+  });
+  const pDriftAsk = scenePipe(mSpr, 'vsDrift', 'fsDrift', [ibDrift], {
     strip: true,
   });
   const pSolidShAsk = shadowPipe(mSolid, 'vs', [vbSolid, ibSolid]),
@@ -836,6 +937,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pBolt,
     pSign,
     pFall,
+    pDrift,
     pSolidSh,
     pTerrSh,
     pLeafSh,
@@ -861,6 +963,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     pBoltAsk,
     pSignAsk,
     pFallAsk,
+    pDriftAsk,
     pSolidShAsk,
     pTerrShAsk,
     pLeafShAsk,
@@ -1224,12 +1327,14 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     obst = Array.from({ length: OBN * OBN }, () => []),
     walled = Array.from({ length: OBN * OBN }, () => []);
   const cellOf = (v, o) => clamp(floor((v - o) / OBW), 0, OBN - 1);
-  for (let i = 0; i < Wd.blocks.length; i += 3)
-    obst[cellOf(Wd.blocks[i], OX) + OBN * cellOf(Wd.blocks[i + 1], OZ)].push(
-      Wd.blocks[i],
-      Wd.blocks[i + 1],
-      Wd.blocks[i + 2],
-    );
+  // obstTop: how many metres over the ground each disc of a cell stands, in the cell's order (Wd.blockTop, one to a
+  // disc of Wd.blocks): a sight line, or a bird's flight, passes over a log
+  const obstTop = Array.from({ length: OBN * OBN }, () => []);
+  for (let i = 0; i < Wd.blocks.length; i += 3) {
+    const c = cellOf(Wd.blocks[i], OX) + OBN * cellOf(Wd.blocks[i + 1], OZ);
+    obst[c].push(Wd.blocks[i], Wd.blocks[i + 1], Wd.blocks[i + 2]);
+    obstTop[c].push(Wd.blockTop[i / 3]);
+  }
   // The narrow crossings (world.js: a split log, poles side by side, stepping stones) are walked as lanes: x, z,
   // the way along, length, and room, how far the walker may stray from the middle line: what the crossing's
   // unseen stops (0.22 m beside it) leave a walker kept 0.3 m from them (shove), and 5 cm at least, where they
@@ -1481,8 +1586,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // (below High: the small rocks are 20 flat faces at every distance and the large rocks' near mesh is their middle
   // one, 80 flat faces: nothing swaps close by)
   const M_CHUNK = add(
-    meshChunk(3, HIGH ? 2 : 0),
-    meshChunk(11, HIGH ? 2 : 0),
+    meshChunk(3, HIGH ? 2 : 1),
+    meshChunk(11, HIGH ? 2 : 1),
     meshShroom(),
     ...[5, 17, 41].map((sd) => (HIGH ? meshChunk(sd, 3) : meshChunk(sd, 2, 1))),
     meshChunk(9, 1),
@@ -1505,13 +1610,23 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     meshStick(true),
     meshSlab(),
   );
-  const M_JAY = add(
-      meshJayNear(false),
-      meshJayNear(true),
-      meshRaven(false),
-      meshRaven(true),
-      meshPerchStick(),
-    );
+  // (the birds' meshes, each near and far, then the stick: the ash forest's three, birds.js meshBird, or the
+  // northern two. ausbirds.js KINDS and birds.js SPECIES count their slots along this list)
+  const M_JAY = ASH
+    ? add(
+        ...['kookaburra', 'cockatoo', 'lyrebird'].flatMap((name) => [
+          meshBird(name, false),
+          meshBird(name, true),
+        ]),
+        meshPerchStick(),
+      )
+    : add(
+        meshJayNear(false),
+        meshJayNear(true),
+        meshRaven(false),
+        meshRaven(true),
+        meshPerchStick(),
+      );
   // the boat by the pier and the lid that keeps the lake out of it (world.js): floated every frame
   const M_BOAT = add(Wd.boat.mesh, Wd.boat.lid);
   // who lives where along the loop: a home at a point of the trail, a range, how many, the species (birds.js)
@@ -1567,21 +1682,30 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       .forEach((path) => found.push(path[path.length >> 1]));
     return found.map((at) => home(at[0], at[1], 22, 1, JAY_SPECIES));
   };
-  // The birds (birds.js): JAYS Steller's jays at their homes along the paths (jayHomes) and the pair of ravens
-  const birds = makeBirds({
+  // The birds (birds.js): JAYS Steller's jays at their homes along the paths (jayHomes) and the pair of ravens.
+  // The ash forest has its own (ausbirds.js), which take what they need of the same and answer the same
+  const birds = (ASH ? makeAusBirds : makeBirds)({
+    trail: TRAIL,
+    roosts: Wd.spots.roost,
     ground,
     avoid: (x, z, pad) => {
       shove(x, z, pad);
       return [P2[0], P2[1]];
     },
-    standing: (x, z, pad) => {
+    // (up: how high over the ground the asker is, if it says: what stands no higher than that is not in its way)
+    standing: (x, z, pad, up = 0) => {
       const gx = cellOf(x, OX),
         gz = cellOf(z, OZ);
       for (let j = max(gz - 1, 0); j <= min(gz + 1, OBN - 1); j++)
         for (let i = max(gx - 1, 0); i <= min(gx + 1, OBN - 1); i++) {
-          const a = obst[i + OBN * j];
+          const a = obst[i + OBN * j],
+            top = obstTop[i + OBN * j];
           for (let k = 0; k < a.length; k += 3)
-            if (hypot(x - a[k], z - a[k + 1]) < a[k + 2] + pad) return true;
+            if (
+              top[k / 3] >= up &&
+              hypot(x - a[k], z - a[k + 1]) < a[k + 2] + pad
+            )
+              return true;
         }
       return false;
     },
@@ -1630,6 +1754,149 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     count: JAYS,
   });
   // ---------------------------------------------------------------- deer (deer.js)
+  // ---- bird spotting
+  // A bird of the forest's list (birds.species: the ash forest's) is spotted when it is held near the middle of the
+  // view, large enough in it to tell (the glass is for that) and in plain sight (birdShows), for SPOT_SECS. What has
+  // been spotted is kept on this device. spot: what the eye is on now, for the page to show (spotting.ts)
+  const SPOT_RING = 0.11, // of the frame's height: how far from its middle the bird may be
+    SPOT_SIZE = 0.035, // of the frame's height: how long the bird must show
+    SPOT_SECS = 0.9,
+    SPOT_FAR = 120, // metres from the eye: no bird is told from further
+    SPOT_FOG = 0.1; // what the fog must let through of a bird (fogAlong): of less, nothing can be told
+  const spotted = new Set();
+  try {
+    for (const id of JSON.parse(localStorage.forestSpotted || '[]'))
+      spotted.add(id);
+  } catch {
+    // storage blocked or its text broken: nothing spotted yet
+  }
+  const NO_SPOT = { species: '', status: 'none', progress: 0 };
+  // (spotOn: the species the eye is on, '' none: the clock is the species', so the eye may pass from one cockatoo
+  // of a flock to the next and go on telling)
+  let spot = NO_SPOT,
+    spotOn = '',
+    spotT = 0;
+  // Does an obstacle over 0.2 m across (as deerHidden counts them) stand in the line from a to b, as high as the
+  // line is there (obstTop)? Each 3 m reads the nine cells round it, as shove does: a disc is filed by its middle
+  const trunkBetween = (ax, ay, az, bx, by, bz) => {
+    const len = hypot(bx - ax, bz - az),
+      ux = (bx - ax) / (len || 1),
+      uz = (bz - az) / (len || 1);
+    for (let t = 0; t < len; t += 3) {
+      const gx = clamp(floor((ax + ux * t - OX) / OBW), 1, OBN - 2),
+        gz = clamp(floor((az + uz * t - OZ) / OBW), 1, OBN - 2);
+      for (let j = gz - 1; j <= gz + 1; j++)
+        for (let i = gx - 1; i <= gx + 1; i++) {
+          const a = obst[i + OBN * j],
+            top = obstTop[i + OBN * j];
+          for (let k = 0; k < a.length; k += 3) {
+            const r = (a[k + 2] - 0.15) / 1.25,
+              s = (a[k] - ax) * ux + (a[k + 1] - az) * uz;
+            if (r < 0.2 || s < 0.5 || s > len - 0.5) continue;
+            if (abs((a[k + 1] - az) * ux - (a[k] - ax) * uz) >= r * 0.85)
+              continue;
+            // (a log does not hide a bird in a crown)
+            if (
+              ay + ((by - ay) * s) / len <=
+              ground(a[k], a[k + 1]) + top[k / 3]
+            )
+              return true;
+          }
+        }
+    }
+    return false;
+  };
+  // Is a bird's middle in plain sight? Within SPOT_FAR, SPOT_FOG of it through the fog, no rising ground or thick
+  // crowns before it (veilFrom, to 3 m short: its own limb and crown do not count), no trunk, rock or log
+  const birdShows = (x, y, z) => {
+    const ex = x - F[CX],
+      ey = y - F[CY],
+      ez = z - F[CZ],
+      far = hypot(ex, ey, ez) || 1;
+    return (
+      far <= SPOT_FAR &&
+      fogAlong(far, ey / far) >= SPOT_FOG &&
+      (far <= 6 ||
+        veilFrom(
+          F[CX],
+          F[CY],
+          F[CZ],
+          ex / far,
+          ey / far,
+          ez / far,
+          VEILED,
+          far - 3,
+        ) <= VEILED) &&
+      !trunkBetween(F[CX], F[CY], F[CZ], x, y, z)
+    );
+  };
+  const spotStep = (dt) => {
+    // (a forest with no list, or its birds switched off: nothing to spot)
+    if (!birds.species || !birds.on()) {
+      spot = NO_SPOT;
+      return;
+    }
+    const all = birds.list(),
+      asp = W / H;
+    // The bird the eye is on: in the ring and in plain sight, one large enough to tell before one that is not,
+    // then the nearest the middle. A speck (under a quarter of SPOT_SIZE) is passed over: nothing is said of one
+    let best = -1,
+      bestR = 0,
+      bestTell = false,
+      at = null;
+    for (let i = 0; i < all.length; i++) {
+      const bird = all[i],
+        p = bird.at,
+        s = onScreen(p[0], p[1] + bird.len * 0.2, p[2]);
+      if (!s) continue;
+      const r = hypot((s[0] - 0.5) * asp, s[1] - 0.5);
+      if (r >= SPOT_RING) continue;
+      const size =
+          bird.len /
+          (2 * TANH * hypot(p[0] - F[CX], p[1] - F[CY], p[2] - F[CZ])),
+        tell = size >= SPOT_SIZE,
+        wins =
+          best < 0 || (tell && !bestTell) || (tell === bestTell && r < bestR);
+      // (the sight line last: it costs the most, and only a bird that would be the one needs it)
+      if (size < SPOT_SIZE / 4 || !wins) continue;
+      if (!birdShows(p[0], p[1] + bird.len * 0.5, p[2])) continue;
+      best = i;
+      bestR = r;
+      bestTell = tell;
+      at = s;
+    }
+    if (best < 0) {
+      spotOn = '';
+      spotT = 0;
+      spot = NO_SPOT;
+      return;
+    }
+    const bird = all[best],
+      known = spotted.has(bird.species);
+    if (spotOn !== bird.species) {
+      spotOn = bird.species;
+      spotT = 0;
+    }
+    if (!bestTell) {
+      // (too small to tell: nearer, or more of the glass)
+      spotT = 0;
+      spot = {
+        species: known ? bird.species : '',
+        status: 'far',
+        progress: 0,
+        at,
+      };
+    } else if (known)
+      spot = { species: bird.species, status: 'known', progress: 1, at };
+    else if ((spotT += dt) < SPOT_SECS)
+      spot = { species: '', status: 'seeing', progress: spotT / SPOT_SECS, at };
+    else {
+      spotted.add(bird.species);
+      keep('forestSpotted', JSON.stringify([...spotted]));
+      spot = { species: bird.species, status: 'new', progress: 1, at };
+      if (SOUND) soundSpot();
+    }
+  };
   // Is the line from a to b (an eye and a deer) hidden: by a trunk (every disc of the walker's obstacles over 0.2 m
   // across its true radius, obst padding them, between the ends), or by the forest it runs through (what Wd.occ
   // says each metre of it blocks, so that a third or less gets through)
@@ -1893,6 +2160,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     ibLowM = leafBuf(Wd.lowM),
     ibSmallL = leafBuf(Wd.smallL);
   const ibSnowB = buf(Wd.snow, BU.VERTEX);
+  const bDrift = buf(drift, BU.VERTEX | BU.COPY_DST);
+  let driftClock = 0;
   const vbSign = buf(Wd.labels, BU.VERTEX),
     nSign = Wd.labels.length / 8;
   const vbWater = buf(water.vb, BU.VERTEX),
@@ -1926,6 +2195,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       px[i * 4 + 3] = half16(Wd.foam[i]);
     }
     Q.writeTexture({ texture: tStream }, px, { bytesPerRow: SN * 8 }, [SN, SN]);
+    // (and how the water moves, now that every stone standing in it has been named: world.js)
+    Q.writeTexture({ texture: tFlow }, flow(), { bytesPerRow: FLOW_W * 8 }, [
+      FLOW_W,
+      FC * NCOURSE,
+    ]);
   }
 
   // ---------------------------------------------------------------- one-time bakes: foliage atlas, detail texture, shadow map
@@ -1976,6 +2250,82 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // first tile clears the layer and the rest draw over it; the layer's small levels follow, a submit of their own
   const TILE_ROWS = 16,
     TILE_COLS = 2;
+  // a small level drawn from the one above it
+  const mipPass = (e, dst, src) => {
+    const r = e.beginRenderPass({ colorAttachments: [colorAtt(dst, true)] });
+    r.setPipeline(pMip8);
+    r.setBindGroup(0, blitBG(src));
+    r.draw(3);
+    r.end();
+  };
+  // The ash forest's cut-outs (photo.js): the picture `name` and its outline, each decoded to w by h texels in a
+  // texture of its own, drawn as one into `target` by W_CUT's `entry`; `more` adds its small levels to the same
+  // piece of the load
+  const mCut = ASH ? mod(W_CUT, 'CUT') : null,
+    cutPipes = {};
+  const pictureTex = async (url, w, h) => {
+    const got = await fetch(url);
+    // (a preview server may answer for a missing file with its own page: that is no picture either. Only that is
+    // turned away: a phone's host may send a picture with no type named at all)
+    if (!got.ok || /^text\/html/.test(got.headers.get('content-type') || ''))
+      throw new Error(`The picture ${url} did not load`);
+    const picture = await createImageBitmap(await got.blob(), {
+      resizeWidth: w,
+      resizeHeight: h,
+      resizeQuality: 'high',
+      colorSpaceConversion: 'none',
+      premultiplyAlpha: 'none',
+    });
+    const t = device.createTexture({
+      size: [w, h],
+      format: 'rgba8unorm',
+      usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING | TU.COPY_DST,
+    });
+    Q.copyExternalImageToTexture({ source: picture }, { texture: t }, [w, h]);
+    picture.close();
+    return t;
+  };
+  const cutInto = async (name, entry, w, h, target, more) => {
+    cutPipes[entry] ||= (
+      await compiled([
+        rpipe({
+          layout: 'auto',
+          vertex: { module: mCut, entryPoint: 'vs' },
+          fragment: {
+            module: mCut,
+            entryPoint: entry,
+            targets: [{ format: 'rgba8unorm' }],
+          },
+        }),
+      ])
+    )[0];
+    const p = cutPipes[entry],
+      [tc, ta] = await Promise.all([
+        pictureTex(cutUrl(name, false), w, h),
+        pictureTex(cutUrl(name, true), w, h),
+      ]);
+    const e = device.createCommandEncoder();
+    const r = e.beginRenderPass({
+      colorAttachments: [colorAtt(target, false)],
+    });
+    r.setPipeline(p);
+    r.setBindGroup(
+      0,
+      device.createBindGroup({
+        layout: p.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: tc.createView() },
+          { binding: 1, resource: ta.createView() },
+        ],
+      }),
+    );
+    r.draw(3);
+    r.end();
+    more(e);
+    await bakePiece('photo', e);
+    tc.destroy();
+    ta.destroy();
+  };
   let atlasMs = 0;
   {
     const t0 = performance.now(),
@@ -2006,6 +2356,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     );
     for (let l = 0; l < 3; l++) {
       const p = layerPipes[l];
+      // (the ash forest: the sheet of photographed sprays goes over layer 0 once it is drawn and before its small
+      // levels, so layer 1's limb ends are made of the photographs)
+      if (ASH && l === 1)
+        await cutInto('sprays', 'fsSprays', ATLAS, ATLAS, view(0, 0), (e) => {
+          for (let i = 1; i < ATLAS_MIPS; i++)
+            mipPass(e, view(0, i), view(0, i - 1));
+        });
       // (layer 0 reads nothing: it gets the last layer, which is not being drawn)
       const below = tAtlas.createView({
         dimension: '2d',
@@ -2050,6 +2407,76 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     }
     atlasMs = performance.now() - t0;
   }
+  // The photographed surfaces: one picture at a time, decoded to the size this tier holds, copied into its layer
+  // and given its small levels, each a piece of its own (the RULE above)
+  if (ASH)
+    for (const [tex, relief] of [
+      [tPhoto, false],
+      [tRelief, true],
+    ])
+      for (let l = 0; l < LAYERS.length; l++) {
+        const got = await fetch(photoUrl(LAYERS[l], relief));
+        if (
+          !got.ok ||
+          /^text\/html/.test(got.headers.get('content-type') || '')
+        )
+          throw new Error(`The picture ${LAYERS[l]} did not load`);
+        const picture = await createImageBitmap(await got.blob(), {
+          resizeWidth: tex.width,
+          resizeHeight: tex.height,
+          resizeQuality: 'high',
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'none',
+        });
+        Q.copyExternalImageToTexture(
+          { source: picture },
+          { texture: tex, origin: [0, 0, l] },
+          [tex.width, tex.height],
+        );
+        picture.close();
+        const level = (mip) =>
+          tex.createView({
+            dimension: '2d',
+            baseArrayLayer: l,
+            arrayLayerCount: 1,
+            baseMipLevel: mip,
+            mipLevelCount: 1,
+          });
+        const e = device.createCommandEncoder();
+        for (let mip = 1; mip < tex.mipLevelCount; mip++) {
+          const r = e.beginRenderPass({
+            colorAttachments: [colorAtt(level(mip), true)],
+          });
+          r.setPipeline(pMip8);
+          r.setBindGroup(0, blitBG(level(mip - 1)));
+          r.draw(3);
+          r.end();
+        }
+        await bakePiece('photo', e);
+      }
+  // and the strips: each a layer of their texture, with its small levels
+  if (ASH)
+    for (let l = 0; l < STRIPS.length; l++) {
+      const level = (mip) =>
+        tCut.createView({
+          dimension: '2d',
+          baseArrayLayer: l,
+          arrayLayerCount: 1,
+          baseMipLevel: mip,
+          mipLevelCount: 1,
+        });
+      await cutInto(
+        STRIPS[l],
+        'fsStrip',
+        STRIP_PX,
+        STRIP_PX * 4,
+        level(0),
+        (e) => {
+          for (let mip = 1; mip < tCut.mipLevelCount; mip++)
+            mipPass(e, level(mip), level(mip - 1));
+        },
+      );
+    }
   {
     const m = mod(W_DETAIL, 'DETAIL'),
       [p] = await compiled([
@@ -2262,7 +2689,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     );
     ub.set([OX + W0 / 2, 1000, OZ + W0 / 2, F[TIME]], 32);
     ub.set([N, N, 1 / N, 1 / N], 52);
-    ub[58] = 1;
+    ub[58] = 1; // (mis.z: no glass)
     ub.set([1, 1, 4, 1], 100);
     const uboBake = device.createBuffer({
       size: 416,
@@ -2487,6 +2914,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     Wd.cm =
     Wd.wood =
     Wd.blocks =
+    Wd.blockTop =
     Wd.walls =
     T.vb =
     T.ib =
@@ -2558,7 +2986,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // tan of half the field of view: vertical TANH (set by resize) and the horizontal floor TANW for a tall screen
   const TANH0 = 0.6,
     TANW = 0.48;
+  // (TANHB: the view's own; zoomNow: how far the spotting glass has it drawn in, eased toward input.zoom)
   let TANH = TANH0,
+    TANHB = TANH0,
+    zoomNow = 1,
     W = 0,
     H = 0,
     DW = 0,
@@ -2577,7 +3008,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // smallest size as long, it is too slow, and this device runs the tier under from its next load on. A Medium start
   // that may be promoted (quality.js PROMOTABLE) is watched as long for room: holding the full render size (as much as
   // the screen has, to PIXMAX) with the GPU's time and this thread's both under half a frame's time for ROOM_FOR s in
-  // a row, it has room, and runs High from its next load on. decided: what came of either, for the budget view
+  // a row, it has room, and runs High from its next load on (a High start at a desk the same way, with more to
+  // spare: Ultra). decided: what came of either, for the budget view
   const JUDGE = 60,
     SLOW_SIZE = 0.7,
     SLOW_FOR = 5,
@@ -2605,7 +3037,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     DW = max(2, round(canvas.clientWidth * dpr));
     DH = max(2, round(canvas.clientHeight * dpr));
     // portrait keeps the horizontal view at least TANW wide; landscape keeps the original vertical TANH0
-    TANH = max(TANH0, (TANW * DH) / DW);
+    TANHB = max(TANH0, (TANW * DH) / DW);
+    TANH = TANHB / zoomNow;
     const s = min(1, sqrt(pix / (DW * DH)));
     const w = max(2, round(DW * s) & ~1),
       h = max(2, round(DH * s) & ~1);
@@ -2814,6 +3247,15 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   const fogV = (d) => exp(-((hazeNow() * d) ** (1.7 - 0.4 * F[FOGK])));
   // and closed (hazeT: by the ray's length, from LOD.close[0] to [1])
   const fogT = (d) => fogV(d) * (1 - sstep(LOD.close[0], LOD.close[1], d));
+  // and along a ray that climbs ry a metre, the fog thinning upward by hazeT's own .03 (for birdShows: hazeT
+  // whole, but not fogParts' ground mist or thick fog's patches)
+  const fogAlong = (d, ry) => {
+    const k = 0.03 * ry;
+    return (
+      fogV(abs(k) < 1e-4 ? d : (1 - exp(-k * d)) / k) *
+      (1 - sstep(LOD.close[0], LOD.close[1], d))
+    );
+  };
   const fogD = (v) => (-Math.log(v)) ** (1 / (1.7 - 0.4 * F[FOGK])) / hazeNow();
   // the same on a clear day (its haze: FOG and MIST's overcast), for the thinning that keeps to it
   const clearD = (v) => (-Math.log(v)) ** (1 / 1.7) / (FOG + 0.006 * MIST);
@@ -2918,7 +3360,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     [pLeafMS, ibShrub, Wd.shrub, 2.5, 'near', 0, NEAR_D],
     [pLeafMS, ibShrub, Wd.shrub, 2.5, 12, NEAR_D, 'shrubF'],
     [pLeafMS, ibShrubF, Wd.shrubF, 2.5, 12, 'shrubF', 'shrub'],
-    [pLeafL, ibLimb, Wd.limb, REACH, 6, 0, 'limb', visNear],
+    [pLeafL, ibLimb, Wd.limb, REACH, LIMB_ROWS * 2, 0, 'limb', visNear],
     [pLeafS, ibSmall, Wd.small, 2.5, 6, 0, 'smallF'],
     [pLeafS, ibSmallF, Wd.smallF, 2.5, 6, 'smallF', 'smallL'],
     [pLeafS, ibSmallL, Wd.smallL, 2.5, 6, 'smallL', 'plant'],
@@ -3313,8 +3755,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     m[46] = fz;
     m[47] = NEAR;
     // The weather (struct G): sun.w how overcast (the clouds come before the rain), mis the old rule's exposure (the
-    // eye opens up under cloud, but a storm stays dark; W_POST stops it down for highlights), shafts, (free),
-    // debug.sprigs; wx wetness, wind, rain falling, haze per metre
+    // eye opens up under cloud, but a storm stays dark; W_POST stops it down for highlights), shafts, the glass's
+    // zoom, debug.sprigs; wx wetness, wind, rain falling, haze per metre
     // (thick fog closes the view in at about 30 m)
     const rain = F[RAIN],
       fogK = F[FOGK],
@@ -3329,7 +3771,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
           (F[ADAPT] || adaptTo());
     // (a tree shown alone and shaded: no shafts, the opening view's exposure, held)
     m[57] = ISO[3] === 2 ? 0 : RAYS;
-    m[58] = 0; // (free)
+    m[58] = zoomNow; // (W_SPR: rain, drips and the rain's veil keep their size on the screen through the glass)
     m[59] = sprigsMode;
     m[60] = F[WET];
     m[61] = windNow();
@@ -3370,7 +3812,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     m[100] = kn.l / 100;
     m[101] = kn.p / 100;
     m[102] = kn.s;
-    m[103] = LOW ? 0 : kn.w; // (nothing sways at Low: W_LEAF_LOW)
+    m[103] = LOW ? 0 : kn.w; // (nothing sways at Low: W_LEAF_LOW; walkerNow tells the birds the same)
     meterNew = false;
     Q.writeBuffer(ubo, 0, UB);
     WT[0] = F[TIME];
@@ -3465,6 +3907,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       r.drawIndexed(nWater);
       drawBy[6] += 3;
       triBy[6] += 2 + nWater / 3;
+      // what floats on it (drift.js), over it: leaves and bark carried by its flow
+      r.setPipeline(pDrift);
+      r.setVertexBuffer(0, bDrift);
+      r.draw(4, NDRIFT);
+      drawBy[6]++;
+      triBy[6] += NDRIFT * 2;
     };
 
     r.setBindGroup(0, bg0);
@@ -3615,11 +4063,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     // sticks under those that sit on a dead branch, after them in the same buffer
     let nBirds = 0;
     birdTris = 0;
-    for (let slot = 0; slot < 4; slot++) nBirds += birds.counts[slot];
+    const SL = birds.slots; // (so many meshes; then the blots' count, then the sticks')
+    for (let slot = 0; slot < SL; slot++) nBirds += birds.counts[slot];
     if (nBirds && !alone && animals) {
       r.setVertexBuffer(1, ibBird);
       r.setPipeline(pJay);
-      for (let slot = 0, first = 0; slot < 4; first += birds.counts[slot++]) {
+      for (let slot = 0, first = 0; slot < SL; first += birds.counts[slot++]) {
         const mesh = meshes[M_JAY + slot],
           count = birds.counts[slot];
         if (!count) continue;
@@ -3628,17 +4077,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         triBy[7] += (mesh.ib.length / 3) * count;
         birdTris += (mesh.ib.length / 3) * count;
       }
-      if (birds.counts[5]) {
-        const stick = meshes[M_JAY + 4];
+      if (birds.counts[SL + 1]) {
+        const stick = meshes[M_JAY + SL];
         r.drawIndexed(
           stick.ib.length,
-          birds.counts[5],
+          birds.counts[SL + 1],
           stick.i0,
           stick.v0,
           nBirds,
         );
         drawBy[7]++;
-        birdTris += (stick.ib.length / 3) * birds.counts[5];
+        birdTris += (stick.ib.length / 3) * birds.counts[SL + 1];
       }
     }
     // leaves: fewer rows per blade with distance, then thinned-out sets
@@ -3665,10 +4114,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       tierTris[i] = triBy[cat] - before;
     }
     // a dark blot under each bird on the ground
-    if (birds.counts[4] && !alone && animals) {
+    if (birds.counts[birds.slots] && !alone && animals) {
       r.setPipeline(pBlot);
       r.setVertexBuffer(0, vbBlot);
-      r.draw(4, birds.counts[4]);
+      r.draw(4, birds.counts[birds.slots]);
       drawBy[7]++;
     }
     // (deer's blots: three under each)
@@ -4283,6 +4732,15 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     still: stoodStill,
     rain: F[RAIN],
     fog: F[FOGK],
+    zoom: zoomNow,
+    // (for a bird on a fork to ride its gum, ausbirds.js: the clock, the wind and the sway's share exactly as the
+    // frame gives them to W_SOLID's sway(): G.cam.w, G.wx.y, G.kn.w, nothing at Low)
+    time: F[TIME],
+    wind: windNow(),
+    sway: LOW ? 0 : kn.w,
+    // (thunder has just rolled: the 20 s audio.js thunder() keeps the birds quiet for (its `quiet`), counted from
+    // when the clap arrives. ausbirds.js makes no call in it, so no bird is seen to sing in silence)
+    hush: F[LD] > 0 && F[TIME] < F[LT] + F[LD] / 343 + 20,
   });
   // One step of the walk by (dx, dz): it slides along what stops it, and goes round trunks, rocks, logs and rails
   function walk(dx, dz) {
@@ -4583,8 +5041,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       if (judged < JUDGE) {
         const span = dynT / 1000,
           over = g ? g > 0.816 * slot : a > 1.056 * slot,
-          room = g && g < slot / 2 && dynC / dynN < slot / 2,
-          down = HIGH ? 'Medium' : 'Low';
+          // (room for the tier above: half the frame's time to spare; for Ultra, which draws twice the trees, more)
+          room = g && g < slot * (HIGH ? 0.36 : 0.5) && dynC / dynN < slot / 2,
+          down = ULTRA ? 'High' : HIGH ? 'Medium' : 'Low',
+          up = HIGH ? 'Ultra' : 'High';
         judged += span;
         smallFor = W * H < SLOW_SIZE * min(PIX0, DW * DH) ? smallFor + span : 0;
         starvedFor = over && pix <= pixMin ? starvedFor + span : 0;
@@ -4594,9 +5054,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
           judged = JUDGE;
           decided = `demoted: too slow here, ${down} from the next start`;
         } else if (roomFor >= ROOM_FOR) {
-          promote();
+          promote(up);
           judged = JUDGE;
-          decided = 'promoted: Medium had room, High from the next start';
+          decided = `promoted: ${LEVEL} had room, ${up} from the next start`;
         } else if (judged >= JUDGE) decided = `judged: ${LEVEL} kept`;
         else
           decided = `judging ${LEVEL}: ${judged.toFixed(0)} of ${JUDGE} s${PROMOTABLE ? `, room ${roomFor.toFixed(0)} of ${ROOM_FOR} s` : ''}`;
@@ -4643,8 +5103,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     if (!clockHeld) F[TIME] += dt;
     {
       // drag to look: screen pixels in radians (a short side's drag turns ~140°), through two cascaded low-pass stages
+      // (the glass: the view narrows by the zoom, and a drag turns the eye that much less)
+      zoomNow += (clamp(input.zoom || 1, 1, 12) - zoomNow) * (1 - exp(-dt * 9));
+      TANH = TANHB / zoomNow;
       const kq = 1 - exp(-dt * 30),
-        ls = 2.42 / min(innerWidth, innerHeight);
+        ls = 2.42 / min(innerWidth, innerHeight) / zoomNow;
       lkx += meas ? 0 : input.lookX * ls;
       lky += meas ? 0 : input.lookY * ls;
       input.lookX = input.lookY = 0;
@@ -4658,7 +5121,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         dpt = l2y * kq;
       l2x -= dyw;
       l2y -= dpt;
-      const yaw = F[YAW] + dyw + (meas ? 0 : input.turn) * 1.6 * dt; // (a key turns the view a quarter turn a second)
+      // (a key turns the view a quarter turn a second; less by the glass, as a drag does)
+      const yaw = F[YAW] + dyw + ((meas ? 0 : input.turn) * 1.6 * dt) / zoomNow;
       let pitch = F[PIT] - dpt;
       pitch = pitch < -1.3 ? -1.3 : pitch > 1.3 ? 1.3 : pitch;
       // The walk, eased in and out: forward the way the walker faces while the button is held. A keyboard (keys.ts)
@@ -4773,12 +5237,20 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       birdClock = F[TIME];
       Q.writeBuffer(ibBird, 0, birds.data);
       Q.writeBuffer(vbBlot, 0, birds.blots);
+      spotStep(dt);
       // deer (deer.js), by the scene's clock like the birds
       deer.update(max(F[TIME] - deerClock, 0), walker, {
         rain: F[RAIN],
         storm: F[STORM],
       });
       deerClock = F[TIME];
+      // what floats down the streams, by the scene's clock too
+      Q.writeBuffer(
+        bDrift,
+        0,
+        stepDrift(max(F[TIME] - driftClock, 0), walker.x, walker.z),
+      );
+      driftClock = F[TIME];
       Q.writeBuffer(ibDeer, 0, deer.data);
       Q.writeBuffer(vbDeerBlot, 0, deer.blots);
     }
@@ -4947,26 +5419,33 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     knob: (key, value) => setKnob(key, value),
     tryCode,
     walker: () => [F[CX], F[CZ]],
+    // bird spotting: the forest's list (none: an empty one), what has been spotted, what the eye is on now
+    spotting: {
+      species: () => birds.species || [],
+      spotted: () => [...spotted],
+      state: () => spot,
+      zoom: () => zoomNow,
+      reset() {
+        spotted.clear();
+        keep('forestSpotted', '[]');
+      },
+    },
     debug: {
       view,
       look: lookAt,
       stand,
       trail: onTrail,
-      near: (kind, x, z) => {
+      // (nth: 0 the nearest, 1 the next, and so on)
+      near: (kind, x, z, nth = 0) => {
         const list =
           kind === 'trunk'
             ? Wd.trees.map((t) => [t.x, t.y, t.z, t.r])
             : Wd.spots[kind];
-        let best = null,
-          bd = 1e9;
-        for (const p of list) {
-          const d = hypot(p[0] - x, p[2] - z);
-          if (d < bd) {
-            bd = d;
-            best = p;
-          }
-        }
-        return best;
+        return (
+          [...list].sort(
+            (p, q) => hypot(p[0] - x, p[2] - z) - hypot(q[0] - x, q[2] - z),
+          )[nth] || null
+        );
       },
       bridges: () => Wd.bridges,
       crossings: () => Wd.crossings,
@@ -4986,6 +5465,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       birdsHeed: (on) => birds.heed(on),
       perches: () => birds.perches(),
       bird: (k, pose, s, x, z, yaw) => birds.hold(k, pose, s, x, z, yaw),
+      // (the spotting glass, as the page's button sets it)
+      zoom: (to) => {
+        if (to !== undefined) input.zoom = to;
+        return zoomNow;
+      },
       birdDo: (k, what) => birds.act(k, what, walkerNow()),
       tiers: () =>
         Array.from(tierTris.slice(0, LEAVES.length), (n) => (n / 1e3) | 0),

@@ -1,0 +1,238 @@
+{
+  "id": "white-throated-treecreeper",
+  "name": "White-throated Treecreeper",
+  "scientific": "Cormobates leucophaea",
+  "lengthCm": 15,
+  "level": 2,
+  "where": "Hopping up the trunks of the big gums",
+  "form": "adult female: pairs hold a territory all year so both sexes are met equally, and her small orange cheek spot is the one touch of colour on a bark-coloured bird (the male is the same without it).",
+  "build": "songbird",
+  "measure": {
+    "tail": 0.98,
+    "bill": 1.6,
+    "billDrop": 0.2,
+    "head": 1.0,
+    "girth": 1.1,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#4a4640",
+    "face": "#4a4640",
+    "throat": "#f2f0ea",
+    "breast": "#f2f0ea",
+    "belly": "#5a5446",
+    "back": "#4f4a40",
+    "rump": "#5c5850",
+    "wingCoverts": "#453f36",
+    "flight": "#3e3830",
+    "tail": "#5c5850",
+    "tailTip": "#5c5850",
+    "bill": "#141414",
+    "legs": "#141414",
+    "iris": "#1f1b18",
+    "mask": null,
+    "brow": null,
+    "cheek": {
+      "colour": "#d9772b",
+      "size": 0.25
+    },
+    "hood": 0.4,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#d9a860",
+      "strength": 0.4
+    },
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "streaks",
+      "colour": "#f0eee6",
+      "strength": 0.8
+    },
+    "backMarks": null,
+    "tailBars": {
+      "count": 1,
+      "colour": "#2a2724"
+    },
+    "tailTipShare": 0,
+    "gloss": 0.05,
+    "notes": "The upper breast is plain white; the streaks begin on the lower breast and are strongest on the flanks, each white streak edged with black (#1e1c1a). The under-tail is barred black and white, the upper tail's one blackish band sits near its end, and the buff wing bar shows best in flight."
+  },
+  "behaviour": {
+    "guild": "creeper",
+    "layer": "trunk",
+    "zone": "tall-forest",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 4,
+    "flushDistanceM": 5,
+    "perchSeconds": [
+      0.5,
+      2.5
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 12,
+    "flight": "flap-glide",
+    "tail": "held clear of the bark, not a prop",
+    "moves": "Lands low on a trunk and hops upward in jerks, often spiralling round it, stopping to probe the bark for ants. Once well up the trunk or out on a main limb it lets go and makes a short downward glide to the base of the next tree, then climbs again. Alone or in pairs, and rarely on the ground."
+  },
+  "voice": {
+    "phonetic": "pip-pip-pip-pip-pip... (a long run of loud, evenly spaced piping)",
+    "bandKHz": [
+      3.7,
+      4.0
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.27,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.54,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.81,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.08,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.35,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.62,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.89,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 2.16,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 2.43,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 2.7,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 2.97,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 3.24,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 3.51,
+        "lengthS": 0.14,
+        "f0KHz": 4.0,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.9
+      }
+    ],
+    "repeatEveryS": [
+      15,
+      40
+    ],
+    "carriesM": 120,
+    "xenoCanto": [
+      "XC1072325",
+      "XC1173875"
+    ]
+  },
+  "uncertain": [
+    "form: either sex would serve; the female is chosen for her cheek spot, so set paint.cheek to null for a male",
+    "measure.tail: from the sheet's 35 to 40%, taken as 37.5%, an estimate; the formula takes no account of the bill, which here adds about 5% to the length, so the share drawn is nearer 36%",
+    "measure.bill, measure.billDrop: the bill at 0.75 of the head, 'slender, slightly downcurved', is unchecked",
+    "measure.girth: the sheet gives no weight or build; a stocky bird by field knowledge",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: 'dark' with no hex; the crown's is used",
+    "paint.rump: grey-brown is unchecked, hex mine",
+    "paint.wingCoverts, paint.flight: 'dark brown' with no hex",
+    "paint.tail, paint.tailBars: the grey-brown upper tail and its blackish band near the end are unchecked, and both hexes are mine; the band is given as one tail bar (as on the thornbills and the scrubwren), and it belongs near the end of the tail, not half way along",
+    "paint.tailTip, paint.tailTipShare: the sheet names no tip colour, so the tip is the tail's own; the under-tail's black and white barring is left to notes",
+    "paint.bill, paint.legs: black in the sheet, no hex",
+    "paint.iris: 'dark' is unchecked, hex mine",
+    "paint.belly, paint.breastMarks: the belly row's three hexes are read in the order of its words (white streak, black edge, olive-brown ground); the black edging is left to notes",
+    "paint.wingBar: the sheet says the bar shows in flight; its strength on the folded wing is a guess",
+    "paint.cheek.size, paint.hood, paint.gloss: judgements",
+    "behaviour.groupSize: 'alone or in pairs' is unchecked",
+    "behaviour.zone: the sheet names a layer (trunks and main limbs), not a part of the loop; tall-forest chosen for the big trunks",
+    "behaviour.population: derived from section 5's estimate, not a count",
+    "behaviour.flushDistanceM: 'about 5 m' is an estimate",
+    "behaviour.perchSeconds: the pause between upward hops, not in the sheet; how long it spends on one trunk is not there either",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "behaviour.flight: flap-glide stands for the 'short downward glide'; the flapping part is field knowledge",
+    "behaviour.tail: not in the sheet; field knowledge that Australian treecreepers, unlike northern ones, do not prop themselves on the tail",
+    "voice.phonetic: unchecked",
+    "voice.notes: the piping is from one of the two recordings, good to 10 to 15%; the 14 notes are 3.7 s of a run of 30 to 40 notes (10 s or more), so about three phrases end to end make a full run; the harmonics at 8 and 12 kHz and the separate 2 s trill at 2.2 to 3.0 kHz are left out; gain was not measured",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet"
+  ]
+}

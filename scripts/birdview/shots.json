@@ -1,0 +1,14 @@
+[
+ {"bird":"kookaburra","pitch":0.75,"stick":true,"toes":1,"cam":[80,6,2.6],"aim":[0,0.42]},
+ {"bird":"kookaburra","pitch":0.75,"stick":true,"toes":1,"cam":[25,6,2.6],"aim":[0,0.42],"head":0.5},
+ {"bird":"kookaburra","pitch":0.75,"stick":true,"toes":1,"cam":[150,12,2.6],"aim":[0,0.42]},
+ {"bird":"kookaburra","air":1,"spread":1,"phase":1.2,"fan":0.5,"cam":[60,35,3.4],"aim":[0,0.2]},
+ {"bird":"cockatoo","pitch":0.9,"stick":true,"toes":1,"cam":[80,6,2.6],"aim":[0,0.45]},
+ {"bird":"cockatoo","pitch":0.9,"stick":true,"toes":1,"crest":1,"cam":[40,6,2.6],"aim":[0,0.5],"head":0.4},
+ {"bird":"cockatoo","pitch":0.9,"stick":true,"toes":1,"crest":0.5,"cam":[150,12,2.6],"aim":[0,0.45]},
+ {"bird":"cockatoo","air":1,"spread":1,"phase":0.6,"fan":0.6,"cam":[50,-30,4],"aim":[0,0.2]},
+ {"bird":"lyrebird","pitch":0.1,"cam":[90,6,4.6],"aim":[-0.55,0.4]},
+ {"bird":"lyrebird","pitch":0.1,"cam":[40,10,4.4],"aim":[-0.3,0.4]},
+ {"bird":"lyrebird","pitch":0.15,"crest":1,"fan":1,"cam":[70,8,4.4],"aim":[0.1,0.7]},
+ {"bird":"lyrebird","pitch":0.15,"crest":1,"fan":1,"cam":[10,12,4.4],"aim":[0.1,0.7]}
+]

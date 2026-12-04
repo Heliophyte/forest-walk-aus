@@ -1,0 +1,117 @@
+<!doctype html><meta charset="utf-8"><title>T0: a photograph on its own inflated outline</title>
+<body style="margin:0;background:transparent">
+<script type="module">
+// Proof step 0b's renderer: one cut-out photograph (a square cell, ?sheet=/scratch/name.png, straight alpha) blown
+// up into a shape by src/scene/plates.js inflate() and drawn with that one picture laid over it from its own side:
+// the ceiling for a photo skin, since the outline is the photograph's. Mips, 4 samples with coverage from the
+// matte (?aa=4) or one sample and an alpha test (?aa=1, a Medium phone). The picture is read back, not shown:
+// window.result = { w, h, b64 } of premultiplied RGBA.
+const { inflate, PLATE_WGSL, CELL_SPAN, CELL_MID } = await import('/src/scene/plates.js');
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? +q.get(k) : d);
+const N = num('size', 200), yaw = num('yaw', 90) * Math.PI / 180, up = num('up', 0) * Math.PI / 180, half = num('half', CELL_SPAN / 2);
+const aim = [0, num('ay', CELL_MID), num('az', 0)], light = num('light', 0.3), AA = num('aa', 4), grid = num('grid', 224);
+const fail = (why) => { window.result = { error: why }; throw new Error(why); };
+const dev = await (await navigator.gpu.requestAdapter()).requestDevice();
+const pic = await createImageBitmap(await (await fetch(q.get('sheet'))).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+if (pic.width !== pic.height) fail('the sheet must be one square cell');
+const W = pic.width, oc = new OffscreenCanvas(W, W), c2 = oc.getContext('2d', { willReadFrequently: true });
+c2.drawImage(pic, 0, 0);
+const px = c2.getImageData(0, 0, W, W).data;
+// (the shape reaches out to the matte's faintest edge, so the soft outline is the picture's, not the mesh's)
+const alpha = new Uint8Array(W * W); for (let k = 0; k < W * W; k++) alpha[k] = px[k * 4 + 3] > 10 ? 255 : 0;
+const mesh = inflate({ alpha, w: W, h: W, front: null, grid });
+if (!mesh.nv) fail('no shape: the cell covers nothing');
+// mips on the CPU, in linear light, colour weighted by coverage so the cut-out's surround never bleeds in
+const toLin = new Float32Array(256).map((_, v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const toS = (l) => { const c = l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055; return Math.max(0, Math.min(255, Math.round(c * 255))); };
+let lv = { w: W, d: new Float32Array(W * W * 4) };
+for (let k = 0; k < W * W; k++) { const a = px[k * 4 + 3] / 255; lv.d[k * 4] = toLin[px[k * 4]] * a; lv.d[k * 4 + 1] = toLin[px[k * 4 + 1]] * a; lv.d[k * 4 + 2] = toLin[px[k * 4 + 2]] * a; lv.d[k * 4 + 3] = a; }
+const levels = Math.floor(Math.log2(W)) + 1;
+const tex = dev.createTexture({ size: [W, W], format: 'rgba8unorm-srgb', mipLevelCount: levels, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+for (let m = 0; m < levels; m++) {
+  const w = lv.w, out = new Uint8Array(w * w * 4);
+  for (let k = 0; k < w * w; k++) {
+    const a = lv.d[k * 4 + 3], s = a > 1e-4 ? 1 / a : 0;
+    // (where nothing is covered the colour is its covered neighbours', filled in below, so a filter finds no black)
+    out[k * 4] = toS(lv.d[k * 4] * s); out[k * 4 + 1] = toS(lv.d[k * 4 + 1] * s); out[k * 4 + 2] = toS(lv.d[k * 4 + 2] * s); out[k * 4 + 3] = Math.round(a * 255);
+  }
+  // bleed: an uncovered texel takes the mean of its covered neighbours, a few rounds outward
+  const has = new Uint8Array(w * w); for (let k = 0; k < w * w; k++) has[k] = lv.d[k * 4 + 3] > 0.02 ? 1 : 0;
+  for (let round = 0; round < 8; round++) {
+    const add = [];
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const k = x + y * w; if (has[k]) continue; let r = 0, g = 0, b = 0, n = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= w) continue; const j = X + Y * w; if (!has[j]) continue; r += out[j * 4]; g += out[j * 4 + 1]; b += out[j * 4 + 2]; n++; }
+      if (n) add.push(k, r / n, g / n, b / n); }
+    for (let i = 0; i < add.length; i += 4) { out[add[i] * 4] = add[i + 1]; out[add[i] * 4 + 1] = add[i + 2]; out[add[i] * 4 + 2] = add[i + 3]; has[add[i]] = 1; }
+    if (!add.length) break;
+  }
+  dev.queue.writeTexture({ texture: tex, mipLevel: m }, out, { bytesPerRow: w * 4 }, [w, w]);
+  if (w === 1) break;
+  const h2 = w >> 1, nd = new Float32Array(h2 * h2 * 4);
+  for (let y = 0; y < h2; y++) for (let x = 0; x < h2; x++) for (let c = 0; c < 4; c++)
+    nd[(x + y * h2) * 4 + c] = (lv.d[(2 * x + 2 * y * w) * 4 + c] + lv.d[(2 * x + 1 + 2 * y * w) * 4 + c] + lv.d[(2 * x + (2 * y + 1) * w) * 4 + c] + lv.d[(2 * x + 1 + (2 * y + 1) * w) * 4 + c]) / 4;
+  lv = { w: h2, d: nd };
+}
+const code = /*wgsl*/ `
+struct G { vp: mat4x4f, cam: vec4f, k: vec4f };
+@group(0) @binding(0) var<uniform> g: G;
+@group(0) @binding(1) var sP: sampler;
+@group(0) @binding(2) var tP: texture_2d<f32>;
+fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+${PLATE_WGSL}
+struct VI { @location(0) p: vec3f, @location(1) n: vec4f };
+struct VO { @builtin(position) cp: vec4f, @location(0) op: vec3f, @location(1) bn: vec3f };
+struct FO { @location(0) c: vec4f, @builtin(sample_mask) m: u32 };
+@vertex fn vs(i: VI) -> VO { var o: VO; o.cp = g.vp * vec4f(i.p, 1.); o.op = i.p; o.bn = i.n.xyz; return o; }
+fn enc(l: vec3f) -> vec3f { return mix(l * 12.92, 1.055 * pow(max(l, vec3f(0.)), vec3f(1. / 2.4)) - .055, step(vec3f(.0031308), l)); }
+@fragment fn fs(i: VO) -> FO {
+  let fp = i.cp;
+  let c = textureSample(tP, sP, clamp(plateUV(0, i.op), vec2f(.002), vec2f(.998)));
+  var o: FO; let n = normalize(i.bn);
+  // (a photograph is lit already: a little more from above only, so the shape reads as it turns)
+  o.c = vec4f(enc(c.rgb * mix(1., .72 + .38 * (n.y * .5 + .5), g.k.w)), 1.);
+  if (g.k.x < 1.5) { if (c.a < .5) { discard; } o.m = 0xfu; return o; }
+  // coverage from the matte: so many of the four samples, the order turned from pixel to pixel
+  let cnt = u32(clamp(c.a * 4. + .5, 0., 4.)); let r = (u32(fp.x) + 2u * u32(fp.y)) & 3u;
+  let full = (1u << cnt) - 1u; o.m = ((full << r) | (full >> (4u - r))) & 0xfu;
+  if (cnt == 0u) { discard; }
+  return o;
+}`;
+const mod = dev.createShaderModule({ code });
+const errs = (await mod.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => `${m.lineNum}:${m.linePos} ${m.message}\n   ${code.split('\n')[m.lineNum - 1]?.slice(0, 200)}`);
+if (errs.length) fail(errs.join('\n'));
+const fmt = 'rgba8unorm';
+const pipe = dev.createRenderPipeline({ layout: 'auto',
+  vertex: { module: mod, entryPoint: 'vs', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] }] },
+  fragment: { module: mod, entryPoint: 'fs', targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: AA } });
+const vb = dev.createBuffer({ size: mesh.vb.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(vb, 0, mesh.vb);
+const ib = dev.createBuffer({ size: mesh.ib.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(ib, 0, mesh.ib);
+const samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: num('aniso', 4) });
+const ortho = (h, asp, n, f) => [1 / (h * asp), 0, 0, 0, 0, 1 / h, 0, 0, 0, 0, 1 / (n - f), 0, 0, 0, n / (n - f), 1];
+const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const zl = Math.hypot(...z); z = z.map((v) => v / zl);
+  let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]; };
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const dist = 6, eye = [aim[0] + Math.sin(yaw) * Math.cos(up) * dist, aim[1] + Math.sin(up) * dist, aim[2] + Math.cos(yaw) * Math.cos(up) * dist];
+const ub = dev.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+dev.queue.writeBuffer(ub, 0, new Float32Array([...mul(ortho(half, 1, 0.02, 50), look(eye, aim)), ...eye, 0, AA, 0, 0, light]));
+const target = dev.createTexture({ size: [N, N], format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+const depth = dev.createTexture({ size: [N, N], format: 'depth24plus', sampleCount: AA, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+const msaa = AA > 1 ? dev.createTexture({ size: [N, N], format: fmt, sampleCount: AA, usage: GPUTextureUsage.RENDER_ATTACHMENT }) : null;
+const enc = dev.createCommandEncoder();
+const pass = enc.beginRenderPass({ colorAttachments: [msaa
+    ? { view: msaa.createView(), resolveTarget: target.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'discard' }
+    : { view: target.createView(), clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }],
+  depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+pass.setPipeline(pipe); pass.setVertexBuffer(0, vb); pass.setIndexBuffer(ib, 'uint32');
+pass.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }, { binding: 1, resource: samp }, { binding: 2, resource: tex.createView() }] }));
+pass.drawIndexed(mesh.ib.length); pass.end();
+const row = Math.ceil(N * 4 / 256) * 256, buf = dev.createBuffer({ size: row * N, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+enc.copyTextureToBuffer({ texture: target }, { buffer: buf, bytesPerRow: row }, [N, N]);
+dev.queue.submit([enc.finish()]); await buf.mapAsync(GPUMapMode.READ);
+const got = new Uint8Array(buf.getMappedRange()), flat = new Uint8Array(N * N * 4);
+for (let y = 0; y < N; y++) flat.set(got.subarray(y * row, y * row + N * 4), y * N * 4);
+let s = ''; for (let k = 0; k < flat.length; k += 0x8000) s += String.fromCharCode(...flat.subarray(k, k + 0x8000));
+window.result = { w: N, h: N, b64: btoa(s), mesh: `${mesh.nv} corners, ${mesh.ib.length / 3} triangles` };
+</script>

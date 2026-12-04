@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><title>plate birds</title>
+<body style="margin:0;background:#222"><canvas id="c" style="display:block"></canvas>
+<script type="module">
+// The plate viewer: a sheet of plates (side, front, back, top in a row: ?sheet=/scratch/name.png) blown up into a
+// shape by src/scene/plates.js and drawn with its PLATE_WGSL from the directions in ?shots (cam: degrees round it
+// (90: its side), degrees up, lengths off; turn: the head's, radians; neck and head: [y, z] of each, in units).
+const { inflate, PLATE_WGSL, CELL_SPAN } = await import('/src/scene/plates.js');
+const q = new URLSearchParams(location.search);
+const shots = JSON.parse(q.get('shots') || '[]'), cols = +(q.get('cols') || 4), cell = (q.get('cell') || '420x420').split('x').map(Number);
+const NC = +(q.get('cells') || 4), grid = +(q.get('grid') || 96);
+const cv = document.getElementById('c'); cv.width = cols * cell[0]; cv.height = Math.ceil(shots.length / cols) * cell[1];
+const dev = await (await navigator.gpu.requestAdapter()).requestDevice(), ctx = cv.getContext('webgpu'), fmt = 'rgba8unorm';
+ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+const blob = await (await fetch(q.get('sheet'))).blob();
+const pic = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+// (a problem is said where shoot.cjs reads it, not left as a blank picture)
+const fail = (why) => { document.body.dataset.errors = why; document.body.dataset.state = 'error'; throw new Error(why); };
+// (inflate reads each cell as whole bytes: a cell a fraction of a pixel wide gives no shape at all)
+if (pic.width % NC) fail(`the sheet is ${pic.width} px wide, which is not ${NC} cells of whole pixels`);
+const cw = pic.width / NC, ch = pic.height;
+const oc = new OffscreenCanvas(pic.width, pic.height), c2 = oc.getContext('2d', { willReadFrequently: true });
+c2.drawImage(pic, 0, 0);
+const px = c2.getImageData(0, 0, pic.width, pic.height).data;
+const alphaOf = (k) => { const a = new Uint8Array(cw * ch); for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) a[x + y * cw] = px[(k * cw + x + y * pic.width) * 4 + 3]; return a; };
+const first = shots[0] || {};
+const t0 = performance.now();
+const mesh = inflate({ alpha: alphaOf(0), w: cw, h: ch, front: q.get('nofront') ? null : alphaOf(1), grid, neck: first.neck, head: first.head });
+if (!mesh.nv) fail('no shape: the side plate (the first cell of the sheet) covers nothing');
+document.body.dataset.mesh = `${mesh.nv} corners, ${mesh.ib.length / 3} triangles, ${(performance.now() - t0).toFixed(0)} ms`;
+const tex = dev.createTexture({ size: [pic.width, pic.height], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+dev.queue.copyExternalImageToTexture({ source: pic }, { texture: tex, premultipliedAlpha: false }, [pic.width, pic.height]);
+const code = /*wgsl*/ `
+struct G { vp: mat4x4f, cam: vec4f, k: vec4f };
+@group(0) @binding(0) var<uniform> g: G;
+@group(0) @binding(1) var sP: sampler;
+@group(0) @binding(2) var tP: texture_2d<f32>;
+fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+${PLATE_WGSL}
+struct VI { @location(0) p: vec3f, @location(1) n: vec4f };
+struct VO { @builtin(position) cp: vec4f, @location(0) op: vec3f, @location(1) bn: vec3f, @location(2) wn: vec3f };
+@vertex fn vs(i: VI) -> VO {
+  var o: VO; let pv = vec3f(0., g.k.y, g.k.z); let t = i.n.w * g.k.x; let d = i.p - pv;
+  let l = pv + vec3f(d.x * cos(t) + d.z * sin(t), d.y, d.z * cos(t) - d.x * sin(t));
+  o.cp = g.vp * vec4f(l, 1.); o.op = i.p; o.bn = i.n.xyz;
+  o.wn = vec3f(i.n.x * cos(t) + i.n.z * sin(t), i.n.y, i.n.z * cos(t) - i.n.x * sin(t));
+  return o;
+}
+@fragment fn fs(i: VO) -> @location(0) vec4f {
+  let c = plateC(i.op, normalize(i.bn), normalize(g.cam.xyz - i.op), vec4f(${NC}., 0., 1., 1.));
+  if (c.a < .5) { discard; }
+  let n = normalize(i.wn);
+  // (a plate is lit already: only a little more from above, so the shape reads as it turns)
+  return vec4f(c.rgb * mix(1., .72 + .38 * (n.y * .5 + .5), g.k.w), 1.);
+}`;
+const mod = dev.createShaderModule({ code });
+const errs = (await mod.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => `${m.lineNum}:${m.linePos} ${m.message}\n   ${code.split('\n')[m.lineNum - 1]?.slice(0, 200)}`);
+if (errs.length) fail(errs.join('\n'));
+const pipe = dev.createRenderPipeline({ layout: 'auto',
+  vertex: { module: mod, entryPoint: 'vs', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] }] },
+  fragment: { module: mod, entryPoint: 'fs', targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' }, multisample: { count: 4 } });
+const vb = dev.createBuffer({ size: mesh.vb.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(vb, 0, mesh.vb);
+const ib = dev.createBuffer({ size: mesh.ib.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(ib, 0, mesh.ib);
+const samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+const ortho = (half, asp, n, f) => [1 / (half * asp), 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, 1 / (n - f), 0, 0, 0, n / (n - f), 1];
+const persp = (fovy, asp, n, f) => { const t = 1 / Math.tan(fovy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0]; };
+const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const zl = Math.hypot(...z); z = z.map((v) => v / zl);
+  let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]; };
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+const depth = dev.createTexture({ size: [cv.width, cv.height], format: 'depth24plus', sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+const msaa = dev.createTexture({ size: [cv.width, cv.height], format: fmt, sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+const enc = dev.createCommandEncoder();
+const pass = enc.beginRenderPass({ colorAttachments: [{ view: msaa.createView(), resolveTarget: ctx.getCurrentTexture().createView(), clearValue: { r: .47, g: .59, b: .74, a: 1 }, loadOp: 'clear', storeOp: 'discard' }],
+  depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+pass.setPipeline(pipe); pass.setVertexBuffer(0, vb); pass.setIndexBuffer(ib, 'uint32');
+shots.forEach((o, k) => {
+  const yaw = (o.cam?.[0] ?? 90) * Math.PI / 180, up = (o.cam?.[1] ?? 0) * Math.PI / 180, dist = o.cam?.[2] ?? 3, aim = [0, o.aim?.[1] ?? 0.3, o.aim?.[0] ?? 0];
+  const eye = [aim[0] + Math.sin(yaw) * Math.cos(up) * dist, aim[1] + Math.sin(up) * dist, aim[2] + Math.cos(yaw) * Math.cos(up) * dist];
+  const vp = mul(o.persp ? persp(0.42, cell[0] / cell[1], 0.02, 50) : ortho(o.half ?? CELL_SPAN / 2, cell[0] / cell[1], 0.02, 50), look(eye, aim));
+  const neck = o.neck ?? first.neck ?? [0, 0];
+  const ub = dev.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(ub, 0, new Float32Array([...vp, ...eye, 0, o.turn ?? 0, neck[0], neck[1], o.light ?? 1]));
+  pass.setBindGroup(0, dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }, { binding: 1, resource: samp }, { binding: 2, resource: tex.createView() }] }));
+  pass.setViewport((k % cols) * cell[0], Math.floor(k / cols) * cell[1], cell[0], cell[1], 0, 1);
+  pass.drawIndexed(mesh.ib.length);
+});
+pass.end(); dev.queue.submit([enc.finish()]); await dev.queue.onSubmittedWorkDone();
+document.body.dataset.state = 'done';
+</script>

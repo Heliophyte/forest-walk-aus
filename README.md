@@ -1,3 +1,55 @@
+# Forest walk, Australian edition (in progress)
+
+A fork of [Forest walk](https://github.com/alexshelkov/forest-walk) by Alex
+Shelkov, being remade as a walk through Australian forests, one forest type at
+a time, for phones and for a landscape desktop screen. The first is a Mountain
+Ash gully of the Victorian ranges: giant pale gums with bark in ribbons, tree
+ferns, wattle in flower, on a misty winter morning. It is an invented place,
+not a copy of a real one.
+
+<table>
+  <tr>
+    <td><img src="screenshots/ash-1.webp" width="200" alt="Pale gums in the mist at the footbridge"></td>
+    <td><img src="screenshots/ash-2.webp" width="200" alt="Looking up into the gums: limbs forking into open crowns"></td>
+    <td><img src="screenshots/ash-3.webp" width="200" alt="A creek coming down between mossy rocks under tree ferns"></td>
+    <td><img src="screenshots/ash-4.webp" width="200" alt="Tree ferns under the gums"></td>
+  </tr>
+  <tr>
+    <td align="center">Footbridge</td>
+    <td align="center">Gum crowns</td>
+    <td align="center">The creek</td>
+    <td align="center">Tree ferns</td>
+  </tr>
+</table>
+
+<img src="screenshots/ash-wide.webp" width="820" alt="The same forest on a landscape screen">
+
+<img src="screenshots/ash-birds.webp" width="820" alt="A kookaburra, a sulphur-crested cockatoo with its crest up, a lyrebird walking and a lyrebird displaying">
+
+Its birds, held for a still on the path (enlarged from software-drawn frames).
+
+Where it stands: the bark, the forest floor, the leaf sprays, the fern fronds
+and the hanging bark ribbons are pictures now, not painted in code: 20
+generated images chosen from 57 takes (`art/` holds them and says why these;
+`docs/art-brief.md` has how they get in). All of it has been drawn so far only
+in software and not yet judged on a phone or a real GPU. Its birds are its own:
+Laughing Kookaburras that laugh, Sulphur-crested Cockatoos that screech and
+raise their crests, and Superb Lyrebirds that scratch the litter beside the
+path and display on a mound with the tail thrown over the head, singing. All
+three are built, moved and voiced in code; the voices were made from
+descriptions and have not been listened to yet. They can be spotted: a glass
+button in the lower right corner brings the view 4 or 10 times closer, a ring
+in the middle of the view fills while a bird is held in it, and a short list
+over the button ticks it off (a tap on the count under the list opens the
+whole book). The name, the loading screen and the deer are still the northern
+forest's. `docs/australia-research.md` has the research behind it, the
+decisions made and what is open. Everything below this section describes the
+original.
+
+At a desk: W A S D or the arrows walk, Q and E turn, Shift hurries, drag to
+look, or click to let the mouse look (Escape lets it go); the wheel or Z works
+the glass.
+
 # Forest walk
 
 <table>

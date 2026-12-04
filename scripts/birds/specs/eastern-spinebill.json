@@ -1,0 +1,223 @@
+{
+  "id": "eastern-spinebill",
+  "name": "Eastern Spinebill",
+  "scientific": "Acanthorhynchus tenuirostris",
+  "lengthCm": 15.5,
+  "level": 2,
+  "where": "Hovering at flowering shrubs beside the track",
+  "form": "adult male: the sexes share one pattern and are met equally, so the male is drawn as its crisp version (the female is the same bird, duller, with an olive-grey crown).",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.0,
+    "bill": 2.77,
+    "billDrop": 0.6,
+    "head": 0.85,
+    "girth": 0.85,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#15181c",
+    "face": "#15181c",
+    "throat": "#f3f1ea",
+    "breast": "#f3f1ea",
+    "belly": "#d9a066",
+    "back": "#9a5a34",
+    "rump": "#4a4c50",
+    "wingCoverts": "#44474b",
+    "flight": "#44474b",
+    "tail": "#1e1f22",
+    "tailTip": "#1e1f22",
+    "bill": "#141414",
+    "legs": "#3c3e42",
+    "iris": "#c1272d",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0.45,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.3,
+    "notes": "A rufous-chestnut patch (#8e3b1e) sits in the centre of the white throat, and the black of the face runs on down each side of the white breast as a crescent. The rufous back is the nape and mantle only, the mid-back being grey-brown (#6b6259); the outer tail feathers are white (#f3f1ea) and flash when the tail spreads in flight."
+  },
+  "behaviour": {
+    "guild": "flitter",
+    "layer": "low",
+    "zone": "track-edge",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 3,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      1,
+      4
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 22,
+    "flight": "direct",
+    "tail": "spread in flight, flashing white outer feathers",
+    "moves": "Darts in to a flowering shrub and feeds at its tubular flowers, either perched beside one or hovering in front of it like a hummingbird with the long bill pushed in. Every second or two it shifts to the next flower; between shrubs it makes a fast dash on whirring wings, the white outer tail feathers flashing. It keeps coming back to the same flowers, alone or with a mate."
+  },
+  "voice": {
+    "phonetic": "chip-chip-chip-chip... (a long, even, staccato piping on one pitch)",
+    "bandKHz": [
+      3.6,
+      3.8
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.13,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.27,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.4,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.53,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.67,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.8,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.93,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.07,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.2,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.33,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.47,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.6,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.73,
+        "lengthS": 0.05,
+        "f0KHz": 3.7,
+        "f1KHz": 3.7,
+        "tone": "whistle",
+        "gain": 0.8
+      }
+    ],
+    "repeatEveryS": [
+      10,
+      25
+    ],
+    "carriesM": 60,
+    "xenoCanto": [
+      "XC1055865"
+    ]
+  },
+  "uncertain": [
+    "measure.bill: the bill at 1.3 of the head is unchecked",
+    "measure.tail: the 38% share is an estimate; the formula takes no account of the bill, which on this bird adds about 15% to the length, so a tail of 1 draws a share nearer 34%",
+    "measure.billDrop, measure.head, measure.girth: read from the sheet's words ('very long, fine and downcurved', 'small head', 11 g), not from measurements",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.back: the sheet gives two tones (rufous-buff nape and upper back, grey-brown mid-back); the rufous is used because the folded wings cover the mid-back",
+    "paint.face, paint.bill: black in the sheet, no hex",
+    "paint.legs: dark grey is unchecked, hex mine",
+    "paint.hood: stands for 'black to below the eye'; the value is a judgement",
+    "paint.breastMarks: the black crescent down each side of the breast is none of the four kinds, so it is left to notes, as is the throat patch",
+    "paint.tailTip, paint.tailTipShare: the white is on the outer feathers, not the tip, so it is left to notes",
+    "paint.gloss: only the crown is called glossy",
+    "behaviour.guild: flitter chosen for a quick bird that works flower to flower; hovering has no guild of its own",
+    "behaviour.layer: the sheet says understorey shrubs in flower, and mid-storey; low chosen for the Mountain Correa",
+    "behaviour.zone: the sheet names flowering shrubs, not a part of the loop",
+    "behaviour.groupSize: 'alone or pairs' is unchecked",
+    "behaviour.population: derived from section 5's estimate, not a count",
+    "behaviour.flushDistanceM: the 2 to 4 m is an estimate",
+    "behaviour.perchSeconds: not in the sheet",
+    "behaviour.gait: not in the sheet; it is seldom on the ground, and a hop is how it shifts along a twig (field knowledge)",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess for a hovering 11 g bird whose 'audible wing whirr' is itself unchecked",
+    "behaviour.flight: 'darting' is unchecked; hovering at flowers is sourced but has no flight value, so it is in moves",
+    "behaviour.tail: only the white flash in flight is sourced",
+    "voice.notes: one recording, good to 10 to 15%; the 14 notes are 1.9 s of a run that lasts 4 s or more, so two or three phrases end to end make a full run; gain was not measured",
+    "voice.bandKHz: the sheet gives one pitch, 3.7 kHz; the 0.1 either side is mine",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet"
+  ]
+}

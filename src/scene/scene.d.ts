@@ -13,6 +13,8 @@ export interface SceneInput {
   strafe: number;
   turn: number;
   fast: boolean;
+  /** how far the spotting glass is drawn in: 1 none, up to 12 (spotting.ts sets it; the scene eases to it) */
+  zoom: number;
 }
 
 export interface SceneEnv {
@@ -121,6 +123,27 @@ export interface Scene {
   ): Promise<Measure>;
   /** Where the walker stands: x and z, in metres. */
   walker(): number[];
+  /** Bird spotting: the forest's list (empty: none here), what has been spotted, and what the eye is on now. */
+  spotting: {
+    /** each bird of the list in its order: level 1 easy to 3 hard; where: a line on where to look */
+    species(): { id: string; name: string; level: number; where: string }[];
+    spotted(): string[];
+    /**
+     * status: 'none' nothing in the ring that shows (a bird behind fog, ground, crowns or a trunk does not, nor a
+     * speck); 'far' a bird too small to tell; 'seeing' being told (progress 0 to 1); 'new' spotted this frame;
+     * 'known' one spotted before. species: its id once told. at: where it is in the frame.
+     */
+    state(): {
+      species: string;
+      status: 'none' | 'far' | 'seeing' | 'new' | 'known';
+      progress: number;
+      at?: number[] | null;
+    };
+    /** the zoom as it is now */
+    zoom(): number;
+    /** forgets every spotting */
+    reset(): void;
+  };
   /** For looking around from a debugger: jump to a viewpoint (0-5) or to any place and target, hold a state of the weather. */
   debug: {
     view(index: number): void;
@@ -136,7 +159,10 @@ export interface Scene {
     stand(x: number, z: number, targetX: number, targetZ: number): void;
     /** Stand on point `index` of the trail, facing the point `ahead` further on. */
     trail(index: number, ahead: number): void;
-    /** The bush, young tree, bough, maple crown, big trunk, log, stump or fence post nearest a place: x, y, z, size. */
+    /**
+     * The bush, young tree, bough, maple crown, big trunk, log, stump, fence post, fall's lip or rock in a stream
+     * nearest a place (or the nth nearest after it): x, y, z, size; a fall also the way its stream runs, x z.
+     */
     near(
       kind:
         | 'bush'
@@ -148,9 +174,11 @@ export interface Scene {
         | 'stump'
         | 'fence'
         | 'sign'
-        | 'fall',
+        | 'fall'
+        | 'rock',
       x: number,
       z: number,
+      nth?: number,
     ): number[] | null;
     /** The points of the trail (for `trail`) where a bridge crosses running water. */
     bridges(): number[];
@@ -167,39 +195,57 @@ export interface Scene {
      * Every bird: its species ('jay' or 'raven'), where it is (x, y, z), the bearing it faces
      * (radians), what it is doing ('still', 'hop', 'peck', 'crouch', 'settle', 'flying', 'perched', 'branch hop'),
      * where it is flying to, and, once it has been flushed, its place in that flush and how far off the walker was.
+     * The ash forest's (ausbirds.js): 'kookaburra', 'cockatoo' or 'lyrebird'; a lyrebird's doings are 'still', 'walk',
+     * 'scratch', 'flee', 'toMound' and 'display'; and each carries its call (voice) in place of the flight's notes.
      */
     birds(): {
       species: string;
+      /** the ash forest's: its last call (id counts them; kind: laugh, chuckle, screech, song, phrase) */
+      voice?: { id: number; kind: string; secs?: number; until: number };
+      /** the ash forest's: is that call still going (false at once when a lyrebird breaks off its song)? */
+      singing?: boolean;
+      /** the ash forest's: one length of its build in metres (spotting sizes it in the frame by this) */
+      len?: number;
       /** the middle of where it lives (x, z) */
-      home: number[];
+      home?: number[];
       at: number[];
       facing: number;
       state: string;
       to: number[] | null;
       /** seconds of its flight left */
-      eta: number;
+      eta?: number;
       /** is it inside the frame (trunks in front of it not counted)? */
       inFrame: boolean;
       /** where it falls in the frame, 0 to 1 across and down; null behind the eye */
       screen: number[] | null;
       /** is this flight one across the path ahead of the walker? */
-      crossing: boolean;
+      crossing?: boolean;
       /** is this flight a raven's over the open sky? */
-      over: boolean;
-      left: number[] | null;
+      over?: boolean;
+      left?: number[] | null;
     }[];
     /** The last frame's triangles of the birds, the sticks under them included. */
     birdTris(): number;
-    /** How many jays there are; given a count, the world's jays are placed afresh, that many. */
+    /**
+     * How many jays there are; given a count, the world's jays are placed afresh, that many. The ash forest has no
+     * jays: it ignores the count and returns how many birds it has in all.
+     */
     jays(count?: number): number;
     /**
      * A jay flies across the path ahead of the walker now and lands in view on the other side: which bird and how
-     * (from its perch, or brought in from out of sight), or -1 and why not (open ground or water).
+     * (from its perch, or brought in from out of sight), or -1 and why not (open ground or water). The ash forest
+     * has no jay to send: -1 and why (ausbirds.js).
      */
     birdCross(): [number, string];
-    /** How many ravens there are (a pair at most, by their snags at the meadow and the lake); given a count, set. */
+    /**
+     * How many ravens there are (a pair at most, by their snags at the meadow and the lake); given a count, set.
+     * The ash forest has none: it ignores the count and returns 0.
+     */
     ravens(count?: number): number;
-    /** A raven (or the pair) goes over the sky ahead of the walker now: which bird and how, or -1 and why not. */
+    /**
+     * A raven (or the pair) goes over the sky ahead of the walker now: which bird and how, or -1 and why not. The
+     * ash forest has none: -1 and why, as for birdCross.
+     */
     ravenFlyover(): [number, string];
     /** Are the birds on? Sets it if given: off, none moves or is drawn. */
     birdsOn(on?: boolean): boolean;
@@ -212,7 +258,9 @@ export interface Scene {
      * 'peck' (`part` of the way down), 'hop' (`part` of the way through it), 'wing' (a metre up, a raven two, `part`
      * of the way through a wingbeat, a raven's tail fanned), 'post' or 'branch' (on the post's top or the branch
      * nearest the place, the crest raised by `part`; 'stand' takes the crest from `part` too). Without a pose it is
-     * let go.
+     * let go. The ash forest's birds take other poses: 'perch' (on a stick a metre and a half up, a cockatoo's
+     * crest raised by `part`), 'laugh' (so, the bill thrown up), 'ground', 'scratch', 'display' (a lyrebird's tail
+     * raised and spread by `part`) and 'wing'.
      */
     bird(
       index: number,
@@ -225,16 +273,23 @@ export interface Scene {
         | 'branch'
         | 'cock'
         | 'pick'
-        | 'ruffle',
+        | 'ruffle'
+        | 'perch'
+        | 'laugh'
+        | 'ground'
+        | 'scratch'
+        | 'display',
       part?: number,
       x?: number,
       z?: number,
       bearing?: number,
     ): void;
+    /** The spotting glass: sets how far it is drawn in (1 to 12) if given; returns the zoom as it is now. */
+    zoom(to?: number): number;
     /**
      * Bird `index` does it now: 'hop' a run of hops (on the ground, or along its branch), 'peck', 'fly' (a tree
      * bird to another branch), 'flush' (one on the ground takes wing, its group's others near it after it), 'walk'
-     * (a raven on the ground: a few strides on the way it faces).
+     * (a raven on the ground: a few strides on the way it faces). The ash forest's birds ignore it.
      */
     birdDo(
       index: number,
@@ -313,7 +368,7 @@ export interface Scene {
     // ---------------------------------------------------------------- sound (audio.js)
     /** All the sound on or off (it fades); returns whether it is on. */
     soundMaster(on?: boolean): boolean;
-    /** A type of sound on or off (steps, rain, drips, wind, thunder, brook, creek, falls, lake, jays, ravens); returns whether it is on. */
+    /** A type of sound on or off (steps, rain, drips, wind, thunder, brook, creek, falls, lake, jays, ravens, birds); returns whether it is on. */
     soundOn(type: string, on?: boolean): boolean;
     /** A type's level offset in dB (-30 to 12); returns it. */
     soundLevel(type: string, dB?: number): number;
@@ -342,7 +397,10 @@ export interface Scene {
       water?: { streams?: number[]; shore?: number[] },
       birds?: { species: string; at: number[]; state: string }[],
     ): Promise<number[]>;
-    /** A bird's call now, d m off, straight ahead (jay or raven). */
+    /**
+     * A bird's call now, d m off, straight ahead: jay or raven in the north, laugh, chuckle, screech, phrase or song
+     * in the ash forest. Answers how long it plays, or -1 when nothing was played.
+     */
     soundCall(species: string, d: number): number;
     /** The limiter's gain reduction in dB (0 while it is idle): now, and the deepest in the last soundRender. */
     soundReduction(): number[];

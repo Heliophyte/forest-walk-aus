@@ -1,0 +1,185 @@
+{
+  "id": "white-browed-scrubwren",
+  "name": "White-browed Scrubwren",
+  "scientific": "Sericornis frontalis",
+  "lengthCm": 12,
+  "level": 2,
+  "where": "Hopping through litter and low ferns, scolding from cover",
+  "form": "adult male: pairs keep together so a walker meets both sexes, and the female differs only in a duller face (pale grey lores where his are blackish), so the male's black between the two white lines is the clearer drawing.",
+  "build": "songbird",
+  "measure": {
+    "tail": 0.98,
+    "bill": 1.17,
+    "billDrop": 0,
+    "head": 1.05,
+    "girth": 1.05,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#4f4636",
+    "face": "#5f594f",
+    "throat": "#d8d2c2",
+    "breast": "#c9c0a8",
+    "belly": "#d6c9a6",
+    "back": "#5a4e3a",
+    "rump": "#7a5a38",
+    "wingCoverts": "#5a4e3a",
+    "flight": "#5a4e3a",
+    "tail": "#5a4a38",
+    "tailTip": "#5a4a38",
+    "bill": "#111111",
+    "legs": "#c09a84",
+    "iris": "#efe3b4",
+    "mask": {
+      "colour": "#1e1c1a",
+      "width": 0.45
+    },
+    "brow": {
+      "colour": "#f0eee6",
+      "width": 0.4
+    },
+    "cheek": {
+      "colour": "#f0eee6",
+      "size": 0.25
+    },
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#f0eee6",
+      "strength": 0.2
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": {
+      "count": 1,
+      "colour": "#3a3026"
+    },
+    "tailTipShare": 0,
+    "gloss": 0.05,
+    "notes": "The face is three stripes: a white line above the eye, black in front of and through the eye, and a second, narrower white line below it (the cheek mark stands in for that line; it is not a round patch), going greyer toward the ear. Flanks dull rufous #a8855a; the throat is faintly streaked. At the bend of the folded wing sits a small black patch with white tips (the wing bar stands in for it), and the short tail has one faint dark band near the tip. The cream eye is conspicuous and the legs are long for the bird's size."
+  },
+  "behaviour": {
+    "guild": "ground",
+    "layer": "ground",
+    "zone": "anywhere",
+    "groupSize": [
+      2,
+      2
+    ],
+    "population": 4,
+    "flushDistanceM": 4,
+    "perchSeconds": [
+      1,
+      4
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 17,
+    "flight": "direct",
+    "tail": "short, held level or a little raised; flicked as it scolds",
+    "moves": "Hops through leaf litter and the low tangle of ferns in a pair, always busy and always half hidden, stopping only a second or two to pick at the ground. When a walker comes within 3 to 5 m it turns to face them from inside cover and scolds with a harsh chatter, the pale eye showing. It flies only a few metres at a time, low, from one clump of cover to the next."
+  },
+  "voice": {
+    "phonetic": "zzt-zzt-zzt, zzt (a harsh scolding chatter from cover); its song is a clear, sharp \"ts-cheer\" or \"ch-weip, ch-weip\"",
+    "bandKHz": [
+      4,
+      9
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.12,
+        "f0KHz": 6.8,
+        "f1KHz": 5.6,
+        "tone": "buzz",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.19,
+        "lengthS": 0.1,
+        "f0KHz": 7.0,
+        "f1KHz": 5.8,
+        "tone": "buzz",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.36,
+        "lengthS": 0.14,
+        "f0KHz": 6.8,
+        "f1KHz": 5.5,
+        "tone": "buzz",
+        "gain": 0.95
+      },
+      {
+        "startS": 0.6,
+        "lengthS": 0.07,
+        "f0KHz": 7.4,
+        "f1KHz": 6.2,
+        "tone": "buzz",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.74,
+        "lengthS": 0.12,
+        "f0KHz": 6.9,
+        "f1KHz": 5.6,
+        "tone": "buzz",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.97,
+        "lengthS": 0.05,
+        "f0KHz": 8.5,
+        "f1KHz": 7.0,
+        "tone": "harsh",
+        "gain": 0.7
+      },
+      {
+        "startS": 1.16,
+        "lengthS": 0.1,
+        "f0KHz": 6.8,
+        "f1KHz": 5.6,
+        "tone": "buzz",
+        "gain": 0.85
+      }
+    ],
+    "repeatEveryS": [
+      2,
+      6
+    ],
+    "carriesM": 30,
+    "xenoCanto": [
+      "XC1052898",
+      "XC1072729"
+    ]
+  },
+  "uncertain": [
+    "measure.tail: the sheet gives 35 to 40% as an estimate; the midpoint, 37.5%, was used",
+    "measure.bill: 0.55 of the head is the sheet's estimate",
+    "measure.head: the sheet says only 'flat-crowned'; the size is mine",
+    "measure.girth: not in the sheet",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: 'greyer toward the ear' has no hex; the grey-brown is mine",
+    "paint.mask.width, paint.brow.width, paint.cheek.size: the sheet gives the pattern, not the widths",
+    "paint.cheek: stands in for the white line below the eye, which is a line and not a patch",
+    "paint.wingCoverts: olive-brown has no hex of its own (the back's used)",
+    "paint.wingBar: stands in for the small black patch with white tips at the bend of the wing, an unchecked row",
+    "paint.tailBars: the faint dark band near the tip is unchecked and its colour is mine",
+    "paint.bill: black in the sheet, no hex",
+    "paint.legs: pinkish-brown is unchecked",
+    "paint.notes: that the lower white line is the narrower of the two is field knowledge; the sheet says only 'another below it'",
+    "paint.gloss: not in the sheet",
+    "behaviour.zone: the sheet names a layer, not a zone; it wants ferns or low tangle, so keep it off open meadow",
+    "behaviour.population: derived from section 5's estimate, not a count",
+    "behaviour.flushDistanceM: the 3 to 5 m is an estimate",
+    "behaviour.perchSeconds: not in the sheet beyond 'always busy'",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "behaviour.flight: 'flies only a few metres at a time' is unchecked and names no style",
+    "behaviour.tail: not in the sheet; field knowledge",
+    "behaviour.moves: that it turns to face the walker, stops a second or two and keeps its flights low are staging, not in the sheet",
+    "voice.phonetic: 'zzt zzt' for the scold is unchecked; the song's words are sourced",
+    "voice.notes: the scold (what a walker draws from the bird) was chosen over the song; its figures (buzzes of 0.05 to 0.15 s, several a second, noisy across 4 to 9 kHz) are the sheet's measurements, good to 10 to 15%. The sheet's season note puts the song on the July Dandenong Ranges recording (XC1052898), which leaves the scold to the Wilsons Promontory one (XC1072729), neither local nor winter; the row does not say so outright. The spacing of the buzzes, the fall inside each and the gains are the drafter's. The song, for reference: a 0.06 s note at 4.2 kHz, then one or two clear notes of 0.3 to 0.7 s at 6.3 to 6.9 kHz, the pattern every 1.2 s",
+    "voice.repeatEveryS: not in the sheet, which measures only the buzzes inside a bout of scolding; an estimate for a bird scolding at a walker close by (an undisturbed bird is quieter)",
+    "voice.carriesM: not in the sheet"
+  ]
+}

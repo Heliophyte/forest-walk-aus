@@ -1,11 +1,13 @@
 // ============================================================================
 // birds: a small mind on the CPU, the pose in the vertex shader (W_ANIM vsJay)
 // ============================================================================
-// A bird is one instance of 12 floats: where its feet are and its length; a quaternion; its species with its own
+// A bird is one instance of 16 floats: where its feet are and its length; a quaternion; its species with its own
 // seed in the fraction; the wings' phase; how far they are spread (2 more while it is in the air); the head's
-// turn with the tail's fan in the whole part. update() moves the birds by the scene's clock and writes the
-// instances of those awake, sorted by mesh, and a dark blot for each one on or just over the ground.
-// Nothing here runs on a clock: every wait and every choice is drawn anew.
+// turn with the tail's fan in the whole part; then crest, toes, pitch and the head's pitch. update() moves the
+// birds by the scene's clock and writes the instances of those awake, sorted by mesh, and a dark blot for each
+// one on or just over the ground. Nothing here runs on a clock: every wait and every choice is drawn anew.
+// The meshes of all five species are built here (meshCorvid); the mind below is the northern forest's (the jay,
+// the raven). The ash forest's birds have their own, ausbirds.js.
 import {
   abs,
   atan2,
@@ -132,7 +134,7 @@ function meshCorvid(form, far) {
   // A feather from `root` along `way`, its width along `wide` (both unit, as x y z): broad, a little narrower at
   // its root, rounded to a point at its tip (or, `fingered`, narrowed over its outer part). Laid close, feathers
   // overlap like tiles into one surface
-  const feather = (root, way, wide, len, half, code, fingered) => {
+  const feather = (root, way, wide, len, half, code, fingered, long) => {
     const at = (along, across) =>
       fv(
         root[0] + way[0] * len * along + wide[0] * half * across,
@@ -143,23 +145,29 @@ function meshCorvid(form, far) {
         along,
       );
     const edges = (
-      far
-        ? [
-            [0, 0.85],
-            [0.9, fingered ? 0.45 : 0.9],
-          ]
-        : fingered
+      long
+        ? // (a long plume, bent by vsJay along its length: more lengths of it, as wide all the way to a round tip)
+          (far
+            ? [0, 0.35, 0.7, 0.95]
+            : [0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84, 0.95]
+          ).map((along) => [along, along < 0.06 ? 0.6 : 1])
+        : far
           ? [
               [0, 0.85],
-              [0.45, 1],
-              [0.65, 0.55],
-              [0.93, 0.42],
+              [0.9, fingered ? 0.45 : 0.9],
             ]
-          : [
-              [0, 0.85],
-              [0.55, 1],
-              [0.9, 0.8],
-            ]
+          : fingered
+            ? [
+                [0, 0.85],
+                [0.45, 1],
+                [0.65, 0.55],
+                [0.93, 0.42],
+              ]
+            : [
+                [0, 0.85],
+                [0.55, 1],
+                [0.9, 0.8],
+              ]
     ).map(([along, share]) => [at(along, -share), at(along, share)]);
     for (let k = 0; k < edges.length - 1; k++)
       m.quad(edges[k][0], edges[k + 1][0], edges[k + 1][1], edges[k][1]);
@@ -168,10 +176,33 @@ function meshCorvid(form, far) {
   };
   // A loft of rings, each z, its middle over the axis, its half width, its reach up and its reach down, closed at
   // both ends (by `ends`: how far past the first and the last ring)
-  const loft = (all, sides, ends) => {
+  // (fine: so many rings to each one given, on a smooth line through them: the ash forest's builds, seen close)
+  const loft = (all, sides, ends, fine = 1) => {
+    const smoothed = [];
+    for (let k = 0; fine > 1 && k < all.length - 1; k++) {
+      const [a, b, c, d] = [-1, 0, 1, 2].map(
+        (o) => all[clamp(k + o, 0, all.length - 1)],
+      );
+      for (let j = 0; j < fine; j++) {
+        const t = j / fine;
+        smoothed.push(
+          b.map(
+            (_, e) =>
+              0.5 *
+              (2 * b[e] +
+                (c[e] - a[e]) * t +
+                (2 * a[e] - 5 * b[e] + 4 * c[e] - d[e]) * t * t +
+                (3 * b[e] - a[e] - 3 * c[e] + d[e]) * t * t * t),
+          ),
+        );
+      }
+    }
+    if (fine > 1) smoothed.push(all[all.length - 1]);
     const rings = far
         ? all.filter((_, k) => k % 2 === 0 || k === all.length - 1)
-        : all,
+        : fine > 1
+          ? smoothed
+          : all,
       rows = rings.map(([z, y, wide, up, down]) =>
         Array.from({ length: sides }, (_, s) => {
           const a = (s / sides) * TAU;
@@ -197,10 +228,12 @@ function meshCorvid(form, far) {
     }
   };
   // the body from the face to the tail's root
-  loft(form.body, far ? 6 : 12, [0.008, -0.025]);
+  const fine = form.fine || 1;
+  loft(form.body, far ? 6 : fine > 1 ? 20 : 12, [0.008, -0.025], fine);
   // The bill, set into the face: tubes (the jay's upper half hooked down a little at its tip, a shorter lower
   // half), or rings of its own (the raven's deep one)
-  if (form.bill.rings) loft(form.bill.rings, far ? 4 : 8, [0.004, 0.004]);
+  if (form.bill.rings)
+    loft(form.bill.rings, far ? 4 : fine > 1 ? 12 : 8, [0.004, 0.004], fine);
   else
     for (const [y0, y1, y2, reach, thick] of far
       ? form.bill.far
@@ -220,7 +253,31 @@ function meshCorvid(form, far) {
   // at one point up and behind it (each a little short of it or past it: a ragged tip), so they lie over one
   // another into one pointed shape; each of two narrow blades (one across the head, one along it), so the tuft
   // has body from the side and from the front
-  if (form.crest)
+  // A cockatoo's crest: long narrow feathers rooted one behind another along the crown, built standing: up and
+  // back, the front ones longest. vsJay lays them back along the nape (Form.crest)
+  if (form.crest && form.crest.n) {
+    const c = form.crest;
+    for (let k = 0; k < (far ? 3 : c.n); k++) {
+      const t = far ? k / 2 : k / (c.n - 1),
+        root = [0, AX + c.y - c.fall * t, c.z - c.run * t],
+        lean = c.lean + c.spread * t,
+        way = [0, cos(lean), -sin(lean)];
+      for (const wide of far
+        ? [[1, 0, 0]]
+        : [
+            [1, 0, 0],
+            [0, sin(lean), cos(lean)],
+          ])
+        feather(
+          root,
+          way,
+          wide,
+          c.len * (1 - 0.4 * t),
+          far ? c.half * 2.2 : c.half,
+          -20,
+        );
+    }
+  } else if (form.crest)
     for (let k = 0; k < (far ? 2 : 5); k++) {
       const kk = far ? k * 3 : k,
         root = [0, AX + 0.178 - 0.003 * kk, 0.375 - 0.017 * kk],
@@ -271,7 +328,48 @@ function meshCorvid(form, far) {
   // The tail: feathers stacked into one long blade, the middle pair on top, the outer ones shorter; a raven's
   // outer ones lower and tilted, a shallow keel that has some depth seen from the side
   const tail = form.tail;
-  for (let k = -4; k <= 4; k += far ? 2 : 1)
+  // A male lyrebird's: sixteen plumes from one root, built lying straight back, shut. The two wires in the middle
+  // (code 3), six filmy plumes a side (4 to 9, the outer the higher: vsJay fans them and fsJay cuts them to lace),
+  // and outermost the two broad lyrates (11). vsJay raises the whole of it over the back to display
+  if (tail.lyre) {
+    const y = AX + tail.y,
+      back = [0, -0.02, -0.9998];
+    for (const side of far ? [1] : [-1, 1])
+      feather(
+        [side * 0.004, y + 0.004, tail.root],
+        back,
+        [1, 0, 0],
+        tail.lyre.wire,
+        0.005,
+        side * 3,
+        false,
+        true,
+      );
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 6; k += far ? 2 : 1)
+        feather(
+          [side * (0.008 + 0.006 * k), y - 0.002 * k, tail.root],
+          back,
+          [cos(0.12 * k), -side * sin(0.12 * k), 0],
+          tail.lyre.film * (1 - 0.03 * k),
+          far ? tail.lyre.filmHalf * 1.6 : tail.lyre.filmHalf,
+          side * (4 + k),
+          false,
+          true,
+        );
+      feather(
+        [side * 0.05, y - 0.014, tail.root],
+        back,
+        [cos(0.5), -side * sin(0.5), 0],
+        tail.lyre.len,
+        tail.lyre.half,
+        side * 11,
+        false,
+        true,
+      );
+    }
+  }
+  for (let k = -4; k <= 4 && !tail.lyre; k += far ? 2 : 1)
     feather(
       [k * 0.006, AX + tail.y - abs(k) * tail.drop, tail.root],
       [0, -0.03, -0.9995],
@@ -331,7 +429,7 @@ function meshCorvid(form, far) {
     m.tube(
       [hip, heel, foot],
       (k) => leg.thick[k],
-      far ? 3 : 4,
+      far ? 3 : fine > 1 ? 6 : 4,
       true,
       () => -14 / 127,
     );
@@ -353,22 +451,43 @@ function meshCorvid(form, far) {
           foot[2] + cos(turn) * len * along,
         ]),
         (k) => leg.toeThick[k],
-        3,
+        fine > 1 ? 5 : 3,
         true,
         () => -16 / 127,
       );
-    // an eye: a bead that stands a little proud of the head
-    const [ex, ey, ez, r] = form.eye,
-      corners = [
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-      ].map((d) =>
-        m.v(side * ex + d[0] * r, AX + ey + d[1] * r, ez + d[2] * r, -18 / 127),
-      );
+    // an eye: a bead that stands a little proud of the head (round on the fine builds, eight-faced on the others)
+    const [ex, ey, ez, r] = form.eye;
+    if (fine > 1) {
+      const at = (lat, lon) =>
+          m.v(
+            side * ex + r * cos(lat) * cos(lon),
+            AX + ey + r * sin(lat),
+            ez + r * cos(lat) * sin(lon),
+            -18 / 127,
+          ),
+        lats = [-1.5708, -0.9, -0.3, 0.3, 0.9, 1.5708].map((lat) =>
+          Array.from({ length: 8 }, (_, k) => at(lat, (k / 8) * TAU)),
+        );
+      for (let a = 0; a < lats.length - 1; a++)
+        for (let k = 0; k < 8; k++)
+          m.quad(
+            lats[a][k],
+            lats[a][(k + 1) % 8],
+            lats[a + 1][(k + 1) % 8],
+            lats[a + 1][k],
+          );
+      continue;
+    }
+    const corners = [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ].map((d) =>
+      m.v(side * ex + d[0] * r, AX + ey + d[1] * r, ez + d[2] * r, -18 / 127),
+    );
     for (const f of [
       [0, 2, 4],
       [2, 1, 4],
@@ -573,8 +692,416 @@ const RAVEN = {
   },
   eye: [0.058, 0.124, 0.338, 0.013],
 };
+// ---- the ash forest's birds (biome.js). Built as the crow family's are, from the same parts: vsJay's forms 2 to 4
+// A Laughing Kookaburra, 42 cm: a great square head on no neck to speak of, a bill as long as the head, deep and
+// broad; a stout body on short legs; a tail a third of its length. Bill tip at z 0.505, tail tip at -0.48
+const KOOKABURRA = {
+  lift: -0.045, // (short legs: it sits with its belly all but on the perch)
+  fine: 2,
+  body: [
+    [0.345, 0.118, 0.042, 0.044, 0.042],
+    [0.333, 0.122, 0.057, 0.055, 0.053],
+    [0.312, 0.126, 0.074, 0.067, 0.067],
+    [0.285, 0.129, 0.087, 0.076, 0.078],
+    [0.255, 0.13, 0.093, 0.078, 0.084],
+    [0.222, 0.126, 0.094, 0.076, 0.089],
+    [0.19, 0.112, 0.094, 0.074, 0.098],
+    [0.155, 0.09, 0.102, 0.08, 0.114],
+    [0.11, 0.06, 0.116, 0.092, 0.136],
+    [0.055, 0.034, 0.126, 0.1, 0.15],
+    [-0.01, 0.018, 0.122, 0.098, 0.142],
+    [-0.07, 0.014, 0.104, 0.084, 0.112],
+    [-0.115, 0.018, 0.076, 0.062, 0.07],
+    [-0.15, 0.026, 0.045, 0.038, 0.036],
+  ],
+  bill: {
+    rings: [
+      [0.347, 0.118, 0.043, 0.045, 0.043], // (just past the face's first ring and as wide: no rim round its root)
+      [0.375, 0.113, 0.036, 0.033, 0.031],
+      [0.41, 0.111, 0.031, 0.029, 0.027],
+      [0.445, 0.108, 0.025, 0.024, 0.022],
+      [0.475, 0.103, 0.017, 0.017, 0.015],
+      [0.495, 0.097, 0.009, 0.009, 0.007],
+      [0.505, 0.092, 0.003, 0.004, 0.003],
+    ],
+  },
+  tail: {
+    root: -0.15,
+    y: 0.03,
+    len: 0.33,
+    short: 0.006,
+    half: 0.04,
+    farHalf: 0.06,
+    drop: 0.003,
+    keel: 0.04,
+  },
+  wing: {
+    x: 0.075,
+    z: 0.17,
+    len: 0.66,
+    covert: 0.085,
+    coverts: [0, 0.09, 0.18, 0.26, 0.32, 0.38],
+    farCoverts: [0, 0.18, 0.38],
+    arm: {
+      n: 8,
+      first: 0.03,
+      step: 0.034,
+      farN: 3,
+      farFirst: 0.05,
+      farStep: 0.09,
+      z: 0.12,
+      len: 0.22,
+      half: 0.034,
+      farHalf: 0.06,
+    },
+    hand: {
+      n: 9,
+      first: 0.29,
+      step: 0.014,
+      farN: 4,
+      farStep: 0.035,
+      z: 0.12,
+      len: 0.22,
+      grow: 0.01,
+      farGrow: 0.022,
+      half: 0.034,
+      farHalf: 0.05,
+      fingers: 0,
+    },
+  },
+  leg: {
+    hip: [0.05, -0.05, 0.03],
+    heel: [0.056, 0.045, -0.03],
+    foot: [0.054, 0.012, 0],
+    thick: [0.024, 0.014, 0.012],
+    toes: [
+      [-0.5, 0.075],
+      [0, 0.085],
+      [0.5, 0.07],
+      [PI, 0.05],
+    ],
+    toeThick: [0.012, 0.009, 0.004],
+  },
+  eye: [0.079, 0.14, 0.292, 0.012],
+};
+// A Sulphur-crested Cockatoo, 48 cm: a big round head with a short deep bill hooked right over, a crest of six long
+// feathers, a robust body, a short square tail, broad round wings a metre across. Bill tip at z 0.455
+const COCKATOO = {
+  lift: -0.05, // (a parrot's short legs)
+  fine: 2,
+  body: [
+    [0.4, 0.125, 0.04, 0.042, 0.042],
+    [0.385, 0.13, 0.066, 0.064, 0.062],
+    [0.355, 0.136, 0.086, 0.082, 0.078],
+    [0.32, 0.14, 0.096, 0.09, 0.088],
+    [0.28, 0.134, 0.096, 0.088, 0.092],
+    [0.24, 0.118, 0.092, 0.08, 0.098],
+    [0.2, 0.092, 0.102, 0.086, 0.116],
+    [0.15, 0.06, 0.116, 0.096, 0.14],
+    [0.085, 0.036, 0.126, 0.104, 0.156],
+    [0.015, 0.02, 0.124, 0.102, 0.148],
+    [-0.05, 0.014, 0.106, 0.088, 0.118],
+    [-0.1, 0.016, 0.08, 0.066, 0.076],
+    [-0.135, 0.024, 0.048, 0.04, 0.038],
+  ],
+  bill: {
+    rings: [
+      [0.402, 0.125, 0.041, 0.043, 0.043],
+      [0.42, 0.114, 0.03, 0.034, 0.03],
+      [0.44, 0.1, 0.02, 0.024, 0.02],
+      [0.452, 0.084, 0.012, 0.016, 0.012],
+      [0.455, 0.068, 0.003, 0.005, 0.003],
+    ],
+  },
+  // (rooted from the forehead back over the crown, just under its feathers; standing, the front ones upright, the
+  // hind ones leaning back: vsJay's Form.crest turns them about the front root)
+  crest: {
+    n: 6,
+    y: 0.2,
+    z: 0.375,
+    fall: -0.02,
+    run: 0.075,
+    len: 0.27,
+    half: 0.016,
+    lean: 0.02,
+    spread: 0.6,
+  },
+  tail: {
+    root: -0.135,
+    y: 0.03,
+    len: 0.36,
+    short: 0.004,
+    half: 0.046,
+    farHalf: 0.07,
+    drop: 0.004,
+    keel: 0.05,
+  },
+  wing: {
+    x: 0.08,
+    z: 0.2,
+    len: 0.95,
+    covert: 0.1,
+    coverts: [0, 0.11, 0.22, 0.33, 0.42, 0.5, 0.56],
+    farCoverts: [0, 0.22, 0.42, 0.56],
+    arm: {
+      n: 10,
+      first: 0.03,
+      step: 0.04,
+      farN: 4,
+      farFirst: 0.05,
+      farStep: 0.12,
+      z: 0.14,
+      len: 0.26,
+      half: 0.034,
+      farHalf: 0.075,
+    },
+    hand: {
+      n: 10,
+      first: 0.41,
+      step: 0.018,
+      farN: 5,
+      farStep: 0.04,
+      z: 0.14,
+      len: 0.26,
+      grow: 0.02,
+      farGrow: 0.045,
+      half: 0.036,
+      farHalf: 0.055,
+      fingers: 0,
+    },
+  },
+  leg: {
+    hip: [0.055, -0.05, 0.03],
+    heel: [0.06, 0.05, -0.03],
+    foot: [0.06, 0.012, 0],
+    thick: [0.034, 0.022, 0.02],
+    thigh: [0.062, 0.054, 0.036],
+    toes: [
+      [-0.35, 0.1],
+      [0.3, 0.11],
+      [PI - 0.4, 0.09],
+      [PI + 0.35, 0.08],
+    ],
+    toeThick: [0.018, 0.014, 0.006],
+  },
+  eye: [0.083, 0.15, 0.345, 0.011],
+};
+// A male Superb Lyrebird: a pheasant's build, the size of a small hen. A small head carried high on a longish
+// neck, a rounded body, long strong legs for scratching, short round wings; and the tail, 70 cm of it: one length
+// here is 0.5 m (bill tip at z 0.51, the tail's root at -0.33), so the plumes are 1.4 lengths long
+const LYREBIRD = {
+  lift: 0.12,
+  fine: 2,
+  body: [
+    [0.45, 0.2, 0.016, 0.018, 0.016],
+    [0.435, 0.205, 0.03, 0.03, 0.028],
+    [0.41, 0.21, 0.04, 0.038, 0.036],
+    [0.38, 0.208, 0.042, 0.038, 0.04],
+    [0.35, 0.19, 0.04, 0.036, 0.044],
+    [0.31, 0.15, 0.046, 0.042, 0.06],
+    [0.26, 0.1, 0.07, 0.06, 0.09],
+    [0.19, 0.06, 0.1, 0.085, 0.13],
+    [0.1, 0.035, 0.12, 0.1, 0.155],
+    [0, 0.025, 0.125, 0.105, 0.155],
+    [-0.1, 0.03, 0.115, 0.095, 0.13],
+    [-0.2, 0.04, 0.09, 0.075, 0.09],
+    [-0.28, 0.05, 0.06, 0.05, 0.05],
+    [-0.33, 0.06, 0.035, 0.03, 0.028],
+  ],
+  bill: {
+    rings: [
+      [0.452, 0.2, 0.017, 0.019, 0.017],
+      [0.47, 0.194, 0.01, 0.01, 0.009],
+      [0.495, 0.188, 0.006, 0.006, 0.005],
+      [0.51, 0.182, 0.002, 0.002, 0.002],
+    ],
+  },
+  tail: {
+    root: -0.33,
+    y: 0.062,
+    // (the wires, the filmy plumes and the lyrates: how long each, and how wide the last two)
+    lyre: { wire: 1.42, film: 1.3, filmHalf: 0.06, len: 1.24, half: 0.05 },
+  },
+  wing: {
+    x: 0.07,
+    z: 0.18,
+    len: 0.65,
+    covert: 0.08,
+    coverts: [0, 0.09, 0.18, 0.26, 0.32, 0.38],
+    farCoverts: [0, 0.18, 0.38],
+    arm: {
+      n: 8,
+      first: 0.03,
+      step: 0.032,
+      farN: 3,
+      farFirst: 0.05,
+      farStep: 0.09,
+      z: 0.12,
+      len: 0.26,
+      half: 0.034,
+      farHalf: 0.06,
+    },
+    hand: {
+      n: 8,
+      first: 0.27,
+      step: 0.014,
+      farN: 4,
+      farStep: 0.035,
+      z: 0.12,
+      len: 0.24,
+      grow: 0.008,
+      farGrow: 0.02,
+      half: 0.034,
+      farHalf: 0.05,
+      fingers: 0,
+    },
+  },
+  leg: {
+    hip: [0.06, -0.08, -0.02],
+    heel: [0.07, 0.15, -0.1],
+    foot: [0.065, 0.012, -0.02],
+    thick: [0.04, 0.022, 0.02],
+    thigh: [0.075, 0.062, 0.04],
+    toes: [
+      [-0.45, 0.12],
+      [0, 0.135],
+      [0.45, 0.11],
+      [PI, 0.09],
+    ],
+    toeThick: [0.017, 0.012, 0.005],
+  },
+  eye: [0.036, 0.218, 0.408, 0.009],
+};
+// A small songbird (a robin, a wren, a thornbill, a whistler, a honeyeater): the jay's build, finer. Its species
+// differ by measure (shaders.js Form.knob: tail, bill, head, girth) and by coat, not by mesh
+const SONGBIRD = { ...JAY, fine: 2 };
+// ---- how each build is posed, beside the build itself. shaders.js formOf holds the same numbers as literals,
+// written by hand (formWGSL below would write a Form from these, but nothing calls it yet): change both. A stride
+// is read from here by ausbirds.js too, which paces the walk by it. fold: how close the shut wing folds;
+// flank: the body it lies on (x at the front, over the tail, from and to how far back); fan: the tail shut and
+// opening; head: the turning part (from z, to z) and its pivot (y over the axis, z); beat: the arm's swing, the
+// hand's, the hand's lag, the arm's mean lift; stride: a walk's (0: it hops); cover: the shut wing over the flank;
+// span: the spread hand's reach; crest: its pivot (y, z), how far it lies back, how it shrinks; mid: the middle
+// line of the body and of the head over the axis; bz: where the bill leaves the face
+KOOKABURRA.pose = {
+  fold: 1,
+  flank: [0.134, 0.035, 0.2, 0.42],
+  fan: [0.012, 0.1],
+  head: [0.15, 0.22, 0.1, 0.2],
+  beat: [0.65, 0.9, 0.7, 0.1],
+  stride: 0,
+  cover: [0.005, 0.92, 0.8, 0.1],
+  span: 1,
+  mid: [0.03, 0.128],
+  bz: 0.347,
+};
+COCKATOO.pose = {
+  fold: 0.85,
+  flank: [0.136, 0.035, 0.2, 0.4],
+  fan: [0.02, 0.13],
+  head: [0.2, 0.27, 0.11, 0.25],
+  beat: [0.45, 0.6, 0.4, 0.12],
+  stride: 0.14,
+  cover: [0.03, 1.1, 0.5, 0.3],
+  span: 0.9,
+  crest: [0.2, 0.375, 1.5, 0.8],
+  mid: [0.036, 0.137],
+  bz: 0.402,
+};
+LYREBIRD.pose = {
+  fold: 1,
+  flank: [0.128, 0.045, 0.2, 0.5],
+  fan: [0.01, 0.16],
+  head: [0.3, 0.37, 0.19, 0.37],
+  beat: [0.8, 1, 0.6, 0.1],
+  stride: 0.4,
+  cover: [0.02, 1, 0.6, 0.25],
+  span: 1,
+  lyre: 1,
+  mid: [0.04, 0.205],
+  bz: 0.452,
+};
+RAVEN.pose = {
+  fold: 0.8,
+  flank: [0.134, 0.035, 0.2, 0.4],
+  fan: [0.02, 0.14],
+  head: [0.215, 0.28, 0.09, 0.24],
+  beat: [0.9, 1.1, 0.5, 0.05],
+  stride: 0.2,
+  cover: [0.045, 1.25, 0.35, 0.4],
+  span: 0.82,
+  mid: [0.028, 0.108],
+  bz: 0.372,
+};
+SONGBIRD.pose = {
+  fold: 1,
+  flank: [0.128, 0.03, 0.2, 0.42],
+  fan: [0.012, 0.1],
+  head: [0.235, 0.3, 0.095, 0.26],
+  beat: [0.7, 1, 0.9, 0.12],
+  stride: 0,
+  cover: [0, 0.85, 0.85, 0],
+  span: 1,
+  crest: [0.178, 0.34, 0.75, 0.6],
+  mid: [0.025, 0.113],
+  bz: 0.415,
+};
+// the ash forest's builds, in the order scene.js keeps their meshes (each near, then far)
+export const BUILDS = {
+  kookaburra: KOOKABURRA,
+  cockatoo: COCKATOO,
+  lyrebird: LYREBIRD,
+  songbird: SONGBIRD,
+  raven: RAVEN,
+};
+// A species' Form as WGSL: its build's numbers, and its own measure of the build (tweak: tail, bill, drop (a bill
+// bent down), head, girth, crest (its size: 0 none), stride, beat, span). Kept in step with shaders.js Form
+export function formWGSL(build, tweak = {}) {
+  const B = BUILDS[build],
+    P = B.pose,
+    W = B.wing,
+    n = (v) => {
+      const text = Number(v).toFixed(4);
+      return text.includes('.') ? text : `${text}.`;
+    },
+    v = (list) => `vec${list.length}f(${list.map(n).join(', ')})`;
+  return `Form(${[
+    n(AXIS - 0.1 + (B.lift || 0)),
+    v([W.x, W.z]),
+    n(W.len),
+    n(W.hand.first - 0.012),
+    n(W.hand.first + (W.hand.n - 1) * W.hand.step),
+    n(P.fold),
+    v(P.flank),
+    n(B.tail.root),
+    v(P.fan),
+    n(B.leg.foot[0]),
+    n(B.leg.heel[1] + 0.02),
+    v(P.head),
+    v(tweak.beat || P.beat),
+    n(tweak.stride ?? P.stride),
+    v(P.cover),
+    n(P.span * (tweak.span ?? 1)),
+    v(P.crest || [0, 0, 0, 0]),
+    v([P.lyre || 0, B.tail.y]),
+    v([tweak.tail ?? 1, tweak.bill ?? 1, tweak.head ?? 1, tweak.girth ?? 1]),
+    v([P.bz, B.eye[2], B.eye[1], tweak.drop ?? 0]),
+    v(P.mid),
+    v([P.crest ? (tweak.crest ?? 1) : 0, 0]),
+  ].join(', ')})`;
+}
 export const meshJayNear = (far) => meshCorvid(JAY, far);
 export const meshRaven = (far) => meshCorvid(RAVEN, far);
+// (the ash forest's: 'kookaburra', 'cockatoo', 'lyrebird')
+export const meshBird = (name, far) =>
+  name in BUILDS && !['kookaburra', 'cockatoo', 'lyrebird'].includes(name)
+    ? meshCorvid(BUILDS[name], far)
+    : meshAsh(name, far);
+const meshAsh = (name, far) =>
+  meshCorvid(
+    { kookaburra: KOOKABURRA, cockatoo: COCKATOO, lyrebird: LYREBIRD }[name],
+    far,
+  );
 // how far a bird's body is pitched up at rest: a jay sits upright on a perch, less so on the ground
 const restOf = (bird) =>
   bird.mode === 'perch'
@@ -2517,6 +3044,7 @@ export function makeBirds({
     data,
     blots,
     counts,
+    slots: 4, // (the meshes scene.js draws by counts: then the blots' count, then the sticks')
     // update(dt, walker): dt by the scene's clock; walker: x y z (the eye), speed, still (seconds stood still),
     // rain and fog (0 to 1)
     update(dt, walker) {

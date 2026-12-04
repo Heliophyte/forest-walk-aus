@@ -2,7 +2,7 @@
 
 /** A dev machine: the tik served by `codetik dev` on this computer (`forest` in the console, keyboard walking). */
 export const DEV: boolean;
-/** Picks the tier, High, Medium or Low (quality.js tells how), and sets what goes with it; before the scene loads. */
+/** Picks the tier, Ultra, High, Medium or Low (quality.js tells how), and sets what goes with it; before the scene loads. */
 export function chooseLevel(): Promise<void>;
 /** The start guard (quality.js tells how): runs once, first of all, before the loader's painting shows (a new
  * version starts full); gives the step. */
@@ -17,8 +17,9 @@ export function fullStart(): void;
 export let LAST_FAILED: boolean;
 /** The tier running, by name (set by chooseLevel). */
 export let TIER: string;
-/** The tier running is High; is Low (set by chooseLevel). */
+/** The tier running is High or over it; is Ultra (a desk's, over High); is Low (set by chooseLevel). */
 export let HIGH: boolean;
+export let ULTRA: boolean;
 export let LOW: boolean;
 /** The tiers a pick may name, lowest first. */
 export const TIERS: string[];

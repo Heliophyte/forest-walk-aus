@@ -2,7 +2,9 @@
 // terrain's shape (buildTerrain, trailField), every tree, plant, rock and piece of woodwork (makeWorld, as instance
 // stores sorted by culling cell), and the procedural meshes. scene.js calls it. Each part seeds the random stream
 // (rseed): a part that draws more or fewer numbers moves everything drawn after it up to the next rseed.
-import { HIGH, NEAR_D, THIN } from './quality.js';
+import { ASH } from './biome.js';
+import { STRIP_WIDE, wraps } from './photo.js';
+import { HIGH, LOW, NEAR_D, THIN } from './quality.js';
 import {
   abs,
   atan2,
@@ -51,7 +53,7 @@ import {
   VS,
 } from './math.js';
 import { farOutline } from './atlas.js';
-import { alongStreams, creekAt } from './water.js';
+import { alongStreams, creekAt, obstacle } from './water.js';
 
 // ============================================================================
 // world layout + procedural content generation (load-time only)
@@ -220,6 +222,18 @@ export const LABELS = [
   'Trailhead',
   'Bridge',
 ];
+// What a board shows for each of those names in the ash forest (biome.js): the generator knows the places by the
+// names above, an Australian walking track calls them these
+export const SHOWN = ASH
+  ? {
+      Meadow: 'Clearing',
+      'Old growth': 'Big trees',
+      Glade: 'Fern gully',
+      Rock: 'The rock',
+      Trailhead: 'Car park',
+      Bridge: 'Footbridge',
+    }
+  : {};
 const WHERE = [
   ['Old growth', 'Old growth'],
   ['Meadow', 'Old growth'],
@@ -522,6 +536,10 @@ export function makeWorld(D, T) {
     stump: [],
     fence: [],
     fall: [],
+    // forks high in gums near the path, where a cockatoo sits (ausbirds.js): x y z, and the height on the tree that
+    // the trunk's shader sways that point of the mesh by, for the bird to sway with it
+    roost: [],
+    rock: [],
     sign: [],
   };
   // High keeps one pebble in 2, Medium and Low one in 4 (THIN; picked by a hash, so the random stream stays the same).
@@ -534,7 +552,15 @@ export function makeWorld(D, T) {
     // and is (or hangs) under 2.3 m over the ground is cut short to that, or left out. (Not short grass and the
     // leaves lying on the ground: a grass track is made of them)
     const room = trailD(x, z) - trailHalf(trailK(x, z)) - 0.5;
-    if (
+    // (The ash forest's bush stem is cut where its own curve first comes that near a path, and keeps the curve up
+    // to there (bend is the turn over its whole length): cut straight to `room` it bent elsewhere, and the leaf
+    // cards laid along it, each cut by the rule itself, hung in the air)
+    if (ASH && type === 8 && hA < 1) {
+      const f = stemKept(x, y, z, len, yaw, tilt, bend);
+      if (f < 0.15) return;
+      len *= f;
+      bend = 0.3 + (bend - 0.3) * f;
+    } else if (
       room < len &&
       !(type === 4 && len < 0.9) &&
       !(hA === 0 && len < 0.3) &&
@@ -544,6 +570,11 @@ export function makeWorld(D, T) {
       wid *= room / len;
       len = room;
     }
+    // (the ash forest's fern frond is a photograph, by s2 one of two takes or the dead one, W_LEAF STRIP_AT: its
+    // card is as wide as that picture's frond is to its length)
+    if (ASH && type === 2)
+      wid =
+        len * STRIP_WIDE[s2 > 0.92 ? 2 : s2 > 0.46 ? 5 : 3] * (0.9 + 0.2 * s2);
     L[cellOf(x, z)].push(x, y, z, len, yaw, tilt, wid, hA, type, s1, s2, bend);
     if (L === big)
       (hA < NEAR_D + 3 ? low : high)[cellOf(x, z)].push(
@@ -601,6 +632,13 @@ export function makeWorld(D, T) {
     );
   const shade = new Float32Array((NX / 2) * (NY / 2) * (NZ / 2)); // light the crowns take, per cell of the light volume
   const blocks = []; // x, z, radius of what the walker goes round: trunks, boulders, logs, posts
+  // blockTop: how many metres each of them stands over the ground, one number to a disc of blocks: a sight line or a
+  // flight passes over a log. Every disc goes in through block(), so the two lists cannot drift apart
+  const blockTop = [],
+    block = (x, z, r, top) => {
+      blocks.push(x, z, r);
+      blockTop.push(top);
+    };
   // What stops the walker along a line (rails, fences, the unseen edges of crossings and the dock): x0, z0, x1, z1,
   // radius. A row of discs there was a wall with a bump at each disc, and the walker sliding along it bounced. Their
   // discs of old stay in `touch`, for the contact map only, so the ground's shading is as it was
@@ -665,6 +703,19 @@ export function makeWorld(D, T) {
       z + (st * a + ct * b) * sin(yaw),
     ];
   };
+  // How much of a stem from its root stays clear of the paths: it ends where its curve first comes within 0.65 m
+  // of a path's edge under head height (leaf cuts the ash forest's bush stems there; bush drops the cards beyond)
+  const stemKept = (x, y, z, len, yaw, tilt, bend) => {
+    for (let v = 0.1; v < 1.05; v += 0.1) {
+      const p = onLeaf(x, y, z, len, yaw, tilt, bend, v);
+      if (
+        trailD(p[0], p[2]) - trailHalf(trailK(p[0], p[2])) < 0.65 &&
+        p[1] - gy(p[0], p[2]) < 2.3
+      )
+        return v - 0.1;
+    }
+    return 1;
+  };
   // a crown's shade, into the cells of the light volume it fills
   const canopy = (x, y0, y1, z, r, k) => {
     const hx = round((x - OX) / VS / 2),
@@ -715,21 +766,25 @@ export function makeWorld(D, T) {
       rt = r0 * (1 - (0.85 * h) / H),
       bx = x + l[0] * h + cos(a) * rt,
       bz = z + l[1] * h + sin(a) * rt;
-    leaf(
-      big,
-      bx,
-      y + h,
-      bz,
-      len,
-      a,
-      tilt,
-      len * 0.62,
-      h,
-      13,
-      0.5,
-      hash(7),
-      bend,
-    );
+    // (in the ash forest a bare stub of a limb, type 8, filed with the limbs: a conifer's dead branch has twigs)
+    if (ASH)
+      leaf(limb, bx, y + h, bz, len, a, tilt, 0.07, h, 8, 0.5, hash(7), bend);
+    else
+      leaf(
+        big,
+        bx,
+        y + h,
+        bz,
+        len,
+        a,
+        tilt,
+        len * 0.62,
+        h,
+        13,
+        0.5,
+        hash(7),
+        bend,
+      );
     perches.push(bx, y + h, bz, len, a, tilt, bend, 1);
   };
   // the trunk's turn for a lean: tipped that way, spun about itself by chance
@@ -757,7 +812,7 @@ export function makeWorld(D, T) {
       min(H * (pole ? rr(0.09, 0.13) : rr(0.14, 0.2)), 6.5) *
       (kind === 1 ? 1.15 : 1);
     solid(4 + kind, x, y - 0.5, z, H, tipped(l), 2, kind + hue * 0.99);
-    blocks.push(x, z, r0 * 1.25 + 0.15);
+    block(x, z, r0 * 1.25 + 0.15, H);
     screen(x, z, r0 * 2.2 + (pole ? 0.15 : 0.5));
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
     if (!pole) spots.bough.push([x + l[0] * h0, y + h0, z + l[1] * h0, Lm]);
@@ -983,7 +1038,7 @@ export function makeWorld(D, T) {
       sy = y + bh,
       sz = z + l[1] * bh;
     solid(4 + kind, x, y - 0.4, z, H, tipped(l), 2, kind + hue * 0.99);
-    blocks.push(x, z, H * 0.022 + 0.15);
+    block(x, z, H * 0.022 + 0.15, H);
     pathPerch(x, y, z, l, H * 0.022, H);
     screen(x, z, H * 0.044 + 0.4);
     for (let j = 0; j < nl; j++) {
@@ -1058,7 +1113,9 @@ export function makeWorld(D, T) {
           L = rr(1.2, 2.1) * (kind === 3 ? 0.75 : 1),
           jx = rr(-o, o),
           jz = rr(-o, o),
-          along = (jx * e[3] + jy * e[4] + jz * e[5]) / (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]),
+          along =
+            (jx * e[3] + jy * e[4] + jz * e[5]) /
+            (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]),
           on = clamp(t + along, e[6], 1),
           py = e[1] + e[4] * on;
         leaf(
@@ -1109,15 +1166,16 @@ export function makeWorld(D, T) {
     if (kind === 2)
       spots.maple.push([x + l[0] * cy, y + cy, z + l[1] * cy, rx]);
   };
-  const snag = (x, y, z) => {
-    const h = rr(6, 11);
+  const snag = (x, y, z, h = rr(6, 11)) => {
     solid(9, x, y - 0.3, z, h, tipped(lean()), 2, 5 + rnd() * 0.99);
-    blocks.push(x, z, h * 0.05 + 0.2);
+    block(x, z, h * 0.05 + 0.2, h);
     screen(x, z, h * 0.1);
   };
   // A young hemlock of the understory: a pole's trunk and flat lacy sprays in tiers almost to the ground. With the
   // bushes these fill the space between the big trunks, which is what makes a forest read as dense
   const young = (x, y, z, H = rr(2.5, 9)) => {
+    // (the ash forest's understory tree is a tree fern, half as tall)
+    if (ASH) return treeFern(x, y, z, H * 0.5);
     const hue = rr(0.5, 0.85),
       ph = rnd() * TAU,
       l = lean();
@@ -1125,7 +1183,7 @@ export function makeWorld(D, T) {
     // (a seedling under 2 m, as on a log's back, is in nobody's way and screens nothing)
     if (H >= 2) {
       spots.young.push([x, y, z, H]);
-      blocks.push(x, z, 0.3);
+      block(x, z, 0.3, H);
       screen(x, z, H * 0.3);
     }
     // a soft cone of short drooping boughs in tiers, from a hand over the ground to its nodding tip (type 9)
@@ -1171,7 +1229,7 @@ export function makeWorld(D, T) {
   const bush = (x, y, z) => {
     // most still green, some turned yellow, a few orange or red (the maple's hues, folC in shaders.js)
     const R = rr(0.9, 2.1),
-      turn = rnd(),
+      turn = ASH ? 0 : rnd(), // (the ash forest's shrubs are evergreen: all of the green hues)
       hue =
         turn < 0.45
           ? rr(0.91, 0.99)
@@ -1185,7 +1243,7 @@ export function makeWorld(D, T) {
     // (the walker goes round a bush, not through its leaves; but it never narrows a path)
     {
       const r = min(R * 0.55, trailD(x, z) - trailHalf(trailK(x, z)) - 0.65);
-      if (r > 0.15) blocks.push(x, z, r);
+      if (r > 0.15) block(x, z, r, R);
     }
     const ns = 3 + ((rnd() * 3) | 0),
       nc = 14 + ((rnd() * 14) | 0);
@@ -1209,24 +1267,29 @@ export function makeWorld(D, T) {
         rnd(),
         bend,
       );
+      // (the ash forest: a card rooted on the part of the stem a path cut away goes with it; its numbers are
+      // drawn all the same, so nothing after it moves)
+      const keep = ASH ? stemKept(x, y, z, ll, az, tilt, bend) : 1;
       for (let i = Math.ceil(nc / ns); i > 0; i--) {
-        const p = onLeaf(x, y, z, ll, az, tilt, bend, rr(0.4, 1)),
-          L = rr(0.6, 1.1);
-        leaf(
-          shrub,
-          p[0] + rr(-0.15, 0.15),
-          p[1] + rr(-0.05, 0.1),
-          p[2] + rr(-0.15, 0.15),
-          L,
-          az + rr(-1.1, 1.1),
-          PI / 2 + rr(-0.15, 0.25),
-          L * rr(0.75, 1),
-          max(p[1] - y, 0.05),
-          11,
-          clamp(hue + rr(-0.06, 0.06), 0, 0.999),
-          rnd(),
-          rr(0.3, 0.4),
-        );
+        const v = rr(0.4, 1),
+          p = onLeaf(x, y, z, ll, az, tilt, bend, v),
+          L = rr(0.6, 1.1),
+          card = [
+            shrub,
+            p[0] + rr(-0.15, 0.15),
+            p[1] + rr(-0.05, 0.1),
+            p[2] + rr(-0.15, 0.15),
+            L,
+            az + rr(-1.1, 1.1),
+            PI / 2 + rr(-0.15, 0.25),
+            L * rr(0.75, 1),
+            max(p[1] - y, 0.05),
+            ASH ? 18 : 11,
+            clamp(hue + rr(-0.06, 0.06), 0, 0.999),
+            rnd(),
+            rr(0.3, 0.4),
+          ];
+        if (v <= keep) leaf(...card);
       }
     }
   };
@@ -1253,6 +1316,333 @@ export function makeWorld(D, T) {
       );
     }
   };
+  // A gum (the ash forest's Mountain Ash): its trunk and limbs are one of a few meshes (GUMS, a giant GIANTS, built
+  // by meshTrunk from gumSkel), turned its own way; its leaves hang as cards from that skeleton's branchlet tips
+  // and ribbons of shed bark from its forks. Past its hue and lean it draws numbers of its own (own), so a change
+  // here moves no other tree
+  const gum = (x, y, z, H, giant) => {
+    const hue = rnd(),
+      l = lean().map((v) => v * 0.5), // (a gum stands straighter than most)
+      r0 = H * (giant ? 0.022 : 0.013),
+      q = tipped(l);
+    let sd = (rnd() * 4294967296) >>> 0;
+    const own = () =>
+        (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296,
+      or = (a, b) => a + (b - a) * own(),
+      kinds = giant ? GIANTS : GUMS,
+      kind = kinds[(own() * kinds.length) | 0],
+      sk = gumSkel(kind),
+      bh = H * GUM_BOLE,
+      cy = H * or(0.8, 0.85),
+      rx = H * or(0.13, 0.18),
+      ry = H * or(0.11, 0.15),
+      sx = x + l[0] * bh,
+      sy = y + bh,
+      sz = z + l[1] * bh,
+      // a point of the skeleton (1 tall, from the mesh's foot half a metre down) in the world, and a way of it
+      way = (d) => {
+        const tx = 2 * (q[1] * d[2] - q[2] * d[1]),
+          ty = 2 * (q[2] * d[0] - q[0] * d[2]),
+          tz = 2 * (q[0] * d[1] - q[1] * d[0]);
+        return [
+          d[0] + q[3] * tx + q[1] * tz - q[2] * ty,
+          d[1] + q[3] * ty + q[2] * tx - q[0] * tz,
+          d[2] + q[3] * tz + q[0] * ty - q[1] * tx,
+        ];
+      },
+      at = (p) => {
+        const v = way(p);
+        return [x + v[0] * H, y - 0.5 + v[1] * H, z + v[2] * H];
+      };
+    // (its bark is a picture wrapped round it, so many times: photo.js)
+    solid(4 + kind, x, y - 0.5, z, H, q, 2, 7 + hue * 0.99, wraps(r0, 0));
+    block(x, z, r0 * 1.5 + 0.15, H * GUM_BOLE); // (to its bole's top: over that it is limbs, the crown veil's)
+    screen(x, z, r0 * 2.4 + 0.3);
+    if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
+    pathPerch(x, y, z, l, r0, H);
+    // (near the path, two of its forks are roosts: the top of the limb there, and the fork's height in the mesh,
+    // W_SOLID place()'s lp.y * sc. Picked by a hash: no stream moves)
+    if (trailD(x, z) < 22 && H > 22)
+      for (let j = 0; j < 2; j++) {
+        const f =
+            sk.forks[
+              floor(
+                ihash(round(x * 20), round(z * 20), 40 + j) * sk.forks.length,
+              )
+            ],
+          p = at(f.p);
+        spots.roost.push([p[0], p[1] + f.r * H, p[2], f.p[1] * H]);
+      }
+    // Its leaves: a card rooted on a branchlet's tip, heading on the way the branchlet does and hanging (a gum's
+    // leaves droop). On most tips of a tall tree and half of a small one's, dealt round them (step: a number no
+    // count of tips divides, so every tip is reached before any twice); a small tree's cards are smaller
+    const size = 0.55 + 0.45 * min(H / 60, 1),
+      T = sk.tips.length,
+      n = round(T * (0.5 + 0.42 * min(H / 60, 1))),
+      step = [7, 11, 13, 17, 19, 23].find((v) => T % v),
+      first = (own() * T) | 0;
+    for (let i = 0; i < n; i++) {
+      const t = sk.tips[(first + i * step) % T],
+        p = at(t.p),
+        d = way(t.d),
+        L = or(2.1, 3.3) * size;
+      leaf(
+        big,
+        p[0],
+        p[1],
+        p[2],
+        L,
+        atan2(d[2], d[0]) + or(-0.9, 0.9),
+        clamp(Math.acos(clamp(d[1], -1, 1)) + or(0.3, 1), 0.5, 2.8),
+        L * or(0.7, 0.95),
+        p[1] - y,
+        14,
+        clamp(hue + or(-0.05, 0.05), 0, 0.999),
+        own(),
+        or(0.4, 0.7),
+      );
+    }
+    // Ribbons of shed bark: long and thin, hanging from the forks of its limbs, under the limb (its card is as
+    // wide as its picture's column is to its length, photo.js STRIP_WIDE, and then half as wide: the ribbon
+    // itself is a sixth of that, a hand across at most)
+    for (
+      let j = giant
+        ? 7 + ((own() * 4) | 0)
+        : H > 27
+          ? 3 + ((own() * 4) | 0)
+          : (own() * 3) | 0;
+      j > 0;
+      j--
+    ) {
+      const f = sk.forks[(own() * sk.forks.length) | 0],
+        p = at(f.p),
+        L = min(or(5, 12) * size, p[1] - y - 2.6);
+      if (L > 2)
+        leaf(
+          limb,
+          p[0],
+          p[1] - f.r * H * 0.7,
+          p[2],
+          L,
+          own() * TAU,
+          PI - or(0.02, 0.1),
+          L * STRIP_WIDE[4] * or(0.3, 0.5),
+          p[1] - y,
+          16,
+          0.5,
+          own(),
+          or(0.3, 0.33),
+        );
+    }
+    canopy(
+      x + l[0] * cy,
+      y + cy - ry,
+      y + cy + ry,
+      z + l[1] * cy,
+      rx * 0.8,
+      0.025,
+    );
+    // (its far picture: from the fork up, atlas.js farTree 8 or 9)
+    farT[cellOf(x, z)].push(
+      sx,
+      sy,
+      sz,
+      (H - bh) * 1.12,
+      atan2(l[1], l[0]),
+      Math.atan(hypot(l[0], l[1])),
+      rx * 2.5,
+      bh,
+      12,
+      hue,
+      own(),
+      (8.5 + (own() < 0.5)) / 16, // (the ash forest's far pictures: sixteen, W_LEAF vsFar)
+    );
+    litter.push(x, z, rx * 1.5);
+    if (giant) spots.maple.push([x + l[0] * cy, y + cy, z + l[1] * cy, rx]);
+  };
+  // A wattle of the understory, in winter flower (a Silver Wattle): a slim grey trunk (a birch's shape, an oak's
+  // bark) and a light crown of fine leaves, grey-green or yellow with blossom by its hue (type 15), built as
+  // broadleaf builds one
+  const wattle = (x, y, z) => {
+    const H = rr(7, 14),
+      hue = rnd(),
+      l = lean();
+    const cy = H * rr(0.62, 0.7),
+      rx = H * rr(0.2, 0.28),
+      ry = H * rr(0.26, 0.32),
+      n = floor(rx * ry * 12),
+      nl = 5 + ((rnd() * 3) | 0),
+      bh = H * 0.5,
+      sx = x + l[0] * bh,
+      sy = y + bh,
+      sz = z + l[1] * bh;
+    solid(4 + 3, x, y - 0.4, z, H, tipped(l), 2, 4 + hue * 0.99);
+    block(x, z, H * 0.02 + 0.15, H);
+    pathPerch(x, y, z, l, H * 0.02, H);
+    screen(x, z, H * 0.04 + 0.4);
+    for (let j = 0; j < nl; j++) {
+      const az = (j / nl) * TAU + rr(-0.4, 0.4),
+        u = rr(-0.25, 0.95),
+        s = sqrt(1 - u * u),
+        reach = rr(0.75, 1);
+      const dx = x + l[0] * cy + cos(az) * s * rx * reach - sx,
+        dy = y + cy + u * ry * reach - sy,
+        dz = z + l[1] * cy + sin(az) * s * rx * reach - sz,
+        ll = hypot(dx, dy, dz);
+      leaf(
+        limb,
+        sx,
+        sy,
+        sz,
+        ll,
+        atan2(dz, dx),
+        Math.acos(clamp(dy / ll, -1, 1)),
+        H * 0.008 + 0.035,
+        bh,
+        8,
+        0.5,
+        rnd(),
+        0.3,
+      );
+      for (let i = Math.ceil(n / nl); i > 0; i--) {
+        const on = rr(0.4, 1),
+          L = rr(1, 1.7),
+          py = sy + dy * on;
+        leaf(
+          big,
+          sx + dx * on,
+          py,
+          sz + dz * on,
+          L,
+          az + rr(-0.7, 0.7),
+          clamp(Math.acos(u) + rr(-0.5, 0.5) + 0.3, 0.15, 2.8),
+          L * rr(0.75, 1),
+          py - y,
+          15,
+          clamp(hue + rr(-0.05, 0.05), 0, 0.999),
+          rnd(),
+          rr(0.3, 0.6),
+        );
+      }
+    }
+    canopy(
+      x + l[0] * cy,
+      y + cy - ry,
+      y + cy + ry,
+      z + l[1] * cy,
+      rx * 0.8,
+      0.03,
+    );
+    farT[cellOf(x, z)].push(
+      x + l[0] * (cy - ry * 1.6),
+      y + cy - ry * 1.6,
+      z + l[1] * (cy - ry * 1.6),
+      ry * 3.1,
+      atan2(l[1], l[0]),
+      Math.atan(hypot(l[0], l[1])),
+      rx * 2.2,
+      cy - ry,
+      12,
+      hue,
+      rnd(),
+      10.5 / 16,
+    );
+    litter.push(x, z, rx * 1.4);
+  };
+  // A tree fern (a Soft Tree Fern): a thick dark trunk of matted roots, flared at its foot (trunk 9; a short one's
+  // 10, as thick though half as tall), and a crown first of all: two dozen long fronds that leave the rim of its top
+  // steeply and arch right over under their own weight, their tips hanging (type 17, a frond of its own; the bend
+  // is the whole turn, W_LEAF curve), a few young ones standing in the middle, and a skirt of dead brown ones down
+  // the trunk. Its fronds are strips, filed with the limbs: drawn as far as the trees are, and with rows enough to
+  // curve (scene.js pLeafL in the ash forest)
+  function treeFern(x, y, z, H = rr(1.2, 4.6)) {
+    // (none where its fronds would reach over a path: leaf would cut them all away and leave a bare post)
+    if (trailD(x, z) - trailHalf(trailK(x, z)) < 2.6) return;
+    const l = lean().map((v) => v * 1.5), // (many lean)
+      short = H < 2.2,
+      r = H * (short ? 0.11 : 0.055); // its trunk's radius (meshTrunk 10, 9)
+    solid(
+      4 + (short ? 10 : 9),
+      x,
+      y - 0.25,
+      z,
+      H,
+      tipped(l),
+      2,
+      10 + rnd() * 0.99,
+      wraps(r, 2),
+    );
+    // (one under 1 m, as on a log's back, is in nobody's way and screens nothing)
+    if (H >= 1) {
+      spots.young.push([x, y, z, H]);
+      block(x, z, r + 0.15, H);
+      screen(x, z, 1.2);
+    }
+    // (the trunk's top: its mesh stands 0.25 m into the ground and is H tall, 1.3 r thick under its shoulder)
+    const tx = x + l[0] * H,
+      ty = y + H - 0.25,
+      tz = z + l[1] * H,
+      n = 18 + ((rnd() * 9) | 0),
+      ph = rnd() * TAU,
+      size = min(1, 0.4 + H * 0.2); // (a small one's fronds are shorter)
+    // a frond heading a: len long, leaving at tilt from upright, turning over by `turn` radians along its length.
+    // It roots inside the trunk's top, out from its middle and down from its top (in trunk radii and metres), so
+    // it comes out through the bark already in leaf (its picture has no bare stalk: tex-build.py STRIPS)
+    // (s2 says which picture it is, W_LEAF STRIP_AT: under .45 the first take, to .9 the second, .96 the dead one;
+    // its card is as wide as that picture's frond is, photo.js STRIP_WIDE)
+    // (a live frond above Low is two strips, one each side of its stalk, types 19 and 20: W_LEAF FOLD lifts them
+    // into a shallow V. Both are the same record but for the type, so they curve, sway and thin as one)
+    const frond = (a, len, tilt, turn, dead, out, down) => {
+      const s2 = dead ? 0.96 : rnd() * 0.9,
+        wid = len * STRIP_WIDE[dead ? 2 : s2 < 0.45 ? 0 : 1] * rr(0.92, 1.08),
+        s1 = rnd();
+      for (const type of dead || LOW ? [17] : [19, 20])
+        leaf(
+          limb,
+          tx + cos(a) * r * out,
+          ty - down,
+          tz + sin(a) * r * out,
+          len,
+          a,
+          tilt,
+          wid,
+          H,
+          type,
+          s1,
+          s2,
+          0.3 + turn / 3.4,
+        );
+    };
+    // (in two rings: the inner leaves steeper and turns less, so the crown is a bowl, not a wheel)
+    for (let j = 0; j < n; j++) {
+      const inner = j % 3 === 0;
+      frond(
+        ph + j * 2.4 + rr(-0.25, 0.25),
+        rr(2.3, 3.7) * size * (inner ? 0.85 : 1),
+        inner ? rr(0.3, 0.5) : rr(0.5, 0.85),
+        inner ? rr(0.7, 1.1) : rr(1.1, 1.75),
+        false,
+        inner ? 0.45 : 0.85,
+        inner ? 0.05 : 0.09,
+      );
+    }
+    for (let j = 0; j < 3; j++)
+      frond(
+        rnd() * TAU,
+        rr(0.9, 1.7) * size,
+        rr(0.08, 0.25),
+        rr(0.1, 0.5),
+        false,
+        0.2,
+        0.04,
+      );
+    // (the dead ones hang from under the shoulder, against the trunk)
+    for (let j = 4 + ((rnd() * 4) | 0); j > 0; j--) {
+      const len = min(rr(1.3, 2.4), H - 0.25);
+      if (len > 0.6)
+        frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true, 1.15, 0.2);
+    }
+  }
 
   // The forest: one tree at most per 2.6 m cell, thinner where a noise says so; none on the trail, in the creek, by
   // the water or in the clearings. Half the conifers are thin poles: it is the many trunks that make a forest dense
@@ -1271,6 +1661,22 @@ export function makeWorld(D, T) {
     taken.add(key);
     const mp = zone(MAPLES, x, z) * 0.85,
       bp = zone(BIRCHES, x, z) * 0.8;
+    if (ASH) {
+      // The ash forest: gums of every age, a share of them old giants; where the maples stood, wattle in stands;
+      // where the birches stood, young ash close together, pale poles; wattles and dead stags among them all
+      if (giant) gum(x, y, z, rr(47, 52), true);
+      else if (u < mp * 0.8) wattle(x, y, z);
+      else if (u < mp * 0.8 + bp) gum(x, y, z, rr(16, 27), false);
+      else if (u > 0.93) wattle(x, y, z);
+      else if (u > 0.905) snag(x, y, z, rr(9, 24));
+      else {
+        const c = rnd();
+        if (c < 0.42) gum(x, y, z, rr(14, 26), false);
+        else if (c < 0.86) gum(x, y, z, rr(28, 44), false);
+        else gum(x, y, z, rr(42, 50), true);
+      }
+      return;
+    }
     if (giant) conifer(x, y, z, 1, rr(34, 40));
     else if (u < mp) broadleaf(x, y, z, rnd() < 0.22 ? 4 : 2);
     else if (u < mp + bp) broadleaf(x, y, z, 3);
@@ -1342,8 +1748,34 @@ export function makeWorld(D, T) {
             sstep(10, 0.5, creekAt(x, z)[0]),
             sstep(0.35, 0.6, fbm(x * 0.05, 2, z * 0.05, 2)),
           )
-    )
+    ) {
       cluster(x, y, z, 6 + ((rnd() * 6) | 0), 2, 0.7, 1.6, 0.3, 0.5, 1.3, 0.4);
+      // (the ash forest's floor is mostly fern, and in clumps: one or two more beside it)
+      if (ASH)
+        for (let j = (rnd() * 3) | 0; j > 0; j--) {
+          const a2 = rnd() * TAU,
+            d2 = rr(0.6, 1.5),
+            x2 = x + cos(a2) * d2,
+            z2 = z + sin(a2) * d2;
+          if (
+            clearOf(x2, z2, 1.5, trailHalf(trailK(x2, z2)) + 0.5, 0.35) &&
+            openAt(x2, z2) < 0.5
+          )
+            cluster(
+              x2,
+              gy(x2, z2),
+              z2,
+              5 + ((rnd() * 5) | 0),
+              2,
+              0.6,
+              1.4,
+              0.3,
+              0.5,
+              1.3,
+              0.4,
+            );
+        }
+    }
   }
 
   // ferns line the trail on both sides, as they do every path through these woods
@@ -1554,8 +1986,8 @@ export function makeWorld(D, T) {
           PI / 2 + rr(-0.25, 0.1),
           L * rr(0.7, 0.95),
           0,
-          3,
-          rnd(),
+          ASH ? 14 : 3, // (the ash forest's: a spray of gum leaves, of the hues gone brown)
+          ASH ? rr(0.96, 0.999) : rnd(),
           rnd(),
           rr(0.28, 0.4),
         );
@@ -1575,7 +2007,7 @@ export function makeWorld(D, T) {
           rr(1.1, 1.5),
           L * rr(0.8, 1.1),
           0,
-          3,
+          ASH ? 18 : 3,
           rr(0.91, 0.99),
           rnd(),
           rr(0.28, 0.4),
@@ -1674,7 +2106,7 @@ export function makeWorld(D, T) {
       creekAt(x, z)[0] < 6 ? 0.8 : 9,
     );
     solid((rnd() * 2) | 0, x, y - sc * 0.1, z, sc, qRand(), 1, rnd(), 1, 0);
-    if (sc > 0.7) blocks.push(x, z, sc * 0.75);
+    if (sc > 0.7) block(x, z, sc * 0.75, sc);
   }
   // What grows on a log's back (its middle line at y in the middle, rising `rise` a metre along it): short green
   // tufts of moss, ferns, here and there a seedling
@@ -1771,7 +2203,7 @@ export function makeWorld(D, T) {
         8 + rnd() * 0.99,
       );
       for (let s = -0.46; s < 0.47; s += 0.8 / len)
-        blocks.push(x + dx * len * s, z + dz * len * s, rad + 0.2);
+        block(x + dx * len * s, z + dz * len * s, rad + 0.2, rad * 1.25);
       onLog(x, y + rad * 0.25, z, dx, dz, len, rad, sin(tilt));
       spots.log.push([x, y, z, len, yaw]);
       if (rnd() < 0.6)
@@ -1794,7 +2226,7 @@ export function makeWorld(D, T) {
         9 + rnd() * 0.99,
       );
       spots.stump.push([x, y, z, sc]);
-      blocks.push(x, z, sc * 0.55);
+      block(x, z, sc * 0.55, sc);
       if (rnd() < 0.5) shrooms(x, z, 3 + ((rnd() * 5) | 0), sc * 0.8);
     }
   }
@@ -1923,6 +2355,15 @@ export function makeWorld(D, T) {
   rseed(16);
   let lips = 0;
   const foam = new Float32Array(NX * NX);
+  // A stone the water has to go round (water.js flow): one whose top stands out of it. cy: its middle's height,
+  // sc: its size (meshChunk's lump is about 0.68 of that from its middle to its faces); the water meets a stone
+  // lying deeper in it on a smaller round
+  const inWater = (px, pz, cy, sc, lv) => {
+    const up = lv - cy,
+      r = sc * 0.68;
+    if (up < r - 0.03)
+      obstacle(px, pz, Math.sqrt(r * r - max(up, 0) * max(up, 0)));
+  };
   alongStreams((x, z, tx, tz, hw, lv, steep, lip) => {
     const at = (ac) => [x - tz * ac, z + tx * ac];
     const stone = (ac, sc, big) => {
@@ -1938,10 +2379,28 @@ export function makeWorld(D, T) {
       // (half sunk into the ground, as stones lie)
       if (big) {
         solid(0, px, y - sc * 0.15, pz, sc, qRand(), 1, rnd(), 1, 0);
-        if (sc > 0.7) blocks.push(px, pz, sc * 0.7);
+        if (sc > 0.7) block(px, pz, sc * 0.7, sc);
       } else
         chunk(0, px, y - sc * 0.08, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
+      inWater(px, pz, y - sc * (big ? 0.15 : 0.08), sc, lv);
     };
+    // Rocks standing out of the water, in its runs: one every few metres, off the middle more often than on it,
+    // a third of each under the surface. What the water is seen to go round (and what its flow is worked out
+    // round). None by a crossing, at a fall's lip (it has its own line of stones) or where the stream is a thread
+    if (
+      !lip &&
+      hw > 0.55 &&
+      rnd() < 0.17 &&
+      trailD(x, z) > trailHalf(trailK(x, z)) + 2.2 &&
+      lakeD(x, z) > 3
+    ) {
+      const sc = min(rr(0.22, 0.5) * (rnd() < 0.2 ? 1.7 : 1), hw * 0.55),
+        [px, pz] = at(rr(-0.75, 0.75) * (hw - sc * 0.4));
+      chunk(0, px, lv - sc * 0.14, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
+      inWater(px, pz, lv - sc * 0.14, sc, lv);
+      if (sc > 0.55) block(px, pz, sc * 0.6, sc);
+      spots.rock.push([px, lv, pz, sc]);
+    }
     for (let j = steep > 0.12 ? 2 : 1; j > 0; j--)
       if (rnd() < (steep > 0.12 ? 0.5 : 0.25))
         stone(
@@ -1950,7 +2409,7 @@ export function makeWorld(D, T) {
             (rnd() < 0.15 ? 1.7 : 1),
           false,
         );
-    if (lip) spots.fall.push([x, lv, z, hw]);
+    if (lip) spots.fall.push([x, lv, z, hw, tx, tz]);
     // Stones standing in a fall's slope, half sunk, and the white water that gathers just below each and at the
     // fall's foot. foam: how much of it, on the stream field's grid (scene.js puts it in that texture's fourth
     // channel, W_STREAM draws it): a stone stands just upstream of its cell's middle. They draw on a stream of
@@ -1986,7 +2445,12 @@ export function makeWorld(D, T) {
         return [i + NX * j, OX + (i + 0.5) * VS, OZ + (j + 0.5) * VS];
       };
       if (foot > top) {
-        for (let j = 3 + floor(own() * 4); j > 0; j--) {
+        // (more of them down a longer cascade)
+        for (
+          let j = 3 + floor(own() * 4) + floor((foot - top) * 1.5);
+          j > 0;
+          j--
+        ) {
           const down = top + 0.35 + own() * (foot - top - 0.1),
             across = (own() * 2 - 1) * hw * 0.7,
             sc = 0.2 + own() * 0.26,
@@ -2009,6 +2473,7 @@ export function makeWorld(D, T) {
           )
             continue;
           chunk(0, sx, here - sc * 0.2, sz, sc, turn, 1, own(), HIGH ? 96 : 48);
+          inWater(sx, sz, here - sc * 0.2, sc, here);
           foam[at] = much;
         }
         for (const across of [-0.5, 0, 0.5]) {
@@ -2055,11 +2520,12 @@ export function makeWorld(D, T) {
         for (let ac = -hw + rr(0.05, 0.35); ac < hw; ac += rr(0.5, 0.9)) {
           const [px, pz] = at(ac + rr(-0.1, 0.1)),
             sc = rr(0.2, 0.45),
-            up = rr(-0.25, 0.35); // (the line is uneven up and down the stream)
+            up = rr(-0.25, 0.35), // (the line is uneven up and down the stream)
+            cy = lv + rr(0.02, 0.14) - sc * 0.45;
           chunk(
             0,
-            px - tz * 0 + tx * up,
-            lv + rr(0.02, 0.14) - sc * 0.45,
+            px + tx * up,
+            cy,
             pz + tz * up,
             sc,
             qRand(),
@@ -2067,6 +2533,7 @@ export function makeWorld(D, T) {
             rnd(),
             HIGH ? 96 : 48,
           );
+          inWater(px + tx * up, pz + tz * up, cy, sc, lv);
         }
     }
     // now and then a fallen trunk lies across it, bank to bank, a little over the water
@@ -2084,10 +2551,11 @@ export function makeWorld(D, T) {
         8 + rnd() * 0.99,
       );
       for (const s of [-0.4, 0, 0.4])
-        blocks.push(
+        block(
           x + Math.cos(yaw) * len * s,
           z + Math.sin(yaw) * len * s,
           len * 0.055 + 0.25,
+          len * 0.07,
         );
     }
     for (const side of [-1, 1]) {
@@ -2713,7 +3181,7 @@ export function makeWorld(D, T) {
           x = TRAIL[k][0] + n[0] * side * off,
           z = TRAIL[k][1] + n[1] * side * off,
           y = gy(x, z);
-        blocks.push(x, z, 0.25);
+        block(x, z, 0.25, 1.1);
         spots.fence.push([x, y, z, make]);
         if (prev) walls.push(prev[0], prev[2], x, z, 0.2);
         if (prev)
@@ -2792,7 +3260,7 @@ export function makeWorld(D, T) {
         pole([x, y - 0.4, z], [tx, y + h, tz], thick);
         tops.push(tx, y + h, tz);
       } else post(x, y, z, h, thick, tx, tz);
-      blocks.push(x, z, 0.2);
+      block(x, z, 0.2, h);
       spots.fence.push([x, y, z, make]);
       const gap = stump || rnd() < 0.1; // a length gone: the next post starts afresh
       if (prev && !gap) {
@@ -3307,7 +3775,7 @@ export function makeWorld(D, T) {
     );
     for (const e of [-0.65, 0.65])
       post(bx - dz * e - dx * 0.2, by, bz + dx * e - dz * 0.2, 0.95, 0.09);
-    blocks.push(bx, bz, 0.7);
+    block(bx, bz, 0.7, 0.95);
   }
   // A board's two faces, each wholly covered by a quad that paints it (W_SIGN: dark stain, the name raised in
   // off-white): the board's middle, the way it runs from its post to its point (x, z), half its length, its
@@ -3374,7 +3842,7 @@ export function makeWorld(D, T) {
     const on = TRAIL[(k + 4) % N],
       y = gy(bx, bz);
     post(bx, y, bz, 1.75, 0.11);
-    blocks.push(bx, bz, 0.25);
+    block(bx, bz, 0.25, 1.75);
     spots.sign.push([bx, y, bz, k, atan2(next[1] - e[1], next[0] - e[0])]);
     for (const [h, a, name] of [
       [1.5, atan2(next[1] - e[1], next[0] - e[0]), WHERE[at >> 1][at & 1]],
@@ -3489,7 +3957,7 @@ export function makeWorld(D, T) {
   ].map(([x, z, h], k) => {
     const y = gy(x, z) - 0.3;
     solid(9, x, y, z, h, qAxis(0, 1, 0, k * 1.9), 2, 5.2 + k * 0.17);
-    blocks.push(x, z, h * 0.05 + 0.2);
+    block(x, z, h * 0.05 + 0.2, h);
     return [x, y + h, z];
   });
   // The contact map (tC in the shaders): how close something stands on the ground, 1024 cells a side over the
@@ -3547,6 +4015,7 @@ export function makeWorld(D, T) {
     props: props.map((c) => packC(c, (sc) => sc + 1)),
     boulders: boulders.map((b) => packC(b, (sc) => sc * 1.5 + 1)),
     blocks,
+    blockTop,
     walls,
     trees,
     ravenSnags,
@@ -3639,25 +4108,230 @@ export function meshLathe(prof, seg, lump, ribs = 0) {
     }
   return m;
 }
+// How far up a gum its bole forks (meshTrunk's gums, and where gumSkel begins its limbs)
+const GUM_BOLE = 0.62;
+// The trunk meshes that are gums, and giant gums (math.js NTRUNK): each a shape of its own, so a stand of them is
+// not one tree over and over
+const GUMS = [7, 11, 12, 13],
+  GIANTS = [8, 14, 15];
+// A gum's crown as a skeleton, 1 tall like its trunk's mesh: from the top of the bole three or four limbs climb
+// steeply and fork three times over, each limb a bent line, thinner at its end, the last order drooping. limbs:
+// their lines, radii at both ends and order (0 to 3); tips: where leaves hang, with the way the branchlet heads
+// there; forks: where limbs of the first two orders part (ribbons of shed bark hang there), with the limb's
+// radius. meshTrunk builds the tubes and world.js gum hangs the leaves from the same numbers: its own random
+// stream (seeded by the kind), so neither's order of calls matters and the world's streams do not move
+const SKEL = {};
+function gumSkel(kind) {
+  if (SKEL[kind]) return SKEL[kind];
+  let sd = (kind * 2654435761) >>> 0;
+  const rn = () =>
+      (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296,
+    rs = (a, b) => a + (b - a) * rn(),
+    unit = (v) => {
+      const n = hypot(v[0], v[1], v[2]) || 1;
+      return [v[0] / n, v[1] / n, v[2] / n];
+    },
+    cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ],
+    giant = GIANTS.includes(kind),
+    limbs = [],
+    tips = [],
+    forks = [];
+  // d turned by the angle a toward the side az (an angle round d)
+  const turned = (d, a, az) => {
+    const u = unit(cross(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])),
+      w = cross(d, u),
+      c = cos(az) * sin(a),
+      s = sin(az) * sin(a);
+    return unit([
+      d[0] * cos(a) + u[0] * c + w[0] * s,
+      d[1] * cos(a) + u[1] * c + w[1] * s,
+      d[2] * cos(a) + u[2] * c + w[2] * s,
+    ]);
+  };
+  const SEG = [6, 4, 3, 2],
+    LIFT = [0.06, 0.03, -0.02, -0.16], // how a limb's way turns up (or droops) with each length of it
+    WOB = [0.09, 0.14, 0.2, 0.24]; // how much it wanders
+  const grow = (p, d, len, r, level) => {
+    const n = SEG[level],
+      pts = [p];
+    let dir = d,
+      q = p;
+    for (let s = 1; s <= n; s++) {
+      dir = unit([
+        dir[0] + rs(-1, 1) * WOB[level],
+        dir[1] + rs(-1, 1) * WOB[level] * 0.5 + LIFT[level],
+        dir[2] + rs(-1, 1) * WOB[level],
+      ]);
+      q = [
+        q[0] + (dir[0] * len) / n,
+        q[1] + (dir[1] * len) / n,
+        q[2] + (dir[2] * len) / n,
+      ];
+      pts.push(q);
+    }
+    const r1 = max(r * 0.62, 0.0006);
+    limbs.push({ pts, r, r1, level });
+    if (level === 3) {
+      tips.push(
+        { p: q, d: dir },
+        {
+          p: pts[n - 1],
+          d: unit([
+            pts[n - 1][0] - pts[n - 2][0],
+            pts[n - 1][1] - pts[n - 2][1],
+            pts[n - 1][2] - pts[n - 2][2],
+          ]),
+        },
+      );
+      return;
+    }
+    const at = (t) => {
+        const f = t * n,
+          k = min(floor(f), n - 1),
+          g = f - k;
+        return [0, 1, 2].map(
+          (i) => pts[k][i] + (pts[k + 1][i] - pts[k][i]) * g,
+        );
+      },
+      wayAt = (t) => {
+        const k = min(floor(t * n), n - 1);
+        return unit([0, 1, 2].map((i) => pts[k + 1][i] - pts[k][i]));
+      };
+    // side limbs from its upper part, each round from the last by about the golden angle; then its end forks in two
+    let az = rn() * TAU;
+    for (let c = level === 0 ? 2 : level === 1 ? 1 : rn() < 0.3; c > 0; c--) {
+      const t = rs(0.4, 0.88),
+        b = at(t);
+      az += 2.4 + rs(-0.5, 0.5);
+      if (level < 2) forks.push({ p: b, r: r + (r1 - r) * t });
+      grow(
+        b,
+        turned(wayAt(t), rs(0.55, 0.9), az),
+        len * rs(0.5, 0.64),
+        max((r + (r1 - r) * t) * 0.6, 0.0006),
+        level + 1,
+      );
+    }
+    if (level < 2) forks.push({ p: q, r: r1 });
+    grow(
+      q,
+      turned(dir, rs(0.2, 0.4), az + 2.4),
+      len * rs(0.55, 0.68),
+      max(r1 * 0.82, 0.0006),
+      level + 1,
+    );
+    grow(
+      q,
+      turned(dir, rs(0.45, 0.75), az + 2.4 + PI),
+      len * rs(0.45, 0.58),
+      max(r1 * 0.68, 0.0006),
+      level + 1,
+    );
+  };
+  // the bole's top (meshTrunk's last ring), and from it three or four limbs climbing steeply, spread round it
+  const top = [0.004 * sin(GUM_BOLE * 9), GUM_BOLE, 0.004 * cos(GUM_BOLE * 7)],
+    R = giant ? 0.022 * 0.7 : 0.013 * 0.68,
+    np = 3 + (rn() < 0.55),
+    a0 = rn() * TAU;
+  forks.push({ p: top, r: R });
+  for (let j = 0; j < np; j++)
+    grow(
+      top,
+      turned(
+        [0, 1, 0],
+        j === 0 ? rs(0.12, 0.22) : rs(0.3, 0.52),
+        a0 + (j / np) * TAU + rs(-0.35, 0.35),
+      ),
+      j === 0 ? rs(0.17, 0.21) : rs(0.14, 0.19),
+      R * (np === 3 ? 0.6 : 0.52) * rs(0.9, 1.08),
+      0,
+    );
+  // (fitted: its top a little under the tree's height, its widest reach at most a fifth of that)
+  let hi = 0,
+    wide = 0;
+  for (const t of tips) {
+    hi = max(hi, t.p[1]);
+    wide = max(wide, hypot(t.p[0] - top[0], t.p[2] - top[2]));
+  }
+  const ky = (0.985 - GUM_BOLE) / (hi - GUM_BOLE),
+    kx = min(1, 0.2 / wide) * (0.9 + 0.1 * ky),
+    fit = (p) => [
+      top[0] + (p[0] - top[0]) * kx,
+      GUM_BOLE + (p[1] - GUM_BOLE) * ky,
+      top[2] + (p[2] - top[2]) * kx,
+    ];
+  for (const l of limbs) l.pts = l.pts.map(fit);
+  for (const t of tips) t.p = fit(t.p);
+  for (const f of forks) f.p = fit(f.p);
+  return (SKEL[kind] = { limbs, tips, forks });
+}
 // A tree's trunk, 1 tall (an instance scales it to the tree's height): 0 fir, 1 cedar, 2 maple, 3 birch, 4 oak, 5 a
-// dead snag, 6 a thin pole. One mesh for every distance, so a trunk never changes as the walker nears; its crown
+// dead snag, 6 a thin pole; in the ash forest also 7 a gum, 8 a giant gum, 9 a tree fern, 10 a short tree fern, as
+// thick at half the height. One mesh for every distance, so a trunk never changes as the walker nears; its crown
 // is leaf cards (and far off one picture, farT), a conifer's dead branches are cards too
 export function meshTrunk(kind) {
   rseed(300 + kind);
   const pole = kind === 6,
+    gum = GUMS.includes(kind) || GIANTS.includes(kind),
+    fern = kind === 9 || kind === 10,
     m = new Mesh(),
-    sides = pole ? 5 : HIGH ? 8 : 6,
+    sides = pole ? 5 : (HIGH ? 8 : 6) + (gum ? 2 : 0),
     bark = () => 1,
-    r0 = [0.021, 0.03, 0.022, 0.016, 0.026, 0.05, 0.011][kind];
-  if (kind < 2 || kind > 4) {
+    r0 = GIANTS.includes(kind)
+      ? 0.022
+      : gum
+        ? 0.013
+        : [
+            0.021, 0.03, 0.022, 0.016, 0.026, 0.05, 0.011, 0.013, 0.022, 0.055,
+            0.11,
+          ][kind];
+  if (gum) {
+    // The ash forest's gum (GUMS, a giant GIANTS): a long clean bole on a swollen foot (a giant's buttressed wide),
+    // hardly narrowing to its fork at GUM_BOLE, where its limbs begin (gumSkel)
+    const hs = [0, 0.006, 0.02, 0.05, 0.12, 0.35, GUM_BOLE],
+      w = GIANTS.includes(kind)
+        ? [2.5, 1.9, 1.45, 1.2, 1.06, 0.92, 0.7]
+        : [1.8, 1.45, 1.2, 1.08, 1, 0.9, 0.68];
+    m.tube(
+      hs.map((h) => [0.004 * sin(h * 9), h, 0.004 * cos(h * 7)]),
+      (k) => r0 * w[k],
+      sides,
+      true,
+      bark,
+    );
+    // (its limbs: gumSkel's, as tubes. The last two orders are a few sides and lengths only, fewer below High)
+    for (const l of gumSkel(kind).limbs) {
+      const n = l.pts.length - 1;
+      m.tube(
+        l.pts,
+        (k) => l.r + (l.r1 - l.r) * (k / n),
+        (HIGH ? [7, 5, 4, 3] : [5, 4, 3, 3])[l.level],
+        l.level === 3,
+        bark,
+      );
+    }
+  } else if (kind < 2 || kind > 4) {
     // a flared foot, then an even taper to the tip; a snag keeps half its width to its broken top
     const hs = pole
       ? [0, 0.03, 0.3, 0.65, 1]
-      : [0, 0.015, 0.04, 0.1, 0.35, 0.7, 1];
+      : fern
+        ? [0, 0.04, 0.3, 0.7, 0.93, 0.98, 1]
+        : [0, 0.015, 0.04, 0.1, 0.35, 0.7, 1];
+    // (a tree fern's, 9 and the short 10, is as thick all the way up: its matted roots spread at the foot, and the
+    // old fronds' bases crowd under its crown. Its top is a blunt shoulder, wide enough to hold the roots of the
+    // fronds, which world.js treeFern sets just inside it: a point there showed bare under the crown)
     const rad = (h) =>
-      r0 *
-      (1 + (kind === 1 ? 1.4 : 0.9) * pow(max(1 - h / 0.06, 0), 2)) *
-      (kind === 5 ? 1 - 0.45 * h : 1 - 0.93 * h);
+      fern
+        ? r0 *
+          (1 + 0.7 * pow(max(1 - h / 0.12, 0), 2) + 0.3 * sstep(0.6, 0.93, h)) *
+          (h > 0.99 ? 0.75 : 1)
+        : r0 *
+          (1 + (kind === 1 ? 1.4 : 0.9) * pow(max(1 - h / 0.06, 0), 2)) *
+          (kind === 5 ? 1 - 0.45 * h : 1 - 0.93 * h);
     m.tube(
       hs.map((h) => [0.008 * sin(h * 9 + kind), h, 0.008 * cos(h * 7)]),
       (k) => rad(hs[k]),

@@ -1,0 +1,141 @@
+{
+  "id": "crimson-rosella",
+  "name": "Crimson Rosella",
+  "scientific": "Platycercus elegans",
+  "lengthCm": 34,
+  "level": 1,
+  "where": "Anywhere from the path to the crowns, in flocks",
+  "form": "either: the sexes are alike, so the crimson adult is drawn; the olive-green young that share a winter flock are left to a second coat.",
+  "build": "cockatoo",
+  "measure": {
+    "tail": 1.63,
+    "bill": 0.8,
+    "billDrop": 0,
+    "head": 0.88,
+    "girth": 0.9,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#c2152e",
+    "face": "#c2152e",
+    "throat": "#c21a2e",
+    "breast": "#c21a2e",
+    "belly": "#c21a2e",
+    "back": "#1e1a1c",
+    "rump": "#c21a2e",
+    "wingCoverts": "#5c7fe0",
+    "flight": "#1b1b24",
+    "tail": "#24408e",
+    "tailTip": "#24408e",
+    "bill": "#d9d6ce",
+    "legs": "#6b6b6b",
+    "iris": "#3a2618",
+    "mask": null,
+    "brow": null,
+    "cheek": {
+      "colour": "#3a56c5",
+      "size": 0.6
+    },
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": {
+      "colour": "#2c3e9e",
+      "strength": 0.8
+    },
+    "breastMarks": null,
+    "backMarks": {
+      "kind": "scallops",
+      "colour": "#b3122b",
+      "strength": 0.85
+    },
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.2,
+    "notes": "A black patch on the inner wing coverts sits beside the pale violet-blue shoulder; the outer tail feathers and the tail's whole underside are pale blue #8fb3f0, and the tail is long and graduated. Young birds are olive-green #6f8a3b with the same blue cheek, reddening first on the forehead, throat and under the tail."
+  },
+  "behaviour": {
+    "guild": "flock",
+    "layer": "mid",
+    "zone": "anywhere",
+    "groupSize": [
+      2,
+      5
+    ],
+    "population": 5,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      8,
+      40
+    ],
+    "gait": "walk",
+    "wingbeatsPerSecond": 7,
+    "flight": "bounding",
+    "tail": "long, held closed; spread to brake on landing",
+    "moves": "A small flock works every height after seeds, from the crowns down to the ground, where each bird walks with a waddle. A feeding bird holds its food up in one foot and bites at it. When one leaves the rest follow in a fast, undulating flight of quick beats and short glides, spreading the tail to brake as they land."
+  },
+  "voice": {
+    "phonetic": "klee-klee-klee (bell-like piping, perched); cussik-cussik (harsh chatter in flight)",
+    "bandKHz": [
+      2.1,
+      2.5
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.16,
+        "f0KHz": 2.3,
+        "f1KHz": 2.3,
+        "tone": "bell",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.25,
+        "lengthS": 0.15,
+        "f0KHz": 2.4,
+        "f1KHz": 2.4,
+        "tone": "bell",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.5,
+        "lengthS": 0.18,
+        "f0KHz": 2.3,
+        "f1KHz": 2.2,
+        "tone": "bell",
+        "gain": 0.8
+      }
+    ],
+    "repeatEveryS": [
+      5,
+      15
+    ],
+    "carriesM": 120,
+    "xenoCanto": [
+      "XC1173944",
+      "XC1052893"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "paint.rump: crimson is marked unchecked in the sheet",
+    "paint.legs: grey is marked unchecked in the sheet",
+    "paint.iris: the sheet says dark brown and gives no hex",
+    "paint.notes: the black inner-covert patch and the order the young redden in are marked unchecked",
+    "paint.cheek.size, paint.backMarks.strength, paint.flightEdge.strength, paint.gloss: the sheet gives words, not amounts",
+    "measure.tail: rests on the sheet's estimate that the tail is about 50% of the length",
+    "measure.bill: the sheet's 0.4 of head is an unchecked estimate, set against the sheet's own 0.5 for the build's Sulphur-crested Cockatoo: 0.4 / 0.5 = 0.8. The build's 0.27 is the hooked bill's forward reach only (along its upper ridge the mesh's bill is about 0.56 of the head, in step with the sheet's 0.5), so the literal 0.4 / 0.27 = 1.48 would mix two scales and give a bill far longer than a cockatoo's",
+    "measure.billDrop: 0 means no bend beyond the cockatoo build's own hook (formWGSL's drop defaults to 0 for it); on an absolute scale a parrot's bill is about 0.9",
+    "measure.head, measure.girth: from 'medium, rounded head' against the cockatoo's 'large head'; the sheet is silent on stoutness",
+    "behaviour.layer: the sheet says every layer, canopy to ground; mid is the middle of that",
+    "behaviour.zone: the sheet gives layers (every layer, at every height), not a place along the path",
+    "behaviour.gait, behaviour.moves: the waddle and holding food in one foot are marked unchecked",
+    "behaviour.flight, behaviour.tail: the fast undulating flight with glides and the braking tail are marked unchecked; bounding chosen over flap-glide",
+    "behaviour.flushDistanceM: the sheet's approach distances are estimates",
+    "behaviour.perchSeconds, behaviour.wingbeatsPerSecond: not in the sheet, field knowledge",
+    "behaviour.groupSize, behaviour.population: scaled down from 5 to 20 birds on whole-visit lists; one flock's size is not in the sheet",
+    "voice.phonetic: 'klee-klee-klee' is marked unchecked",
+    "voice.notes: lengths, spacing and band are measured; the pitch of each note inside the 2.1 to 2.5 kHz band is assumed near flat",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet"
+  ]
+}

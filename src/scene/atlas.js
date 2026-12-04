@@ -9,6 +9,12 @@
 // rgb: shade, hue (a leaf's own, or how pale a needle is), 1 on a blade and 0 on wood; all three are kept beyond the
 // outline too, so the small levels do not darken at the edges. a: the outline as a distance field, .5 on it. With
 // its small levels a picture far off is clumps and gaps, never a stipple
+// The ash forest (biome.js) has photographs for its leaves (photo.js): scene.js lays a sheet of sprays over layer
+// 0's cells 10 to 15 once that layer is drawn (W_CUT: colour as the file holds it in rgb, the outline in a), layer
+// 1's cells 11 to 13 are limb ends made of them (a gum's, a wattle's, a shrub's: madeP), and under layer 2's far
+// trees, which stay painted, there is a second row of them: 8 and 9 a gum, 10 a wattle
+import { ASH } from './biome.js';
+import { SPRAY_CELLS } from './photo.js';
 import { ATLAS } from './quality.js';
 import { W_FS } from './shaders.js';
 import { SUB_WGSL } from './sprigs.js';
@@ -169,14 +175,54 @@ fn made(p: vec2f, P: i32, bg: vec3f, rb: f32, cpx: f32, body: f32) -> Px {
   }
   return px;
 }
-// A whole tree far off in the fog, its crown from its base (y 0) to its top (y 2), as a dark uneven outline.
+${
+  ASH
+    ? `// A limb's end made of photographed sprays: made's, but its twigs and the colour beyond its outline (bg) are
+// colours as the sheet holds them, and a spray's outline is RP texels deep (the sheet's 12 at 1024 across)
+const RP = R0 * NPX / 1024.;
+fn madeP(p: vec2f, P: i32, bg: vec3f) -> Px {
+  var px = Px(-1., bg);
+  for (var j = 0; j < STKN; j++) {
+    let w = STW[P * STKN + j];
+    if (w > 0.) {
+      let s = STK[P * STKN + j]; let ab = s.zw - s.xy; let k = clamp(dot(p - s.xy, ab) / max(dot(ab, ab), 1e-6), 0., 1.);
+      // (a twig's own colour only on it and right by it: further out the leaves' mean, which the small levels blur in)
+      let d = w * (1. - .6 * k) - length(p - s.xy - ab * k);
+      px = put(px, d, select(bg, vec3f(.36, .27, .19), d > -.012));
+    }
+  }
+  for (var j = 0; j < SUBN; j++) {
+    let a = SUB[(P * SUBN + j) * 2]; let b = SUB[(P * SUBN + j) * 2 + 1];
+    if (a.w > 0.) { px = card(px, p, a.xy, rot(vec2f(0., 1.), a.z), a.w, b.x, cell4(i32(b.y + .5)), RP, NPX * .25, 0.); }
+  }
+  return px;
+}
+`
+    : ''
+}// A whole tree far off in the fog, its crown from its base (y 0) to its top (y 2), as a dark uneven outline.
 // Conifers (0 fir, 1 a fir with a broken, leaning top, 2 hemlock with a drooping top, 3 cedar, 4 the small crown
 // of a pole): a trunk line with boughs in whorls, each drooping its own way and of its own reach, with air between
 // them. Broadleaves (5 maple, 6 birch, 7 oak): clumps of leaves at the ends of limbs
 fn farTree(p: vec2f, kind: i32, sd: f32) -> Px {
   var d = -1.;
   let rag = vn(p * 19. + sd * 31.) - .5; let rag2 = vn(p * 47. + sd * 17.) - .5;
-  if (kind < 5) {
+  ${
+    ASH
+      ? `// (8, 9: a gum, from the top of its bole: limbs fan steeply up to clumps of leaves at their ends, an open
+  // uneven crown with sky between the clumps. A clump is round in the world: the picture is twice as tall as wide)
+  if (kind >= 8) {
+    let n = 10;
+    for (var k = 0; k < n; k++) {
+      let hk = h1(f32(k) * 4.7 + sd * 9.); let hl = h1(f32(k) * 9.1 + sd * 5.);
+      let an = (f32(k) + hk) / f32(n) * TAU; let rr = sqrt(.3 + .7 * hl);
+      let c = vec2f(.5 + cos(an) * .3 * rr, 1.04 + sin(an) * .5 * rr + .12 * (hk - .5));
+      let r = .085 + .07 * hk;
+      d = max(d, r * (1. + rag * 1.3) - length((p - c) * vec2f(1., .6)));
+      d = max(d, .007 - abs((p.x - .5) * c.y - p.y * (c.x - .5)) / max(length(c - vec2f(.5, 0.)), .01) - step(c.y, p.y) - step(p.y, 0.));
+    }
+  } else `
+      : ''
+  }if (kind < 5) {
     var top = 1.93; var lean = (h1(sd * 3.3) - .5) * .12;
     if (kind == 1) { top = 1.5; lean = .2 * (h1(sd * 5.1) - .3); }
     let xc = .5 + lean * (p.y / 2.) * (p.y / 2.);
@@ -232,7 +278,15 @@ fn out(px: Px, cpx: f32, r: f32) -> vec4f { return vec4f(px.c, clamp(.5 + px.d *
   let g = fc.xy / NPX * 4.; let c = floor(g); let p = g - c; let id = i32(c.x + c.y * 4.);
   var px = Px(-1., vec3f(.7, .3, 1.));
   if (id < 6) { px = made(p, 4 + id, vec3f(.7, .3, 1.), R0, NPX * .25, .14); }
-  else if (id <= 10) { px = made(p, 4 + id, vec3f(.8, .5, 1.), R0, NPX * .25, 0.); }
+  else if (id <= 10) { px = made(p, 4 + id, vec3f(.8, .5, 1.), R0, NPX * .25, 0.); }${
+    ASH
+      ? `
+  // (11 a gum's limb end, 12 a wattle's, 13 a shrub's: beyond its outline each keeps its leaves' mean colour)
+  else if (id == 11) { px = madeP(p, 15, vec3f(.47, .53, .31)); }
+  else if (id == 12) { px = madeP(p, 16, vec3f(.60, .62, .40)); }
+  else if (id == 13) { px = madeP(p, 17, vec3f(.34, .40, .24)); }`
+      : ''
+  }
   return out(px, NPX * .25, R1);
 }
 @fragment fn fs2(@builtin(position) fc: vec4f) -> @location(0) vec4f {
@@ -246,9 +300,34 @@ fn out(px: Px, cpx: f32, r: f32) -> vec4f { return vec4f(px.c, clamp(.5 + px.d *
     let c = floor(uv.x * 8.); let p = vec2f(uv.x * 8. - c, (uv.y - .5) * 8.);
     return out(farTree(p, i32(c), c * 1.7 + 2.), NPX * .125, RT);
   }
+  ${
+    ASH
+      ? `// (the ash forest's far trees, a second row: 8 and 9 a gum, 10 a wattle, in a birch's shape)
+  let c2 = floor(uv.x * 8.);
+  if (c2 < 2.5) { return out(farTree(vec2f(uv.x * 8. - c2, (uv.y - .75) * 8.), select(8 + i32(c2), 6, c2 > 1.5), c2 * 1.7 + 4.), NPX * .125, RT); }`
+      : ''
+  }
   return vec4f(.7, .3, 1., 0.);
 }
 `;
+
+// The ash forest's cut-outs, each read from two pictures of the size it is drawn at (tex-build.py): its colour, and
+// its outline as a distance field. fsStrip fills a strip's layer; fsSprays draws the sheet of sprays over the
+// atlas's first layer, in the cells of photo.js SPRAY_CELLS only
+export const W_CUT = ASH
+  ? W_FS +
+    /*wgsl*/ `
+@group(0) @binding(0) var tc: texture_2d<f32>;
+@group(0) @binding(1) var ta: texture_2d<f32>;
+fn both(q: vec2i) -> vec4f { return vec4f(textureLoad(tc, q, 0).rgb, textureLoad(ta, q, 0).r); }
+@fragment fn fsStrip(@builtin(position) fc: vec4f) -> @location(0) vec4f { return both(vec2i(fc.xy)); }
+@fragment fn fsSprays(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let q = vec2i(fc.xy); let c = q * 4 / ${ATLAS};
+  if (((${SPRAY_CELLS.reduce((m, c) => m | (1 << c), 0)}u >> u32(c.x + c.y * 4)) & 1u) == 0u) { discard; }
+  return both(q);
+}
+`
+  : '';
 
 // A conifer's far picture's outline (farTree above, its noise left at its mean): how far out its boughs show at
 // each height, mean of its two sides, in the picture's widths, at 201 heights from its foot (0) to its top (y 2).

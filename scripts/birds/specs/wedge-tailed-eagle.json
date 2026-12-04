@@ -1,0 +1,144 @@
+{
+  "id": "wedge-tailed-eagle",
+  "name": "Wedge-tailed Eagle",
+  "scientific": "Aquila audax",
+  "lengthCm": 95,
+  "level": 2,
+  "where": "Circling high overhead; watch the gaps in the canopy",
+  "form": "either: the sexes differ only in size (the female larger and slightly paler) and overhead it is a dark shape; the blackish adult is drawn, though brown young birds with golden napes are as likely.",
+  "build": "raven",
+  "measure": {
+    "tail": 1.26,
+    "bill": 0.67,
+    "billDrop": 0.8,
+    "head": 0.8,
+    "girth": 1,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#231c17",
+    "face": "#231c17",
+    "throat": "#231c17",
+    "breast": "#231c17",
+    "belly": "#231c17",
+    "back": "#231c17",
+    "rump": "#231c17",
+    "wingCoverts": "#231c17",
+    "flight": "#231c17",
+    "tail": "#231c17",
+    "tailTip": "#231c17",
+    "bill": "#e2cdb8",
+    "legs": "#dcd6c2",
+    "iris": "#3e2a1c",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#6e5a44",
+      "strength": 0.4
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.1,
+    "notes": "Tawny-rufous hackles on the nape #8a5a2e and pale brown to rufous under-tail coverts are the adult's only relief; the wing bar is a narrow, mottled band across the upper wing. Two-tone bill: pale pink to cream with a dark tip, deep and strongly hooked, beside a large area of bare facial skin. The legs are feathered to the toes as baggy blackish-brown trousers, so the legs colour is the feet's alone. The wings span 2.3 m, about 2.4 lengths against the raven build's 1.5, deeply fingered and held in a shallow upswept V; the tail is a long wedge, a diamond when spread. Young birds: head #8b5e34, body #5e4630, a broader, paler wing band."
+  },
+  "behaviour": {
+    "guild": "soarer",
+    "layer": "overhead",
+    "zone": "overhead",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 2,
+    "flushDistanceM": 0,
+    "perchSeconds": [
+      30,
+      120
+    ],
+    "gait": "none",
+    "wingbeatsPerSecond": 2,
+    "flight": "soaring",
+    "tail": "long wedge, spread to a diamond while soaring",
+    "moves": "Soars in wide, slow circles far above the canopy on long, broad wings held in a shallow upswept V, the fingered tips spread and the long tail a diamond. It hardly flaps: it banks round the circle and drifts on, a dark shape in view for a few seconds as it crosses a canopy gap. Alone or with its mate circling nearby; never close and almost always silent."
+  },
+  "voice": {
+    "phonetic": "I-see, I-see, then see-tya: thin, weak whistles; usually silent",
+    "bandKHz": [
+      2.5,
+      4.5
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.25,
+        "f0KHz": 2.5,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.35
+      },
+      {
+        "startS": 0.75,
+        "lengthS": 0.25,
+        "f0KHz": 2.5,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.35
+      },
+      {
+        "startS": 1.5,
+        "lengthS": 0.25,
+        "f0KHz": 2.5,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.35
+      },
+      {
+        "startS": 2.25,
+        "lengthS": 0.25,
+        "f0KHz": 2.5,
+        "f1KHz": 4.5,
+        "tone": "whistle",
+        "gain": 0.35
+      }
+    ],
+    "repeatEveryS": [
+      600,
+      1800
+    ],
+    "carriesM": 100,
+    "xenoCanto": [
+      "XC184703"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "form: the blackish adult is my choice; the sheet says brown young birds with golden napes are as likely as black adults",
+    "build: none of the four builds is a bird of prey; raven is nearest for its fingered wings and wedge of a tail. The 2.3 m wingspan (about 2.4 lengths against the build's 1.5) has no measure field: see paint.notes",
+    "measure.tail: from the sheet's estimate of 40 to 45% of length (42.5% used); its sourced figure is a tail of up to 45 cm",
+    "measure.bill: from the sheet's estimate of about 0.6 of head",
+    "measure.billDrop: 'deep and strongly hooked'; the amount is an estimate",
+    "measure.head: 'small, flat head on a long neck' is sourced, the 0.8 is an estimate",
+    "measure.girth: the sheet is silent; field knowledge",
+    "paint.bill: the dark tip is marked unchecked",
+    "paint.legs: the hex is the feet's; the legs are feathered to the toes",
+    "paint.iris: brown to dark brown has no hex",
+    "paint.flight: 'blackish above' has no hex of its own; the underwing, the side a walker sees, is marked unchecked",
+    "paint.wingBar.strength: the sheet says narrow and mottled, not how strong",
+    "paint.gloss: not in the sheet",
+    "behaviour.population: the sheet has one or two birds; 2 is the medium band's floor, though a soaring bird is seldom within 60 m",
+    "behaviour.flushDistanceM: 0 stands for never flushed: the sheet says never close, a shape in a gap",
+    "behaviour.perchSeconds: it does not perch on the walk; read as the seconds it circles over one place before drifting on. Not in the sheet",
+    "behaviour.wingbeatsPerSecond: not in the sheet; for the few flaps between glides",
+    "behaviour.gait: none because it never lands on the walk",
+    "behaviour.moves, behaviour.tail: soaring in wide circles on upswept wings is marked unchecked",
+    "voice: the sheet says it is usually silent and best left silent in the game; repeatEveryS is set long enough to keep it so",
+    "voice.notes: measured from the one recording found, a juvenile's begging call from Western Australia (XC184703), not a local or adult bird",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet"
+  ]
+}

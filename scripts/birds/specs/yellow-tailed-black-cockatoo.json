@@ -1,0 +1,173 @@
+{
+  "id": "yellow-tailed-black-cockatoo",
+  "name": "Yellow-tailed Black-Cockatoo",
+  "scientific": "Zanda funerea",
+  "lengthCm": 60,
+  "level": 1,
+  "where": "Crossing canopy gaps overhead on slow, deep wingbeats",
+  "form": "adult female: young birds resemble her, so most of a flock wears her larger, brighter yellow ear patch and bone-white bill.",
+  "build": "cockatoo",
+  "measure": {
+    "tail": 1.99,
+    "bill": 1,
+    "billDrop": 0.15,
+    "head": 1,
+    "girth": 1.1,
+    "crest": 0.25
+  },
+  "paint": {
+    "crown": "#2a2623",
+    "face": "#2a2623",
+    "throat": "#2a2623",
+    "breast": "#2a2623",
+    "belly": "#2a2623",
+    "back": "#2a2623",
+    "rump": "#2a2623",
+    "wingCoverts": "#26221f",
+    "flight": "#26221f",
+    "tail": "#26221f",
+    "tailTip": "#26221f",
+    "bill": "#d9d1b8",
+    "legs": "#5b534a",
+    "iris": "#2e2018",
+    "mask": null,
+    "brow": null,
+    "cheek": {
+      "colour": "#e8d24a",
+      "size": 0.45
+    },
+    "hood": 1,
+    "eyeRing": {
+      "colour": "#7a7672"
+    },
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": {
+      "kind": "scallops",
+      "colour": "#c9b95a",
+      "strength": 0.25
+    },
+    "backMarks": {
+      "kind": "scallops",
+      "colour": "#4a443c",
+      "strength": 0.15
+    },
+    "tailBars": {
+      "count": 1,
+      "colour": "#e6d67a"
+    },
+    "tailTipShare": 0.2,
+    "gloss": 0.1,
+    "notes": "The tail bar stands in for a panel: every tail feather but the central pair carries a broad pale yellow panel #e6d67a across the middle, flecked with black in the female and ending in a dark tip, which shows from below and whenever the tail fans. The male (not drawn) has a small dull ear patch, a dark grey-black bill and a pink to reddish eye-ring; the bill is short and deep with a long pointed upper tip."
+  },
+  "behaviour": {
+    "guild": "flock",
+    "layer": "overhead",
+    "zone": "overhead",
+    "groupSize": [
+      2,
+      3
+    ],
+    "population": 3,
+    "flushDistanceM": 15,
+    "perchSeconds": [
+      40,
+      180
+    ],
+    "gait": "walk",
+    "wingbeatsPerSecond": 2.5,
+    "flight": "direct",
+    "tail": "long, trailing closed in flight; fanned on landing to show the yellow panels",
+    "moves": "A loose flock crosses above the canopy on slow, deep wingbeats with a heavy, fluid motion, wailing as it goes, in view for a few seconds through a gap. A bird that lands in a crown fans its long tail, the yellow panels showing, then tears at bark and dead wood with its bill for grubs and stays put for minutes. It leaves when a walker comes within 10 to 20 m."
+  },
+  "voice": {
+    "phonetic": "kee-ow; a drawn-out, nasal wail, rough at the end",
+    "bandKHz": [
+      1.5,
+      2.3
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.3,
+        "f0KHz": 1.5,
+        "f1KHz": 2.3,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.3,
+        "lengthS": 0.2,
+        "f0KHz": 2.3,
+        "f1KHz": 1.8,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.5,
+        "lengthS": 0.3,
+        "f0KHz": 1.8,
+        "f1KHz": 1.5,
+        "tone": "harsh",
+        "gain": 0.6
+      },
+      {
+        "startS": 1.5,
+        "lengthS": 0.3,
+        "f0KHz": 1.6,
+        "f1KHz": 2.3,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.8,
+        "lengthS": 0.15,
+        "f0KHz": 2.3,
+        "f1KHz": 1.9,
+        "tone": "whistle",
+        "gain": 0.85
+      },
+      {
+        "startS": 1.95,
+        "lengthS": 0.3,
+        "f0KHz": 1.9,
+        "f1KHz": 1.5,
+        "tone": "harsh",
+        "gain": 0.55
+      }
+    ],
+    "repeatEveryS": [
+      5,
+      12
+    ],
+    "carriesM": 400,
+    "xenoCanto": [
+      "XC98604",
+      "XC1072333"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "form: that female-plumaged birds make up most of a flock is an inference from 'young birds resemble the female'",
+    "paint.legs: grey-brown is marked unchecked and has no hex in the sheet",
+    "paint.iris: dark brown is marked unchecked and has no hex",
+    "paint.tail, paint.tailTip: the sheet gives no hex for the dark of the tail; the wings' brownish-black is used",
+    "paint.eyeRing.colour: the sheet says grey in the female and gives no hex",
+    "paint.backMarks: paler feather margins on neck, nape and wings are sourced, their colour and strength are not",
+    "paint.cheek.size, paint.breastMarks.strength, paint.gloss: the sheet gives words, not amounts",
+    "paint.tailBars, paint.tailTipShare: one bar is a stand-in for the yellow panel; the dark tip is marked unchecked and its share and the panel's extent are field knowledge",
+    "measure.tail: the tail's 33 cm is sourced; 55% rests on taking 60 cm as the typical length (55 to 65 cm gives 51 to 60%)",
+    "measure.bill: the sheet gives no bill-to-head figure, only 'short and deep, with a long pointed upper tip'; 1 (the build's own bill) is used for want of one",
+    "measure.billDrop: a small bend beyond the cockatoo build's own hook for the long pointed upper tip; on an absolute scale a cockatoo's bill is about 1",
+    "measure.head, measure.girth: 'large head' is the sheet's word for this bird and for the build's cockatoo alike, an estimate in both; the sheet is silent on stoutness, field knowledge",
+    "measure.crest: 'short, rounded, mobile crest' is sourced, its size against a Sulphur-crested Cockatoo's is an estimate",
+    "behaviour.moves: tearing bark and wood for grubs is marked unchecked",
+    "behaviour.tail: the sheet says only that the panels show when the tail fans; that it fans on landing is field knowledge",
+    "behaviour.flushDistanceM: the sheet's approach distances are estimates",
+    "behaviour.perchSeconds, behaviour.wingbeatsPerSecond, behaviour.gait: not in the sheet, field knowledge",
+    "behaviour.groupSize, behaviour.population: the sheet gives small to large flocks and whole-visit high counts of 25, 15 and 6; kept to a small party for the bird budget. That wandering flocks are present all year is marked unchecked",
+    "voice.notes: call length, rise time, harsh ending, spacing and band are measured; how far the pitch falls before the harsh part is not, and whistle stands in for a nasal tone with harmonics to 10 kHz",
+    "voice.repeatEveryS: the sheet measures one call every 1 to 2 s inside a bout (in the phrase); the gap between bouts is a guess",
+    "voice.carriesM: not in the sheet"
+  ]
+}
