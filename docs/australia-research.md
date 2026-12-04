@@ -510,10 +510,12 @@ Still open:
   deer, which is accurate (Sambar) and unwelcome.
 - **Whether photographed birds pass.** The built ones (v21) read as their
   species from a few metres, not as photographs. Photographs were chosen in
-  v23 instead of bought models: eight plates per species laid over a shape
-  fitted to them (`docs/bird-plates-brief.md`, `src/scene/plates.js`). The
-  proof, a kookaburra on real plates seen through the glass, is still to be
-  made.
+  v23 instead of bought models, at first as eight plates per species blended
+  by view; research in v27 replaced that with photo skins, one baked colour
+  picture per species on the built bird, from openly licensed photographs
+  and repaints of renders (`docs/photo-birds-research.md`,
+  `docs/bird-skins-brief.md`). The first proof, a blind sort of rendered and
+  real kookaburra tiles, is still to be run.
 - **How a forest is chosen** once there is a second one: a chooser on the
   loader, a signpost in the world, or the host's slides (at most ten [40];
   `AGENTS.md` says slides boot before they are reached, so memory needs

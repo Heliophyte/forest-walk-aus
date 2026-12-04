@@ -315,10 +315,11 @@ export function makeAusBirds({
           return Infinity;
       }
       // (nothing counts within 1.5 m of either end: the perch's own tree stands there)
-      if ((min(k, n - k) * far) / n > 1.5 && standing(P[0], P[2], 0.1)) {
-        // (over 8 m up only the middle of a thick trunk is solid: what stands there is known by its foot alone,
-        // and a trunk has tapered and leant away from that by then; a rock or a post is far below)
-        hits += up < 8 || standing(P[0], P[2], -0.6) ? SOLID : 1;
+      // (standing is asked at the flight's own height: a log, a boulder or a post is passed over)
+      if ((min(k, n - k) * far) / n > 1.5 && standing(P[0], P[2], 0.1, up)) {
+        // (over 8 m up only the middle of a thick trunk is solid: what stands there is known by its foot and its
+        // height alone, and a trunk has tapered and leant away from its foot by then)
+        hits += up < 8 || standing(P[0], P[2], -0.6, up) ? SOLID : 1;
         if (hits >= most) return hits;
       }
     }
@@ -437,11 +438,12 @@ export function makeAusBirds({
       secs + (bird.name === 'lyrebird' ? between(45, 120) : between(90, 240));
   };
   const calling = (bird) => bird.clock < bird.voice.until;
-  // A call falls due: made if the walker is `within` hearing and it does not rain hard, else put off a while. Left
-  // waiting, every call a shower held back would be made in the step the shower eased
+  // A call falls due: made if the walker is `within` hearing, it does not rain hard and no thunder has just rolled
+  // (walker.hush, scene.js walkerNow: audio.js plays nothing then, and a bird must not be seen to call in silence),
+  // else put off a while. Left waiting, every call a shower held back would be made in the step the shower eased
   const due = (bird, dt, d, within, walker) => {
     if ((bird.callIn -= dt) >= 0) return false;
-    if (d < within && walker.rain < 0.6) return true;
+    if (d < within && walker.rain < 0.6 && !walker.hush) return true;
     bird.callIn = between(4, 25);
     return false;
   };
@@ -535,7 +537,7 @@ export function makeAusBirds({
       }
       if (due(bird, dt, d, 70, walker)) {
         if (chance() < 0.6) {
-          call(bird, 'laugh', 7.5);
+          call(bird, 'laugh', 6.6); // (as long as its sound, sounds.js laughInto: 6.2 s)
           // (and the others in hearing join in, a moment after: those not laughing already)
           for (const other of birds)
             if (
@@ -546,7 +548,7 @@ export function makeAusBirds({
             )
               if (hypot(other.x - bird.x, other.z - bird.z) < 90)
                 other.joinIn = between(0.8, 2.2);
-        } else call(bird, 'chuckle', 2);
+        } else call(bird, 'chuckle', 1.4);
       }
       if (bird.joinIn !== undefined && (bird.joinIn -= dt) < 0) {
         bird.joinIn = undefined;
@@ -640,7 +642,10 @@ export function makeAusBirds({
       if (gone && (!hop || bird.seat === s)) {
         bird.goTo = null;
         bird.hops = 0;
-        if (chance() < (bird.lead ? 0.8 : 0.2)) call(bird, 'screech', SCREECH);
+        // (taking off it screeches, the leader mostly: not in a downpour or the hush after thunder, as due())
+        if (walker.rain < 0.6 && !walker.hush)
+          if (chance() < (bird.lead ? 0.8 : 0.2))
+            call(bird, 'screech', SCREECH);
       } else if (gone === undefined) s.by = bird;
       else if ((gone ? ++bird.hops : bird.hops) <= 8 && bird.balks < 4) {
         s.by = bird;
@@ -659,8 +664,9 @@ export function makeAusBirds({
       walkTo = (x, z, speed) => {
         const want = atan2(z - bird.z, x - bird.x),
           left = hypot(x - bird.x, z - bird.z),
-          // (running, its stride is half as long again: at a walk's its legs would go round 6.5 times a second)
-          full = speed > 1.5 ? 1.5 : 1;
+          // (0.6 of its build's stride at a walk, the whole of it on the run: W_BIRD shears a leg to its reach, and
+          // past the whole stride the leg is drawn out to twice its length)
+          full = speed > 1.5 ? 1 : 0.6;
         bird.yaw += clamp(turnTo(bird.yaw, want), -5 * dt, 5 * dt);
         bird.stride = ease(bird.stride, full, 4 * dt);
         // (its stride as the instance carries it, in tenths: it gathers pace as that lengthens)
@@ -708,7 +714,8 @@ export function makeAusBirds({
         walkTo(bird.goal[0], bird.goal[1], bird.act === 'walk' ? 0.55 : 0.9) <
         0.15
       ) {
-        if (bird.act === 'toMound') {
+        // (thunder since it set out: no display, which would be sung in silence; it tries another day)
+        if (bird.act === 'toMound' && !walker.hush) {
           bird.act = 'display';
           bird.wait = between(16, 26);
           bird.faceTo =
@@ -758,6 +765,7 @@ export function makeAusBirds({
           d < 45 &&
           d > 9 &&
           walker.rain < 0.5 &&
+          !walker.hush &&
           !calling(bird)
         ) {
           bird.act = 'toMound';
@@ -786,11 +794,14 @@ export function makeAusBirds({
     const f = bird.flight,
       K = bird.kind;
     if (f.wait > 0) {
-      // (first it crouches where it sits, turned to the way it will go; then it pushes off)
-      f.wait -= dt;
-      bird.yaw +=
-        turnTo(bird.yaw, atan2(f.p[1][2] - f.p[0][2], f.p[1][0] - f.p[0][0])) *
-        min(1, dt / 0.05);
+      // (first it crouches where it sits and turns to the way it will go, 9 rad a second at most as a landed bird
+      // turns; the crouch's time runs only once it nearly faces that way, then it pushes off)
+      const turn = turnTo(
+        bird.yaw,
+        atan2(f.p[1][2] - f.p[0][2], f.p[1][0] - f.p[0][0]),
+      );
+      bird.yaw += clamp(turn, -9 * dt, 9 * dt);
+      if (abs(turn) < 0.3) f.wait -= dt;
       bird.pitch = ease(bird.pitch, K.rest - 0.3, 2 * dt);
       return;
     }
@@ -923,7 +934,10 @@ export function makeAusBirds({
           bird.y - walker.y,
           bird.z - walker.z,
         );
-        if (bird.far > 140) continue;
+        if (bird.far > 140) {
+          bird.swx = bird.swz = 0; // (not drawn: list() gives its rest place)
+          continue;
+        }
         // (through the glass a bird is as near as it looks: the near mesh by that)
         bird.slot =
           bird.kind.slot + (bird.far / (walker.zoom || 1) < NEAR ? 0 : 1);
@@ -956,6 +970,9 @@ export function makeAusBirds({
         }
       }
       data.set([bird.x + SW[0], bird.y, bird.z + SW[1], K.len, ...q], o);
+      // (kept for list(): the spotting ring must find the bird where it is drawn, not at its fork's rest place)
+      bird.swx = SW[0];
+      bird.swz = SW[1];
       data[o + 8] = K.kind + bird.seed * 0.99;
       // (on its feet with its wings shut: its walk instead of the wings' phase, the stride in tenths, which vsJay
       // does not clamp: a run's is over 1)
@@ -1080,7 +1097,7 @@ export function makeAusBirds({
       birds.map((bird) => ({
         species: bird.name,
         len: bird.kind.len,
-        at: [bird.x, bird.y, bird.z],
+        at: [bird.x + (bird.swx || 0), bird.y, bird.z + (bird.swz || 0)],
         facing: bird.yaw,
         state:
           bird.mode === 'fly'
@@ -1204,8 +1221,8 @@ export function makeAusBirds({
     },
     // (birds.js's other answers, of which this forest has none: scene.js asks them of either)
     act: () => {},
-    cross: () => false,
+    cross: () => [-1, 'none in this forest'],
     ravens: () => 0,
-    flyover: () => false,
+    flyover: () => [-1, 'none in this forest'],
   };
 }

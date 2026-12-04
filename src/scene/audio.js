@@ -587,9 +587,9 @@ function makeMix(ac, probe) {
       period = clamp(period + (Math.random() - 0.5) * 1.6, 3, 6);
       nextSwell = at + period;
     } else if (em.lake.d >= 30) nextSwell = t;
-    // the birds: each now and then, more often in flight; less in rain, none in thunder or a downpour (open: they
-    // may be heard now)
-    const open = now > quiet && rain < 0.8;
+    // the birds: each now and then, more often in flight; less in rain, none in thunder or a downpour (aloud: they
+    // may be heard now. Not named `open`: that is the feet's low pass, wide open, and the steps below read it)
+    const aloud = now > quiet && rain < 0.8;
     probe.birds().forEach((bird, i) => {
       const jay = bird.species === 'jay',
         dx = bird.at[0] - lx,
@@ -606,7 +606,7 @@ function makeMix(ac, probe) {
         if (bird.voice.id !== heard[i]) {
           heard[i] = bird.voice.id;
           live[i] =
-            open && bird.singing && kind && d3 < 170
+            aloud && bird.singing && kind && d3 < 170
               ? voice(t, bird, d3, b)
               : null;
         } else if (v) {
@@ -620,7 +620,7 @@ function makeMix(ac, probe) {
         }
         return;
       }
-      if (!open || d > (jay ? 80 : 150) || now < (busy[i] || 0)) return;
+      if (!aloud || d > (jay ? 80 : 150) || now < (busy[i] || 0)) return;
       const flying = bird.state === 'flying',
         rate =
           (jay ? (flying ? 1 / 8 : 1 / 90) : flying ? 1 / 15 : 1 / 80) *

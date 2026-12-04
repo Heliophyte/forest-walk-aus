@@ -1,5 +1,5 @@
 // ============================================================================
-// plates: a bird as photographs (docs/bird-plates-brief.md)
+// plates: a bird as photographs. The plan before photo skins (docs/photo-birds-research.md): the viewer's only now
 // ============================================================================
 // A plate is one bird seen square-on with nothing behind it. Here its side plate's outline is blown up into a
 // rounded shape (inflate), each part as round as it is deep in profile (a bill stays a bill), each height as wide

@@ -632,6 +632,13 @@ export function makeWorld(D, T) {
     );
   const shade = new Float32Array((NX / 2) * (NY / 2) * (NZ / 2)); // light the crowns take, per cell of the light volume
   const blocks = []; // x, z, radius of what the walker goes round: trunks, boulders, logs, posts
+  // blockTop: how many metres each of them stands over the ground, one number to a disc of blocks: a sight line or a
+  // flight passes over a log. Every disc goes in through block(), so the two lists cannot drift apart
+  const blockTop = [],
+    block = (x, z, r, top) => {
+      blocks.push(x, z, r);
+      blockTop.push(top);
+    };
   // What stops the walker along a line (rails, fences, the unseen edges of crossings and the dock): x0, z0, x1, z1,
   // radius. A row of discs there was a wall with a bump at each disc, and the walker sliding along it bounced. Their
   // discs of old stay in `touch`, for the contact map only, so the ground's shading is as it was
@@ -805,7 +812,7 @@ export function makeWorld(D, T) {
       min(H * (pole ? rr(0.09, 0.13) : rr(0.14, 0.2)), 6.5) *
       (kind === 1 ? 1.15 : 1);
     solid(4 + kind, x, y - 0.5, z, H, tipped(l), 2, kind + hue * 0.99);
-    blocks.push(x, z, r0 * 1.25 + 0.15);
+    block(x, z, r0 * 1.25 + 0.15, H);
     screen(x, z, r0 * 2.2 + (pole ? 0.15 : 0.5));
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
     if (!pole) spots.bough.push([x + l[0] * h0, y + h0, z + l[1] * h0, Lm]);
@@ -1031,7 +1038,7 @@ export function makeWorld(D, T) {
       sy = y + bh,
       sz = z + l[1] * bh;
     solid(4 + kind, x, y - 0.4, z, H, tipped(l), 2, kind + hue * 0.99);
-    blocks.push(x, z, H * 0.022 + 0.15);
+    block(x, z, H * 0.022 + 0.15, H);
     pathPerch(x, y, z, l, H * 0.022, H);
     screen(x, z, H * 0.044 + 0.4);
     for (let j = 0; j < nl; j++) {
@@ -1161,7 +1168,7 @@ export function makeWorld(D, T) {
   };
   const snag = (x, y, z, h = rr(6, 11)) => {
     solid(9, x, y - 0.3, z, h, tipped(lean()), 2, 5 + rnd() * 0.99);
-    blocks.push(x, z, h * 0.05 + 0.2);
+    block(x, z, h * 0.05 + 0.2, h);
     screen(x, z, h * 0.1);
   };
   // A young hemlock of the understory: a pole's trunk and flat lacy sprays in tiers almost to the ground. With the
@@ -1176,7 +1183,7 @@ export function makeWorld(D, T) {
     // (a seedling under 2 m, as on a log's back, is in nobody's way and screens nothing)
     if (H >= 2) {
       spots.young.push([x, y, z, H]);
-      blocks.push(x, z, 0.3);
+      block(x, z, 0.3, H);
       screen(x, z, H * 0.3);
     }
     // a soft cone of short drooping boughs in tiers, from a hand over the ground to its nodding tip (type 9)
@@ -1236,7 +1243,7 @@ export function makeWorld(D, T) {
     // (the walker goes round a bush, not through its leaves; but it never narrows a path)
     {
       const r = min(R * 0.55, trailD(x, z) - trailHalf(trailK(x, z)) - 0.65);
-      if (r > 0.15) blocks.push(x, z, r);
+      if (r > 0.15) block(x, z, r, R);
     }
     const ns = 3 + ((rnd() * 3) | 0),
       nc = 14 + ((rnd() * 14) | 0);
@@ -1349,7 +1356,7 @@ export function makeWorld(D, T) {
       };
     // (its bark is a picture wrapped round it, so many times: photo.js)
     solid(4 + kind, x, y - 0.5, z, H, q, 2, 7 + hue * 0.99, wraps(r0, 0));
-    blocks.push(x, z, r0 * 1.5 + 0.15);
+    block(x, z, r0 * 1.5 + 0.15, H * GUM_BOLE); // (to its bole's top: over that it is limbs, the crown veil's)
     screen(x, z, r0 * 2.4 + 0.3);
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
     pathPerch(x, y, z, l, r0, H);
@@ -1470,7 +1477,7 @@ export function makeWorld(D, T) {
       sy = y + bh,
       sz = z + l[1] * bh;
     solid(4 + 3, x, y - 0.4, z, H, tipped(l), 2, 4 + hue * 0.99);
-    blocks.push(x, z, H * 0.02 + 0.15);
+    block(x, z, H * 0.02 + 0.15, H);
     pathPerch(x, y, z, l, H * 0.02, H);
     screen(x, z, H * 0.04 + 0.4);
     for (let j = 0; j < nl; j++) {
@@ -1568,7 +1575,7 @@ export function makeWorld(D, T) {
     // (one under 1 m, as on a log's back, is in nobody's way and screens nothing)
     if (H >= 1) {
       spots.young.push([x, y, z, H]);
-      blocks.push(x, z, r + 0.15);
+      block(x, z, r + 0.15, H);
       screen(x, z, 1.2);
     }
     // (the trunk's top: its mesh stands 0.25 m into the ground and is H tall, 1.3 r thick under its shoulder)
@@ -2099,7 +2106,7 @@ export function makeWorld(D, T) {
       creekAt(x, z)[0] < 6 ? 0.8 : 9,
     );
     solid((rnd() * 2) | 0, x, y - sc * 0.1, z, sc, qRand(), 1, rnd(), 1, 0);
-    if (sc > 0.7) blocks.push(x, z, sc * 0.75);
+    if (sc > 0.7) block(x, z, sc * 0.75, sc);
   }
   // What grows on a log's back (its middle line at y in the middle, rising `rise` a metre along it): short green
   // tufts of moss, ferns, here and there a seedling
@@ -2196,7 +2203,7 @@ export function makeWorld(D, T) {
         8 + rnd() * 0.99,
       );
       for (let s = -0.46; s < 0.47; s += 0.8 / len)
-        blocks.push(x + dx * len * s, z + dz * len * s, rad + 0.2);
+        block(x + dx * len * s, z + dz * len * s, rad + 0.2, rad * 1.25);
       onLog(x, y + rad * 0.25, z, dx, dz, len, rad, sin(tilt));
       spots.log.push([x, y, z, len, yaw]);
       if (rnd() < 0.6)
@@ -2219,7 +2226,7 @@ export function makeWorld(D, T) {
         9 + rnd() * 0.99,
       );
       spots.stump.push([x, y, z, sc]);
-      blocks.push(x, z, sc * 0.55);
+      block(x, z, sc * 0.55, sc);
       if (rnd() < 0.5) shrooms(x, z, 3 + ((rnd() * 5) | 0), sc * 0.8);
     }
   }
@@ -2372,7 +2379,7 @@ export function makeWorld(D, T) {
       // (half sunk into the ground, as stones lie)
       if (big) {
         solid(0, px, y - sc * 0.15, pz, sc, qRand(), 1, rnd(), 1, 0);
-        if (sc > 0.7) blocks.push(px, pz, sc * 0.7);
+        if (sc > 0.7) block(px, pz, sc * 0.7, sc);
       } else
         chunk(0, px, y - sc * 0.08, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
       inWater(px, pz, y - sc * (big ? 0.15 : 0.08), sc, lv);
@@ -2391,7 +2398,7 @@ export function makeWorld(D, T) {
         [px, pz] = at(rr(-0.75, 0.75) * (hw - sc * 0.4));
       chunk(0, px, lv - sc * 0.14, pz, sc, qRand(), 1, rnd(), HIGH ? 96 : 48);
       inWater(px, pz, lv - sc * 0.14, sc, lv);
-      if (sc > 0.55) blocks.push(px, pz, sc * 0.6);
+      if (sc > 0.55) block(px, pz, sc * 0.6, sc);
       spots.rock.push([px, lv, pz, sc]);
     }
     for (let j = steep > 0.12 ? 2 : 1; j > 0; j--)
@@ -2544,10 +2551,11 @@ export function makeWorld(D, T) {
         8 + rnd() * 0.99,
       );
       for (const s of [-0.4, 0, 0.4])
-        blocks.push(
+        block(
           x + Math.cos(yaw) * len * s,
           z + Math.sin(yaw) * len * s,
           len * 0.055 + 0.25,
+          len * 0.07,
         );
     }
     for (const side of [-1, 1]) {
@@ -3173,7 +3181,7 @@ export function makeWorld(D, T) {
           x = TRAIL[k][0] + n[0] * side * off,
           z = TRAIL[k][1] + n[1] * side * off,
           y = gy(x, z);
-        blocks.push(x, z, 0.25);
+        block(x, z, 0.25, 1.1);
         spots.fence.push([x, y, z, make]);
         if (prev) walls.push(prev[0], prev[2], x, z, 0.2);
         if (prev)
@@ -3252,7 +3260,7 @@ export function makeWorld(D, T) {
         pole([x, y - 0.4, z], [tx, y + h, tz], thick);
         tops.push(tx, y + h, tz);
       } else post(x, y, z, h, thick, tx, tz);
-      blocks.push(x, z, 0.2);
+      block(x, z, 0.2, h);
       spots.fence.push([x, y, z, make]);
       const gap = stump || rnd() < 0.1; // a length gone: the next post starts afresh
       if (prev && !gap) {
@@ -3767,7 +3775,7 @@ export function makeWorld(D, T) {
     );
     for (const e of [-0.65, 0.65])
       post(bx - dz * e - dx * 0.2, by, bz + dx * e - dz * 0.2, 0.95, 0.09);
-    blocks.push(bx, bz, 0.7);
+    block(bx, bz, 0.7, 0.95);
   }
   // A board's two faces, each wholly covered by a quad that paints it (W_SIGN: dark stain, the name raised in
   // off-white): the board's middle, the way it runs from its post to its point (x, z), half its length, its
@@ -3834,7 +3842,7 @@ export function makeWorld(D, T) {
     const on = TRAIL[(k + 4) % N],
       y = gy(bx, bz);
     post(bx, y, bz, 1.75, 0.11);
-    blocks.push(bx, bz, 0.25);
+    block(bx, bz, 0.25, 1.75);
     spots.sign.push([bx, y, bz, k, atan2(next[1] - e[1], next[0] - e[0])]);
     for (const [h, a, name] of [
       [1.5, atan2(next[1] - e[1], next[0] - e[0]), WHERE[at >> 1][at & 1]],
@@ -3949,7 +3957,7 @@ export function makeWorld(D, T) {
   ].map(([x, z, h], k) => {
     const y = gy(x, z) - 0.3;
     solid(9, x, y, z, h, qAxis(0, 1, 0, k * 1.9), 2, 5.2 + k * 0.17);
-    blocks.push(x, z, h * 0.05 + 0.2);
+    block(x, z, h * 0.05 + 0.2, h);
     return [x, y + h, z];
   });
   // The contact map (tC in the shaders): how close something stands on the ground, 1024 cells a side over the
@@ -4007,6 +4015,7 @@ export function makeWorld(D, T) {
     props: props.map((c) => packC(c, (sc) => sc + 1)),
     boulders: boulders.map((b) => packC(b, (sc) => sc * 1.5 + 1)),
     blocks,
+    blockTop,
     walls,
     trees,
     ravenSnags,

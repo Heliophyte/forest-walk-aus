@@ -234,9 +234,9 @@ export interface Scene {
     /**
      * A jay flies across the path ahead of the walker now and lands in view on the other side: which bird and how
      * (from its perch, or brought in from out of sight), or -1 and why not (open ground or water). The ash forest
-     * has no jay to send and may answer false (ausbirds.js): test the answer before taking it apart.
+     * has no jay to send: -1 and why (ausbirds.js).
      */
-    birdCross(): [number, string] | false;
+    birdCross(): [number, string];
     /**
      * How many ravens there are (a pair at most, by their snags at the meadow and the lake); given a count, set.
      * The ash forest has none: it ignores the count and returns 0.
@@ -244,9 +244,9 @@ export interface Scene {
     ravens(count?: number): number;
     /**
      * A raven (or the pair) goes over the sky ahead of the walker now: which bird and how, or -1 and why not. The
-     * ash forest has none and may answer false, as for birdCross.
+     * ash forest has none: -1 and why, as for birdCross.
      */
-    ravenFlyover(): [number, string] | false;
+    ravenFlyover(): [number, string];
     /** Are the birds on? Sets it if given: off, none moves or is drawn. */
     birdsOn(on?: boolean): boolean;
     /** Do the birds mind the walker? Sets it if given: off, a still can be taken from close by. */
@@ -397,7 +397,10 @@ export interface Scene {
       water?: { streams?: number[]; shore?: number[] },
       birds?: { species: string; at: number[]; state: string }[],
     ): Promise<number[]>;
-    /** A bird's call now, d m off, straight ahead (jay or raven). */
+    /**
+     * A bird's call now, d m off, straight ahead: jay or raven in the north, laugh, chuckle, screech, phrase or song
+     * in the ash forest. Answers how long it plays, or -1 when nothing was played.
+     */
     soundCall(species: string, d: number): number;
     /** The limiter's gain reduction in dB (0 while it is idle): now, and the deepest in the last soundRender. */
     soundReduction(): number[];

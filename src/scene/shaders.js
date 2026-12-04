@@ -2598,9 +2598,12 @@ const STREAM_ARCS = LOW
   sl += vec2f(.35, 1.) * cos(aph) * arcs * .8;`;
 // STREAK: the foam's threads, carried and blended as the ripples are. Low's one read drifts at one speed for all
 // the water (the clock times each place's own speed sheared the picture more for as long as the walk lasted)
+// The detail picture's channels do not average one half: b .594 and a .511 (W_DETAIL as scene.js bakes it, read
+// back). Two reads blended are levelled about these, or the foam, a threshold on b and a, swells at every half blend
+const DETAIL_MEAN = 'vec4f(.5, .5, .594, .511)';
 const STREAM_STREAK = LOW
   ? 'let streak = textureSample(tD, sR, vec2f(uv.x * .16 - t * .1, fl.z * hw * 1.7)).b;'
-  : 'let streak = .5 + (textureSample(tD, sR, ua * vec2f(.16, .85)).b * wA + textureSample(tD, sR, ub * vec2f(.16, .85)).b * wB - .5) * wN;';
+  : 'let streak = .594 + (textureSample(tD, sR, ua * vec2f(.16, .85)).b * wA + textureSample(tD, sR, ub * vec2f(.16, .85)).b * wB - .594) * wN;';
 export const W_STREAM =
   S_B +
   /*wgsl*/ `
@@ -2679,8 +2682,8 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   // raindrops' rings on the pools and the slow runs
   var rg = vec3f(0.);
   if (g.wx.z > .01 && d < 22.) { rg = rings(i.wp.xz * 4.2, t) * (sat(g.wx.z * 2.5) * (1. - sat(fast * 2.5)) * ss(22., 6., d)); sl += rg.xy * 1.2; }
-  let f1 = vec4f(.5) + (textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB - vec4f(.5)) * wN;
-  let f2 = vec4f(.5) + (textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB - vec4f(.5)) * wN;
+  let f1 = ${DETAIL_MEAN} + (textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB - ${DETAIL_MEAN}) * wN;
+  let f2 = ${DETAIL_MEAN} + (textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB - ${DETAIL_MEAN}) * wN;
   // N0: the surface's own tilt (it leans downstream where it falls, and by the flow's humps and dips). N: with the
   // ripples, for how much it mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's
   // outline breaks up along them

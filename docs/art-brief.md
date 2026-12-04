@@ -241,11 +241,11 @@ size: 20 chosen from 57 generated takes (`art/README.md` says which and why).
 
 Not pictures: the birds (kookaburra, cockatoo, lyrebird, since v21) are built
 and coloured in code, feather by feather (`src/scene/birds.js`, `shaders.js`
-`W_BIRD`). A finer bird is to come from photographs: eight plates per species
-laid over a shape fitted to them (`docs/bird-plates-brief.md`,
-`src/scene/plates.js`), the kookaburra first as a proof. That path has been
-tried only on stand-in plates drawn from the built bird, and is not in the
-forest yet.
+`W_BIRD`). A finer bird is to come from photographs, as a skin: one colour picture per
+species baked onto the built bird, each part of it from one photograph or
+from one repaint of a render (`docs/photo-birds-research.md`,
+`docs/bird-skins-brief.md`), the kookaburra first as a proof. Nothing of it
+is in the forest yet.
 
 A cut-out ships as two opaque pictures, its colour and its outline: a phone's
 decoder may multiply a picture's colour by its transparency, and what lies

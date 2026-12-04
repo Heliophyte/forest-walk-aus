@@ -1328,12 +1328,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     walled = Array.from({ length: OBN * OBN }, () => []);
   const cellOf = (v, o) => clamp(floor((v - o) / OBW), 0, OBN - 1);
   // obstTop: how many metres over the ground each disc of a cell stands, in the cell's order (Wd.blockTop, one to a
-  // disc of Wd.blocks; a world that gives none has every disc as tall as a tree): a sight line passes over a log
+  // disc of Wd.blocks): a sight line, or a bird's flight, passes over a log
   const obstTop = Array.from({ length: OBN * OBN }, () => []);
   for (let i = 0; i < Wd.blocks.length; i += 3) {
     const c = cellOf(Wd.blocks[i], OX) + OBN * cellOf(Wd.blocks[i + 1], OZ);
     obst[c].push(Wd.blocks[i], Wd.blocks[i + 1], Wd.blocks[i + 2]);
-    obstTop[c].push(Wd.blockTop ? Wd.blockTop[i / 3] : Infinity);
+    obstTop[c].push(Wd.blockTop[i / 3]);
   }
   // The narrow crossings (world.js: a split log, poles side by side, stepping stones) are walked as lanes: x, z,
   // the way along, length, and room, how far the walker may stray from the middle line: what the crossing's
@@ -1692,14 +1692,20 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       shove(x, z, pad);
       return [P2[0], P2[1]];
     },
-    standing: (x, z, pad) => {
+    // (up: how high over the ground the asker is, if it says: what stands no higher than that is not in its way)
+    standing: (x, z, pad, up = 0) => {
       const gx = cellOf(x, OX),
         gz = cellOf(z, OZ);
       for (let j = max(gz - 1, 0); j <= min(gz + 1, OBN - 1); j++)
         for (let i = max(gx - 1, 0); i <= min(gx + 1, OBN - 1); i++) {
-          const a = obst[i + OBN * j];
+          const a = obst[i + OBN * j],
+            top = obstTop[i + OBN * j];
           for (let k = 0; k < a.length; k += 3)
-            if (hypot(x - a[k], z - a[k + 1]) < a[k + 2] + pad) return true;
+            if (
+              top[k / 3] >= up &&
+              hypot(x - a[k], z - a[k + 1]) < a[k + 2] + pad
+            )
+              return true;
         }
       return false;
     },
@@ -2908,6 +2914,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     Wd.cm =
     Wd.wood =
     Wd.blocks =
+    Wd.blockTop =
     Wd.walls =
     T.vb =
     T.ib =
@@ -4731,6 +4738,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     time: F[TIME],
     wind: windNow(),
     sway: LOW ? 0 : kn.w,
+    // (thunder has just rolled: the 20 s audio.js thunder() keeps the birds quiet for (its `quiet`), counted from
+    // when the clap arrives. ausbirds.js makes no call in it, so no bird is seen to sing in silence)
+    hush: F[LD] > 0 && F[TIME] < F[LT] + F[LD] / 343 + 20,
   });
   // One step of the walk by (dx, dz): it slides along what stops it, and goes round trunks, rocks, logs and rails
   function walk(dx, dz) {
