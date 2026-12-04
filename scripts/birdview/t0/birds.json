@@ -1,0 +1,113 @@
+{
+ "backdrops": [
+  "../../../screenshots/ash-wide.webp",
+  "../../../screenshots/ash-1.webp",
+  "../../../screenshots/ash-2.webp",
+  "../../../screenshots/ash-3.webp",
+  "../../../screenshots/ash-4.webp"
+ ],
+ "bark": "../../../public/assets/tex/bark-ash-smooth.webp",
+ "birds": [
+  {
+   "id": "323190593",
+   "png": "../cut/out/kookaburra-323190593.png",
+   "perch": {
+    "x0": 459,
+    "x1": 738,
+    "y": 1100,
+    "angle_deg": -15,
+    "thickness_px": 250
+   },
+   "feet_visible": true,
+   "credit": "Thomas Jaeger, CC BY 4.0, https://www.inaturalist.org/photos/323190593"
+  },
+  {
+   "id": "740327296",
+   "perch": {
+    "x0": 101,
+    "x1": 580,
+    "y": 1143,
+    "angle_deg": -1.4
+   },
+   "feet_visible": true,
+   "credit": "Sofia Zvolanek, CC BY 4.0, https://www.inaturalist.org/photos/740327296",
+   "png": "../cut/out/kookaburra-740327296.png"
+  },
+  {
+   "id": "749891686",
+   "perch": {
+    "x0": 439,
+    "x1": 624,
+    "y": 903,
+    "angle_deg": -14,
+    "thickness_px": 110
+   },
+   "feet_visible": false,
+   "credit": "John Cull, no rights reserved (CC0), https://www.inaturalist.org/photos/749891686",
+   "png": "../cut/out/kookaburra-749891686.png"
+  },
+  {
+   "id": "429300601",
+   "perch": {
+    "x0": 342,
+    "x1": 529,
+    "y": 954,
+    "angle_deg": -1.5,
+    "thickness_px": 555
+   },
+   "feet_visible": true,
+   "credit": "Thomas Jaeger, CC BY 4.0, https://www.inaturalist.org/photos/429300601",
+   "png": "../cut/out/kookaburra-429300601.png"
+  },
+  {
+   "id": "383530873",
+   "perch": {
+    "x0": 226,
+    "x1": 524,
+    "y": 642,
+    "angle_deg": -22,
+    "thickness_px": 62
+   },
+   "feet_visible": true,
+   "credit": "Donald Davesne, CC BY 4.0, https://www.inaturalist.org/photos/383530873",
+   "png": "../cut/out/kookaburra-383530873.png"
+  },
+  {
+   "id": "60110305",
+   "perch": {
+    "x0": 330,
+    "x1": 660,
+    "y": 1120,
+    "angle_deg": 3,
+    "thickness_px": 95
+   },
+   "feet_visible": true,
+   "credit": "Tim, CC BY 4.0, https://www.inaturalist.org/photos/60110305",
+   "png": "../cut/out/kookaburra-60110305.png"
+  },
+  {
+   "id": "710621812",
+   "perch": {
+    "x0": 560,
+    "x1": 900,
+    "y": 720,
+    "angle_deg": 7
+   },
+   "feet_visible": false,
+   "credit": "Mike Bowie, CC BY 4.0, https://www.inaturalist.org/photos/710621812",
+   "png": "../cut/out/kookaburra-710621812.png"
+  },
+  {
+   "id": "98681027",
+   "png": "../cut/out/kookaburra-98681027.png",
+   "perch": {
+    "x0": 300,
+    "x1": 740,
+    "y": 1130,
+    "angle_deg": 0
+   },
+   "feet_visible": true,
+   "credit": "Tim, CC BY 4.0, https://www.inaturalist.org/photos/98681027"
+  }
+ ]
+}

@@ -7,3 +7,8 @@ dist
 # `backend/src/tik-backend.ts` are generated too, but they stay in the repo,
 # since your module imports the guard and a reader should see what it does.
 module_bindings
+# the bird proof's photographs, cut-outs and renders: fetched and made by scripts/birdview/cut and t0
+scripts/birdview/cut/photos/
+scripts/birdview/cut/out/
+scripts/birdview/t0/work*/
+scripts/birdview/t0/sheet-*.png
