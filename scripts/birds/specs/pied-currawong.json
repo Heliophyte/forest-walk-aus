@@ -1,0 +1,142 @@
+{
+  "id": "pied-currawong",
+  "name": "Pied Currawong",
+  "scientific": "Strepera graculina",
+  "lengthCm": 48,
+  "level": 1,
+  "where": "Canopy to ground, in loose flocks, and flying over",
+  "form": "either: the sexes are alike (the female's underparts are sometimes greyer), so one black adult with the yellow eye stands for both; browner, dark-eyed young birds are not drawn.",
+  "build": "raven",
+  "measure": {
+    "tail": 1.26,
+    "bill": 1.67,
+    "billDrop": 0.1,
+    "head": 0.9,
+    "girth": 0.85,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#151515",
+    "face": "#151515",
+    "throat": "#151515",
+    "breast": "#151515",
+    "belly": "#151515",
+    "back": "#151515",
+    "rump": "#f3f3ee",
+    "wingCoverts": "#151515",
+    "flight": "#151515",
+    "tail": "#151515",
+    "tailTip": "#f3f3ee",
+    "bill": "#151515",
+    "legs": "#2a2a2c",
+    "iris": "#f4d21f",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#f3f3ee",
+      "strength": 0.3
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0.15,
+    "gloss": 0.25,
+    "notes": "Black with white in four places: a narrow band across the base of the tail (the rump colour: the upper tail coverts and the tail's own base, not the lower back), the under-tail coverts #f3f3ee, a broad tip to the tail, and a patch toward the wing tip (wingBar) that is slight on the folded wing and flashes as a crescent in flight. The bill is long, heavy and straight with a hook at the tip. The female's underparts are sometimes greyer #2b2b2b."
+  },
+  "behaviour": {
+    "guild": "flock",
+    "layer": "mid",
+    "zone": "anywhere",
+    "groupSize": [
+      2,
+      4
+    ],
+    "population": 4,
+    "flushDistanceM": 7,
+    "perchSeconds": [
+      10,
+      60
+    ],
+    "gait": "walk",
+    "wingbeatsPerSecond": 4,
+    "flight": "flap-glide",
+    "tail": "long; still on the perch, spread in flight to flash white at base and tip",
+    "moves": "A loose party works from the ground to the canopy: a bird sits on a limb turning its head, then drops to the ground and walks, with a bound now and then, after insects in the litter. It flies to the next tree on slow, loose wingbeats in a shallow undulating line, white flashing in the wing and at the base and tip of the tail, often calling on the wing. Bold: it lets a walker come to 5 to 10 m before it moves up and on."
+  },
+  "voice": {
+    "phonetic": "curra-wong, curra-wong (kadow-kadang); loud and ringing, half whistle and half croak",
+    "bandKHz": [
+      1.4,
+      1.8
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.35,
+        "f0KHz": 1.5,
+        "f1KHz": 1.7,
+        "tone": "harsh",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.5,
+        "lengthS": 0.35,
+        "f0KHz": 1.8,
+        "f1KHz": 1.5,
+        "tone": "whistle",
+        "gain": 1
+      },
+      {
+        "startS": 1.55,
+        "lengthS": 0.35,
+        "f0KHz": 1.5,
+        "f1KHz": 1.7,
+        "tone": "harsh",
+        "gain": 0.8
+      },
+      {
+        "startS": 2.05,
+        "lengthS": 0.35,
+        "f0KHz": 1.8,
+        "f1KHz": 1.5,
+        "tone": "whistle",
+        "gain": 1
+      }
+    ],
+    "repeatEveryS": [
+      8,
+      25
+    ],
+    "carriesM": 300,
+    "xenoCanto": [
+      "XC1072334",
+      "XC1173908"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "paint.rump: the sheet's white is a narrow band at the base of the tail; a renderer with a broad rump region will over-read it",
+    "paint.wingBar: the sheet says the white wing patch shows in flight; how much shows on the folded wing (strength 0.3) is field knowledge",
+    "paint.tailTipShare: 'broad white tip' is sourced, its share of the tail's length is field knowledge",
+    "paint.legs: dark grey-black has no hex in the sheet",
+    "paint.gloss: not in the sheet",
+    "paint.hood: moot, the whole head is black",
+    "measure.tail: from the sheet's estimate of 40 to 45% of length (42.5% used)",
+    "measure.bill: the sheet's only figure is one source's 'about one and a half times the length of the head' [15]; by the formula that is 1.5 / 0.9 = 1.67, which on the raven build draws a bill about a fifth of the bird's length (some 10 cm on a 48 cm bird). Field sense is a bill of about 6 cm, 1.2 to 1.3 of head (a measure of about 1.4, or less if the head is not also made smaller): check against a photograph",
+    "measure.billDrop: 'hooked at the tip' is sourced, the amount is an estimate; the bill itself is straight",
+    "measure.head, measure.girth: the sheet is silent; a currawong is smaller-headed and slimmer than the raven build (field knowledge)",
+    "behaviour.layer: the sheet says canopy to ground; mid is the middle of that range, with flights going over the top (section 5)",
+    "behaviour.zone: the sheet gives no zone",
+    "behaviour.groupSize, behaviour.population: the sheet gives alone, pairs, families and large winter flocks without counts; kept to a small party for the bird budget",
+    "behaviour.flushDistanceM: the sheet's 5 to 10 m is an unchecked estimate",
+    "behaviour.gait: walking and bounding on the ground is marked unchecked",
+    "behaviour.flight: 'slow, loose, undulating' is marked unchecked; flap-glide is the nearest of the five words",
+    "behaviour.wingbeatsPerSecond, behaviour.perchSeconds, behaviour.tail: not in the sheet, field knowledge",
+    "voice.notes: two doublets. Note lengths (0.35 s, of the measured 0.3 to 0.4), onsets 0.5 s apart, the 0.7 s between doublets and the 1.4 to 1.8 kHz fundamental are measured; the slight glide inside each note, and giving the croak to the first note of a pair and the ring to the second, are a reading of 'slightly wavering, half whistle and half croak'. Harmonics to 5 kHz are left to the synth",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet"
+  ]
+}

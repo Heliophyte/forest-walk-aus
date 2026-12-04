@@ -1,0 +1,230 @@
+{
+  "id": "superb-fairy-wren",
+  "name": "Superb Fairy-wren",
+  "scientific": "Malurus cyaneus",
+  "lengthCm": 14,
+  "level": 2,
+  "where": "Track edges: hopping on the ground, tail cocked",
+  "form": "adult male in blue breeding plumage: the blue male is the point of the species and what a player knows it by, and one or two blue or part-blue males go with each winter party; the brown birds that make up the rest of the party are given in paint.notes.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.18,
+    "bill": 0.85,
+    "billDrop": 0,
+    "head": 1.1,
+    "girth": 1.15,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#3fa5f0",
+    "face": "#101418",
+    "throat": "#141b33",
+    "breast": "#e4e2dc",
+    "belly": "#e4e2dc",
+    "back": "#3fa5f0",
+    "rump": "#101418",
+    "wingCoverts": "#6b5b49",
+    "flight": "#6b5b49",
+    "tail": "#27408b",
+    "tailTip": "#27408b",
+    "bill": "#111111",
+    "legs": "#7a5c44",
+    "iris": "#1c1814",
+    "mask": {
+      "colour": "#101418",
+      "width": 0.5
+    },
+    "brow": null,
+    "cheek": {
+      "colour": "#3fa5f0",
+      "size": 0.7
+    },
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.4,
+    "notes": "The black stripe through the eye runs back into a black nape, which parts the blue crown from the blue mantle; the blue cheek and ear tuft sit below the stripe, and the blue-black of the throat carries on over the upper breast as a bib above the grey-white underparts. The lower back is black, the wings plain brown, the legs long and thin. The brown birds of the party (females, young and most winter males): crown and back #8a7458, throat #ede8dc, belly #e6dfcf, wings #6b5b49; a female has dull red-orange #c8623a round the eye and lores, a bill of the same colour and a brown tail #6e6a5c; a male in brown plumage has no red-orange, a black bill and a navy tail #2a3566."
+  },
+  "behaviour": {
+    "guild": "ground",
+    "layer": "ground",
+    "zone": "track-edge",
+    "groupSize": [
+      3,
+      5
+    ],
+    "population": 4,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      1,
+      4
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 20,
+    "flight": "fluttering",
+    "tail": "cocked upright",
+    "moves": "Hops over the ground at the track edge and through the low shrubs beside it with the tail cocked upright, stopping for a second or two and pouncing on food. The party keeps together, brown birds around one or two blue males, and now and then one goes up on a low perch to sing. When a walker comes within 2 to 4 m they go off in a low, weak, fluttering flight to the nearest cover, a few metres at a time."
+  },
+  "voice": {
+    "phonetic": "pip-pip-pip-trrrrrrrrr (the reel); contact call \"tsst\", alarm \"chit\"",
+    "bandKHz": [
+      5.0,
+      8.8
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.07,
+        "f0KHz": 7.6,
+        "f1KHz": 6.4,
+        "tone": "whistle",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.2,
+        "lengthS": 0.07,
+        "f0KHz": 7.8,
+        "f1KHz": 6.4,
+        "tone": "whistle",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.39,
+        "lengthS": 0.07,
+        "f0KHz": 8.0,
+        "f1KHz": 6.2,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.57,
+        "lengthS": 0.055,
+        "f0KHz": 8.4,
+        "f1KHz": 5.4,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.657,
+        "lengthS": 0.055,
+        "f0KHz": 8.6,
+        "f1KHz": 5.2,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.744,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.831,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.918,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.005,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.092,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.179,
+        "lengthS": 0.055,
+        "f0KHz": 8.8,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.266,
+        "lengthS": 0.055,
+        "f0KHz": 8.7,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.95
+      },
+      {
+        "startS": 1.353,
+        "lengthS": 0.055,
+        "f0KHz": 8.6,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.85
+      },
+      {
+        "startS": 1.44,
+        "lengthS": 0.055,
+        "f0KHz": 8.4,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.7
+      }
+    ],
+    "repeatEveryS": [
+      8,
+      20
+    ],
+    "carriesM": 50,
+    "xenoCanto": [
+      "XC1197930",
+      "XC1173642"
+    ]
+  },
+  "uncertain": [
+    "form: a judgment; most winter birds are brown, and males regain blue 'in winter or spring', so a fully blue male in midwinter is the less common sight. The spec holds one coat, so a party drawn from it alone is all blue males: only one or two of a party should be, the rest painted from paint.notes",
+    "lengthCm: the sheet gives 13 to 14; 14 is used because its 42% tail share is the 5.9 cm tail over 14 cm",
+    "measure.tail: the 5.9 cm tail is sourced, but its share turns on the length: 42% of 14 cm (the sheet's figure, used), 45% of 13 cm, which would be a multiplier of 1.36",
+    "measure.bill: the 8 to 9 mm bill is sourced; 'about 0.4 of head' rests on an estimated head length",
+    "measure.head, measure.girth: the sheet says only 'round head'; girth is not stated",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face, paint.mask, paint.cheek: the sheet gives blue cheeks and ear tufts with a black eye stripe joining a black nape; face black with a blue cheek patch is my mapping, and the width and size are guesses",
+    "paint.breast: the sheet has blue-black on the upper breast and grey-white below; the grey-white is used and the bib is left to notes",
+    "paint.back: no hex of its own for the blue mantle; the crown's blue is used. The black nape cannot be said in the fields",
+    "paint.rump: black across the lower back is an unchecked row",
+    "paint.flight, paint.wingCoverts: one brown for both in the sheet",
+    "paint.bill: black in the sheet, no hex",
+    "paint.iris: 'dark' is unchecked, hex mine",
+    "paint.gloss: not in the sheet",
+    "behaviour.guild, behaviour.layer: it sits between 'ground' and 'flitter', and between 'ground' and 'low' (the sheet: hops over the ground and through low shrubs, in a party)",
+    "behaviour.groupSize, behaviour.population: the sheet gives a pair with up to seven helpers; three to five and one party of four are my reading of sections 2 and 5",
+    "behaviour.flushDistanceM: the 2 to 4 m is an estimate",
+    "behaviour.perchSeconds: not in the sheet",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "behaviour.flight, behaviour.tail: the fluttering flight and the cocked tail are unchecked rows",
+    "behaviour.moves: the pauses of a second or two and the few metres of each flight are field knowledge; the sheet says only 'between cover'",
+    "voice.phonetic: the sheet transcribes only the calls ('tsst', 'chit'); the reel's rendering is mine",
+    "voice.notes: the shortest reel (1.5 s) to fit 14 notes, a longer one only extends the run; pitches of single notes are read from 'each note sweeps down within 4 to 10 kHz' and the 5.0 to 8.8 band; one or two recordings, good to 10 to 15%",
+    "voice.repeatEveryS: not in the sheet's row; less full song is expected in winter (unchecked)",
+    "voice.carriesM: not in the sheet"
+  ]
+}

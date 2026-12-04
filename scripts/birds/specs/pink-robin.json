@@ -1,0 +1,180 @@
+{
+  "id": "pink-robin",
+  "name": "Pink Robin",
+  "scientific": "Petroica rodinogaster",
+  "lengthCm": 12.5,
+  "level": 3,
+  "where": "Low twigs in the darkest part of the gully",
+  "form": "adult male: the rose-pink breast under a sooty hood is the point of the species, and it is mainly the brown birds that leave the gullies in winter, though a brown bird is still the likelier sighting.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.09,
+    "bill": 0.85,
+    "billDrop": 0,
+    "head": 1.2,
+    "girth": 1.3,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#2b2a2c",
+    "face": "#2b2a2c",
+    "throat": "#2b2a2c",
+    "breast": "#e0569a",
+    "belly": "#eaa6c5",
+    "back": "#35312f",
+    "rump": "#35312f",
+    "wingCoverts": "#2e2c2c",
+    "flight": "#2e2c2c",
+    "tail": "#2b2a2c",
+    "tailTip": "#2b2a2c",
+    "bill": "#111111",
+    "legs": "#3d2e24",
+    "iris": "#2e221b",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.1,
+    "notes": "A small white spot on the forehead just above the bill. The pink runs from the breast over the belly and fades to white on the lower abdomen; the tail is plain dark, with none of the white edges of other red robins. The brown female and immature, the likelier winter bird: crown and back warm olive-brown #6b5a44 with a buff forehead spot, throat and breast cinnamon-buff #d2a98a, belly #dcc7a8, two buff wing bars #d9a860, tail plain brown."
+  },
+  "behaviour": {
+    "guild": "percher",
+    "layer": "low",
+    "zone": "gully",
+    "groupSize": [
+      1,
+      1
+    ],
+    "population": 1,
+    "flushDistanceM": 4,
+    "perchSeconds": [
+      5,
+      20
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 18,
+    "flight": "direct",
+    "tail": "flicked, with the wings",
+    "moves": "Sits quiet and tubby on a low twig or fern stem in the deepest shade of the gully. Darts out to snatch an insect from the ground or a low bush, then goes on to a different perch instead of returning. Flicks wings and tail after landing, and slips off through the shrubs when a walker comes within 3 to 5 m."
+  },
+  "voice": {
+    "phonetic": "chwit-tr-tr-tr-tr",
+    "bandKHz": [
+      3.5,
+      5.2
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.13,
+        "f0KHz": 4.6,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.17,
+        "lengthS": 0.045,
+        "f0KHz": 5.0,
+        "f1KHz": 4.6,
+        "tone": "click",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.265,
+        "lengthS": 0.045,
+        "f0KHz": 4.84,
+        "f1KHz": 4.44,
+        "tone": "click",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.36,
+        "lengthS": 0.045,
+        "f0KHz": 4.69,
+        "f1KHz": 4.29,
+        "tone": "click",
+        "gain": 0.85
+      },
+      {
+        "startS": 0.455,
+        "lengthS": 0.045,
+        "f0KHz": 4.53,
+        "f1KHz": 4.13,
+        "tone": "click",
+        "gain": 0.8
+      },
+      {
+        "startS": 0.55,
+        "lengthS": 0.045,
+        "f0KHz": 4.37,
+        "f1KHz": 3.97,
+        "tone": "click",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.645,
+        "lengthS": 0.045,
+        "f0KHz": 4.21,
+        "f1KHz": 3.81,
+        "tone": "click",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.74,
+        "lengthS": 0.045,
+        "f0KHz": 4.06,
+        "f1KHz": 3.66,
+        "tone": "click",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.835,
+        "lengthS": 0.045,
+        "f0KHz": 3.9,
+        "f1KHz": 3.5,
+        "tone": "click",
+        "gain": 0.4
+      }
+    ],
+    "repeatEveryS": [
+      15,
+      45
+    ],
+    "carriesM": 30,
+    "xenoCanto": [
+      "XC327164",
+      "XC1088813"
+    ]
+  },
+  "uncertain": [
+    "form: that a brown bird is the likelier winter sighting is the sheet's estimate; the male was chosen as the point of the species",
+    "measure.tail, measure.bill, measure.head, measure.girth: the sheet's proportions are estimates",
+    "paint (all hex colours): approximated from text, not sampled from photographs; the sheet singles out this pink as needing a photo check",
+    "paint.face, paint.throat: black in the sheet with no hex; the crown's sooty black used",
+    "paint.belly: one blend of the sheet's pink fading to white",
+    "paint.back, paint.rump: 'brownish-black to blackish-grey' has no hex",
+    "paint.wingCoverts, paint.flight: 'blackish, plain' is unchecked and has no hex",
+    "paint.tail: 'plain dark', no hex",
+    "paint.bill, paint.legs, paint.iris: named colours with no hex",
+    "paint.gloss: not in the sheet",
+    "behaviour.population: derived from section 5; Sherbrooke winter lists never hold more than one bird",
+    "behaviour.groupSize: the sheet says alone or pairs; one bird kept because no Sherbrooke winter list holds more than one",
+    "behaviour.flushDistanceM: the 3 to 5 m is an estimate",
+    "behaviour.perchSeconds: not in the sheet",
+    "behaviour.gait: not in the sheet",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from its 10 g",
+    "behaviour.flight: the sheet says only that it darts from a perch",
+    "behaviour.tail: the wing and tail flicks are unchecked",
+    "voice.notes: measured from two recordings, one of them Tasmanian and neither known to be from winter; the sheet's 'ticking notes dropping from 5 to 3.5' is read as the run falling in pitch, not each tick sweeping that whole range; the first note's length and tone are mine; good to 10 to 15%",
+    "voice.repeatEveryS: the sheet measures about 5 s between phrases, in full song; stretched to 15 to 45 s because it calls the bird quiet for a robin and, in its difficulty line, silent; the size of the stretch is a guess",
+    "voice.carriesM: not in the sheet beyond 'quieter than other robins'"
+  ]
+}

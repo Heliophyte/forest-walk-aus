@@ -1,0 +1,153 @@
+{
+  "id": "eastern-whipbird",
+  "name": "Eastern Whipbird",
+  "scientific": "Psophodes olivaceus",
+  "lengthCm": 28,
+  "level": 3,
+  "where": "In dense low thickets; stand still and listen",
+  "form": "either: the sexes are alike, the male only slightly larger, so one adult with the full white cheek patch stands for both; young birds are duller and lack the patch.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.48,
+    "bill": 1.06,
+    "billDrop": 0,
+    "head": 1.0,
+    "girth": 1.0,
+    "crest": 0.6
+  },
+  "paint": {
+    "crown": "#0f1210",
+    "face": "#0f1210",
+    "throat": "#0f1210",
+    "breast": "#0f1210",
+    "belly": "#b9bbb4",
+    "back": "#3f4a2a",
+    "rump": "#3f4a2a",
+    "wingCoverts": "#3a4428",
+    "flight": "#3a4428",
+    "tail": "#3a4428",
+    "tailTip": "#f2f2ec",
+    "bill": "#111111",
+    "legs": "#2a2826",
+    "iris": "#4a2a20",
+    "mask": null,
+    "brow": null,
+    "cheek": {
+      "colour": "#f2f2ec",
+      "size": 0.8
+    },
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0.06,
+    "gloss": 0.2,
+    "notes": "The whole head and breast are black, crest included; the white is a broad patch on the cheek and the side of the throat, on each side, leaving the centre of the throat black. The grey-white belly is mottled with black where it meets the breast, and the flanks are olive (the back's colour). Only the outer tail feathers are tipped white, so on the long, rounded tail the tip shows as pale corners, not as a full band. The crest is short and pointed. The bill is stout and the legs long and strong."
+  },
+  "behaviour": {
+    "guild": "ground",
+    "layer": "ground",
+    "zone": "gully",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 2,
+    "flushDistanceM": 7,
+    "perchSeconds": [
+      2,
+      10
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 9,
+    "flight": "direct",
+    "tail": "long and rounded, carried a little raised; part fanned as it calls",
+    "moves": "Hops over the leaf litter inside dense cover below 2 m, alone or with its mate a few metres off, picking insects from the litter with its bill. It is secretive but curious: it keeps stems between itself and a moving walker, and comes to the edge of the thicket to look only when the watcher stands still. To call, the male stops, raises the short crest and gives the long whistle and crack, and the female answers at once from nearby; pressed, it makes a short, low flight to the next thicket."
+  },
+  "voice": {
+    "phonetic": "whooo-WHIP (the male), choo-choo (the female, straight after)",
+    "bandKHz": [
+      1,
+      8
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 1.4,
+        "f0KHz": 3.0,
+        "f1KHz": 3.0,
+        "tone": "whistle",
+        "gain": 0.45
+      },
+      {
+        "startS": 1.42,
+        "lengthS": 0.12,
+        "f0KHz": 1.0,
+        "f1KHz": 8.0,
+        "tone": "whistle",
+        "gain": 1.0
+      },
+      {
+        "startS": 1.54,
+        "lengthS": 0.26,
+        "f0KHz": 8,
+        "f1KHz": 8,
+        "tone": "bell",
+        "gain": 0.3
+      },
+      {
+        "startS": 1.8,
+        "lengthS": 0.17,
+        "f0KHz": 2.0,
+        "f1KHz": 4.0,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 2.0,
+        "lengthS": 0.3,
+        "f0KHz": 4.5,
+        "f1KHz": 4.2,
+        "tone": "bell",
+        "gain": 0.6
+      }
+    ],
+    "repeatEveryS": [
+      10,
+      40
+    ],
+    "carriesM": 250,
+    "xenoCanto": [
+      "XC1072337",
+      "XC1166272"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs; it names this bird's olive as one that wants a photo check",
+    "paint.iris: the sources disagree (pale cream in two, brown in one); the sheet's dark red-brown, as it reads in the field, is unchecked",
+    "paint.belly: the black mottling where it meets the breast is unchecked and has no field; the olive flanks have no hex",
+    "paint.rump, paint.tail: dark olive-green with no hex of their own (the back's and the wing's used)",
+    "paint.tailTip, paint.tailTipShare: white tips on the outer feathers only; the hex is the cheek's white and the share is mine",
+    "paint.bill, paint.legs: black and blackish in the sheet, no hex",
+    "paint.cheek.size: 'broad' in the sheet, no measure",
+    "paint.hood: set to 1 because crown, face, throat centre and breast are all black",
+    "paint.gloss: not in the sheet",
+    "measure.tail: from the sheet's estimate of 45 to 50% of length; the midpoint, 47.5%, was used",
+    "measure.bill: from the sheet's estimate of about 0.5 of head",
+    "measure.head, measure.girth: the sheet says only 'medium head made taller by the crest'; girth is not given",
+    "measure.crest: 'short pointed crest', no size in the sheet. The songbird build's crest is a Steller's jay's, its feathers about as long as the head (birds.js), so 0.6 is an estimate of a whipbird's shorter one against it; that it is raised when calling is unchecked",
+    "behaviour.guild, behaviour.layer: the sheet gives ground and dense cover below 2 m; ground was chosen because it feeds in the litter",
+    "behaviour.zone: the sheet names a layer, not a zone; gully for its dense cover",
+    "behaviour.groupSize, behaviour.population: alone, pairs or small family groups in the sheet; one pair (so the duet has both voices), within section 5's 1 to 2 for a hard bird",
+    "behaviour.flushDistanceM: no distance in the sheet, only 'secretive but curious; shows if the watcher stays still'",
+    "behaviour.perchSeconds, behaviour.gait, behaviour.wingbeatsPerSecond, behaviour.tail: not in the sheet; field knowledge",
+    "behaviour.flight: 'short, low flights' is unchecked and names no style",
+    "behaviour.moves: the crest raised to call and the short, low flights are unchecked; keeping stems between itself and a moving walker is staging from 'secretive but curious'",
+    "voice.notes: the whistle's length and pitch, the crack's sweep and length, its ringing tail of 0.3 s and the 0.2 s between the two answering notes are measured (two recordings, neither from winter, good to 10 to 15%). The ringing tail is written as a bell note at the crack's top pitch, cut to 0.26 s so that it ends as the female begins; on the spectrograms it is the echo of the whole sweep dying away, which one note cannot say. The start of the female's answer, 0.38 s after the crack begins, and the answering notes' pitches (a rise from 2 to 4 kHz, then 4.5 falling to 4.2 and ringing on for 0.3 s) are read from the spectrogram of XC1072337, not from the sheet; on XC1166272 both notes are quick rises to about 4.2 kHz, 0.13 s apart. The crack is a whistle gliding 1 to 8 kHz in 0.12 s. The whistle should swell from quiet to loud, which one gain cannot say. The last two notes are the female's answer and come from a second bird",
+    "voice.repeatEveryS: not in the sheet; about 10 s between songs on the One Tree Hill recording, the longer gaps are mine",
+    "voice.carriesM: not in the sheet beyond 'the loudest call in the forest'"
+  ]
+}

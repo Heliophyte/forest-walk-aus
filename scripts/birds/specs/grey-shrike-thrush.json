@@ -1,0 +1,152 @@
+{
+  "id": "grey-shrike-thrush",
+  "name": "Grey Shrike-thrush",
+  "scientific": "Colluricincla harmonica",
+  "lengthCm": 24,
+  "level": 2,
+  "where": "On logs and low limbs: hops, stops, looks",
+  "form": "adult male: the sexes are near alike and equally likely on a winter walk, and his white patch before the eye, black bill and browner back (the sheet's back colour) give a plain grey bird a face.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.09,
+    "bill": 1.38,
+    "billDrop": 0.05,
+    "head": 1.1,
+    "girth": 1.05,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#7c7f82",
+    "face": "#cfd1d0",
+    "throat": "#d4d6d4",
+    "breast": "#c9cbcb",
+    "belly": "#d8d9d6",
+    "back": "#7a6e55",
+    "rump": "#74777a",
+    "wingCoverts": "#6e7174",
+    "flight": "#6e7174",
+    "tail": "#6a6d70",
+    "tailTip": "#6a6d70",
+    "bill": "#161616",
+    "legs": "#45474a",
+    "iris": "#1c1410",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 0.15,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.05,
+    "notes": "The male's one mark has no field: a white patch #f0f0ec between the bill and the eye (the lores), stopping at the eye. The olive-brown of the back is a saddle on the mantle; crown, rump, wings and tail are plain grey, and the bill is stout and straight with a small hook. The female (not drawn) has a thin white eye-ring in place of the patch, a grey bill with a paler base, a faintly streaked throat and a greyer back; young birds show rufous on cheeks and wings."
+  },
+  "behaviour": {
+    "guild": "percher",
+    "layer": "low",
+    "zone": "tall-forest",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 3,
+    "flushDistanceM": 5,
+    "perchSeconds": [
+      6,
+      25
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 10,
+    "flight": "direct",
+    "tail": "still, held level in line with the body",
+    "moves": "Unhurried: it hops along a fallen log or a low limb, stops, looks about, and hops on. It drops to the ground to search the litter round the log, or works up a trunk and out along a limb, searching the bark. Alone or with its mate nearby; it flies a short way to the next log or limb when a walker comes within about 5 m."
+  },
+  "voice": {
+    "phonetic": "pip-pip-pip-pip-hoee; rich and fluting, the last note loud and rising",
+    "bandKHz": [
+      1.4,
+      3.3
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.14,
+        "f0KHz": 2,
+        "f1KHz": 1.9,
+        "tone": "whistle",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.3,
+        "lengthS": 0.14,
+        "f0KHz": 2,
+        "f1KHz": 1.9,
+        "tone": "whistle",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.6,
+        "lengthS": 0.14,
+        "f0KHz": 2,
+        "f1KHz": 1.9,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.9,
+        "lengthS": 0.16,
+        "f0KHz": 2,
+        "f1KHz": 1.9,
+        "tone": "whistle",
+        "gain": 0.75
+      },
+      {
+        "startS": 1.22,
+        "lengthS": 0.42,
+        "f0KHz": 2,
+        "f1KHz": 3.3,
+        "tone": "whistle",
+        "gain": 1
+      }
+    ],
+    "repeatEveryS": [
+      10,
+      30
+    ],
+    "carriesM": 150,
+    "xenoCanto": [
+      "XC1169110",
+      "XC1072328"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "form: the sheet does not say which sex a walker meets more; the male's white patch before the eye and the female's eye-ring are both marked unchecked",
+    "paint.face: 'pale grey-white cheeks' is sourced but has no hex; mine, midway between the breast's pale grey and the throat's greyish white",
+    "paint.bill: black in the male is marked unchecked",
+    "paint.legs: dark grey is marked unchecked and has no hex",
+    "paint.iris: 'large and dark' is marked unchecked and has no hex",
+    "paint.hood: how far the crown's grey comes down the face is not in the sheet",
+    "paint.back: #7a6e55 is the sheet's olive-brown for back and mantle; that it stops short of the grey rump as a saddle is field knowledge",
+    "paint.gloss: not in the sheet",
+    "paint.notes: the lores patch's hex is mine",
+    "measure.tail: from the sheet's estimate of about 40% of length",
+    "measure.bill: from the sheet's estimate of about 0.65 of head",
+    "measure.billDrop: only a small hook at the tip; the bill is straight",
+    "measure.head: 'fairly large, rounded head' is an estimate without a number",
+    "measure.girth: the sheet is silent; field knowledge",
+    "behaviour.guild, behaviour.layer: the sheet lists mid-storey, trunks, logs and ground; a low percher on logs and limbs is my pick from that range",
+    "behaviour.zone: the sheet gives no zone; tall-forest for its fallen logs and trunks",
+    "behaviour.groupSize: alone or in pairs is marked unchecked",
+    "behaviour.population: derived from section 5's budget for a medium bird seen often",
+    "behaviour.flushDistanceM: the sheet's about 5 m is an estimate",
+    "behaviour.moves: 'unhurried: hops, stops, looks' is marked unchecked",
+    "behaviour.perchSeconds, behaviour.gait, behaviour.wingbeatsPerSecond, behaviour.flight, behaviour.tail: not in the sheet, field knowledge",
+    "voice.notes: phrase length, note count, note lengths, the 1.5 to 2.5 kHz of the low notes and the last note's climb from 2 to 3.3 kHz are measured (two recordings, neither from winter, good to 10 to 15%); the low notes' exact pitch and their 0.3 s spacing are my reading",
+    "voice.repeatEveryS: not in the sheet; set long because in winter it mostly gives a single sharp call (unchecked) rather than the full phrase",
+    "voice.carriesM: not in the sheet"
+  ]
+}

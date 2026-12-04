@@ -1,0 +1,151 @@
+{
+  "id": "crescent-honeyeater",
+  "name": "Crescent Honeyeater",
+  "scientific": "Phylidonyris pyrrhopterus",
+  "lengthCm": 16,
+  "level": 2,
+  "where": "Calling from shrub tops down in the gully",
+  "form": "adult male: the black crescents and the clear yellow wing panel are the point of the species, and it is the male that calls from an exposed perch (the female is olive-brown with faint crescents).",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.18,
+    "bill": 1.91,
+    "billDrop": 0.4,
+    "head": 0.9,
+    "girth": 0.95,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#4a4e52",
+    "face": "#4a4e52",
+    "throat": "#dcd8cf",
+    "breast": "#dcd8cf",
+    "belly": "#d8d4cc",
+    "back": "#4a4e52",
+    "rump": "#4a4e52",
+    "wingCoverts": "#4a4e52",
+    "flight": "#3a3d41",
+    "tail": "#1c1d20",
+    "tailTip": "#1c1d20",
+    "bill": "#141414",
+    "legs": "#3c3e42",
+    "iris": "#7a1f24",
+    "mask": null,
+    "brow": {
+      "colour": "#f2f0ea",
+      "width": 0.3
+    },
+    "cheek": null,
+    "hood": 0.4,
+    "eyeRing": null,
+    "wingBar": null,
+    "flightEdge": {
+      "colour": "#f0d21e",
+      "strength": 0.9
+    },
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.1,
+    "notes": "A broad black crescent (#1c1d20) curves down each side of the breast, outlined in white below; the two do not meet in the middle. The tail's outer edges are yellow (#f0d21e), a panel down each side like the wing's, and its underside has white tips that show only in flight."
+  },
+  "behaviour": {
+    "guild": "percher",
+    "layer": "low",
+    "zone": "gully",
+    "groupSize": [
+      2,
+      4
+    ],
+    "population": 2,
+    "flushDistanceM": 5,
+    "perchSeconds": [
+      3,
+      10
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 14,
+    "flight": "direct",
+    "tail": "held still; yellow edges show when spread",
+    "moves": "The male sits up on an exposed twig of an understorey shrub, or just inside its crown, and calls. After a few seconds it makes a fast dash to the next shrub, the yellow wing panel showing as it goes, and works the foliage there for nectar, fruit and insects. Keep a second bird within a shrub or two: they go about in pairs or small flocks."
+  },
+  "voice": {
+    "phonetic": "e-gypt! (a loud, abrupt double note)",
+    "bandKHz": [
+      2.0,
+      7.5
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.06,
+        "f0KHz": 3.3,
+        "f1KHz": 2.0,
+        "tone": "harsh",
+        "gain": 0.75
+      },
+      {
+        "startS": 0.13,
+        "lengthS": 0.08,
+        "f0KHz": 2.5,
+        "f1KHz": 2.0,
+        "tone": "harsh",
+        "gain": 1.0
+      },
+      {
+        "startS": 0.45,
+        "lengthS": 0.06,
+        "f0KHz": 3.3,
+        "f1KHz": 2.0,
+        "tone": "harsh",
+        "gain": 0.75
+      },
+      {
+        "startS": 0.58,
+        "lengthS": 0.08,
+        "f0KHz": 2.5,
+        "f1KHz": 2.0,
+        "tone": "harsh",
+        "gain": 1.0
+      }
+    ],
+    "repeatEveryS": [
+      6,
+      20
+    ],
+    "carriesM": 100,
+    "xenoCanto": [
+      "XC860063",
+      "XC860067"
+    ]
+  },
+  "uncertain": [
+    "lengthCm: 16 taken for the male from a range of 14 to 17 (the female is smaller)",
+    "measure.bill: the bill at 0.9 of the head is unchecked",
+    "measure.tail, measure.billDrop, measure.head, measure.girth: the sheet's proportions are estimates; girth is read from 16 g; the formula takes no account of the bill, which here adds about 7% to the length, so a tail of 1.18 draws a share nearer 40% than 42%",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face, paint.back, paint.rump, paint.wingCoverts: 'dark grey' with no hex of their own, so the crown's is used",
+    "paint.breast: the ground between the crescents has no hex; the throat's is used",
+    "paint.flight: the sheet gives only the yellow panel; the dark base colour is mine",
+    "paint.flightEdge: the yellow panel is put here as feather edging; a wingBar of the same colour would say the same thing",
+    "paint.tail, paint.bill, paint.legs, paint.brow.colour: black, dark grey and white named without a hex",
+    "paint.brow.width, paint.hood: judgements ('a white streak above the eye'; dark grey down to below the eye)",
+    "paint.breastMarks: the black crescent on each side of the breast, outlined in white, is none of the four kinds, so it is left to notes",
+    "paint.tailTip, paint.tailTipShare: the white tips are on the underside only, so they are left to notes with the yellow tail panel",
+    "paint.gloss: not in the sheet",
+    "behaviour.guild: percher chosen for the calling male; a feeding bird works shrubs more like a flitter",
+    "behaviour.layer: the sheet says understorey shrubs; a calling male may sit above 2 m",
+    "behaviour.zone: not in the sheet; gully chosen for the dense shrub layer",
+    "behaviour.population: derived from section 5's estimate, not a count",
+    "behaviour.flushDistanceM: 'about 5 m' is an estimate",
+    "behaviour.perchSeconds, behaviour.wingbeatsPerSecond, behaviour.tail: not in the sheet",
+    "behaviour.gait: not in the sheet",
+    "behaviour.flight: 'fast dashes' has no source number",
+    "voice.notes timing: two recordings, good to 10 to 15%; '0.13 s apart' is read as onset to onset (XC860067 reads 0.13 s, XC860063 nearer 0.16 s), and the 0.45 s between the two doublets is one case of 'two to four times within about a second'",
+    "voice.notes pitch and gain: the sheet gives no pitch contour, only a harmonic stack from 2 to 10 kHz, so f0 is the fundamental; the first note's fall from 3.3 to 2.0 kHz and the louder second note (about 2.3 falling to 2.0, then a quiet tail to 1.7) were read by the checker from XC860063, not taken from the sheet; in XC860067 both notes also fall but sit higher (about 5 to 3.7 kHz, then a sweep from 7.5 down to 1), so the pitch varies from bird to bird",
+    "voice.notes tone: the sheet says 'sharp, ringing, harsh-edged'; harsh chosen, bell is the alternative",
+    "voice.repeatEveryS, voice.carriesM: not in the sheet",
+    "voice: the male's melodic song is named in the sheet but not measured, so it is left out"
+  ]
+}

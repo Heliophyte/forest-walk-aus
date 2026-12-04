@@ -1,0 +1,226 @@
+{
+  "id": "grey-fantail",
+  "name": "Grey Fantail",
+  "scientific": "Rhipidura albiscapa",
+  "lengthCm": 15,
+  "level": 1,
+  "where": "Fluttering near the path with a fanned tail",
+  "form": "either: the sexes are alike, so the grey adult with its white brow and throat is the one form a walker sees.",
+  "build": "songbird",
+  "measure": {
+    "tail": 1.63,
+    "bill": 0.64,
+    "billDrop": 0,
+    "head": 0.9,
+    "girth": 0.9,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#5f6468",
+    "face": "#5f6468",
+    "throat": "#f2f2ec",
+    "breast": "#e3cfa6",
+    "belly": "#e3cfa6",
+    "back": "#63676a",
+    "rump": "#63676a",
+    "wingCoverts": "#56595b",
+    "flight": "#4a4b4c",
+    "tail": "#3c3d3e",
+    "tailTip": "#f2f2ec",
+    "bill": "#111111",
+    "legs": "#141414",
+    "iris": "#1c1814",
+    "mask": null,
+    "brow": {
+      "colour": "#f2f2ec",
+      "width": 0.4
+    },
+    "cheek": {
+      "colour": "#f2f2ec",
+      "size": 0.2
+    },
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#f2f2ec",
+      "strength": 0.35
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0.15,
+    "gloss": 0.05,
+    "notes": "A dark sooty-grey band #3f4346 crosses the upper breast straight below the white throat, with the buff beginning under it. The white of the tail is at its sides, not only its tip: the central feathers are wholly dark, the rest are edged and tipped white and the outer ones mostly white, so the fanned tail shows a dark centre and pale sides. The eyebrow is short, the cheek mark is a small white spot behind the eye, and the wing bar is two thin white lines; the bill is tiny, flat and broad at the base, and the wings are often held drooped beside the fanned tail."
+  },
+  "behaviour": {
+    "guild": "flitter",
+    "layer": "mid",
+    "zone": "anywhere",
+    "groupSize": [
+      1,
+      2
+    ],
+    "population": 3,
+    "flushDistanceM": 2,
+    "perchSeconds": [
+      1,
+      3
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 15,
+    "flight": "fluttering",
+    "tail": "fanned and swung side to side",
+    "moves": "Never still: it stops a second or two at the edge of the foliage with the tail fanned and swinging from side to side and the wings drooped, turning about on the perch. Then it darts out after a flying insect in a looping, fluttering flight with tight twists and lands on another perch, at any height. It comes of its own accord to within a few metres of a walker, and may travel with a mixed flock of small birds."
+  },
+  "voice": {
+    "phonetic": "tsit-tswee-tsit-tswee ... tseeee, thin and squeaky, climbing to a held note; call a sharp, metallic \"cheek\"",
+    "bandKHz": [
+      4.6,
+      7.3
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.08,
+        "f0KHz": 4.6,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.5
+      },
+      {
+        "startS": 0.16,
+        "lengthS": 0.08,
+        "f0KHz": 5.2,
+        "f1KHz": 4.7,
+        "tone": "whistle",
+        "gain": 0.55
+      },
+      {
+        "startS": 0.33,
+        "lengthS": 0.09,
+        "f0KHz": 4.8,
+        "f1KHz": 5.4,
+        "tone": "whistle",
+        "gain": 0.6
+      },
+      {
+        "startS": 0.5,
+        "lengthS": 0.08,
+        "f0KHz": 5.6,
+        "f1KHz": 5.0,
+        "tone": "whistle",
+        "gain": 0.65
+      },
+      {
+        "startS": 0.66,
+        "lengthS": 0.09,
+        "f0KHz": 5.2,
+        "f1KHz": 5.9,
+        "tone": "whistle",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.83,
+        "lengthS": 0.08,
+        "f0KHz": 6.1,
+        "f1KHz": 5.4,
+        "tone": "whistle",
+        "gain": 0.75
+      },
+      {
+        "startS": 1.0,
+        "lengthS": 0.1,
+        "f0KHz": 5.5,
+        "f1KHz": 6.3,
+        "tone": "whistle",
+        "gain": 0.8
+      },
+      {
+        "startS": 1.17,
+        "lengthS": 0.08,
+        "f0KHz": 6.6,
+        "f1KHz": 5.8,
+        "tone": "whistle",
+        "gain": 0.85
+      },
+      {
+        "startS": 1.33,
+        "lengthS": 0.1,
+        "f0KHz": 5.9,
+        "f1KHz": 6.8,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.5,
+        "lengthS": 0.09,
+        "f0KHz": 7.1,
+        "f1KHz": 6.2,
+        "tone": "whistle",
+        "gain": 0.9
+      },
+      {
+        "startS": 1.66,
+        "lengthS": 0.11,
+        "f0KHz": 6.2,
+        "f1KHz": 7.3,
+        "tone": "whistle",
+        "gain": 0.95
+      },
+      {
+        "startS": 1.83,
+        "lengthS": 0.1,
+        "f0KHz": 7.3,
+        "f1KHz": 6.6,
+        "tone": "whistle",
+        "gain": 0.95
+      },
+      {
+        "startS": 2.0,
+        "lengthS": 0.5,
+        "f0KHz": 6.6,
+        "f1KHz": 6.8,
+        "tone": "whistle",
+        "gain": 1.0
+      }
+    ],
+    "repeatEveryS": [
+      8,
+      25
+    ],
+    "carriesM": 40,
+    "xenoCanto": [
+      "XC860154",
+      "XC935555"
+    ]
+  },
+  "uncertain": [
+    "measure.tail: rests on 'half the length is tail'; measure.bill, measure.head, measure.girth: the sheet's proportions are estimates, and girth is not stated",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: no hex for the face's ground colour; the crown's grey is used",
+    "paint.throat: 'white' with no hex; the eyebrow's white is used",
+    "paint.breast: the dark breast band is an unchecked row and is left to notes; the breast is given the buff that follows it",
+    "paint.rump, paint.wingCoverts: grey-brown with no hex; the back's grey and a tone between back and flight feathers are used",
+    "paint.bill, paint.legs, paint.iris: unchecked rows (black, black, dark), hexes mine",
+    "paint.cheek: the small white mark behind the eye is unchecked",
+    "paint.wingBar: the two thin white bars are unchecked; the strength is a guess",
+    "paint.tailTip, paint.tailTipShare: the white lies along the sides of the tail as well as its tip; the share is a guess",
+    "paint.brow: width is a guess for a 'short' eyebrow",
+    "paint.gloss: not in the sheet",
+    "behaviour.guild: it hawks insects in the air from the edge of foliage and is never still; 'flitter' is the nearest of the six, 'percher' the other candidate",
+    "behaviour.layer: the sheet says mid-storey air space, at any height",
+    "behaviour.zone: the sheet names a layer, not a zone; it left high Mountain Ash in winter, so it may suit the lower, more open parts of the loop better",
+    "behaviour.population: derived from section 5; set at the low end for an easy bird because part of the population leaves in winter",
+    "behaviour.groupSize: joining mixed flocks is unchecked",
+    "behaviour.flushDistanceM: the sheet says only that it comes within a few metres of people by choice",
+    "behaviour.perchSeconds: not in the sheet beyond 'never still'",
+    "behaviour.gait: not in the sheet",
+    "behaviour.moves: the stops of a second or two and the turning about on the perch are field knowledge",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "voice.phonetic: the sheet has no syllables for the song, only 'ascending, tinkling, whistles and squeaks' and 'cheek' for the call; the rendering is mine",
+    "voice.notes: the song was chosen over the 'chip' call (single, or about ten in under a second, a stack at 3, 6 and 9 kHz); the pitch of each step is my reading of 'a dozen squeaky notes rising in steps' within 4.6 to 7.3 kHz; good to 10 to 15%",
+    "voice.repeatEveryS: not in the sheet's row; less full song is expected in winter (unchecked)",
+    "voice.carriesM: not in the sheet"
+  ]
+}

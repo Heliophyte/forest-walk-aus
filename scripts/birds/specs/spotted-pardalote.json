@@ -1,0 +1,155 @@
+{
+  "id": "spotted-pardalote",
+  "name": "Spotted Pardalote",
+  "scientific": "Pardalotus punctatus",
+  "lengthCm": 9,
+  "level": 3,
+  "where": "High in the gum leaves; follow its call",
+  "form": "adult male: the white-spotted black crown, yellow throat and red rump are what name the bird, and the female is the same pattern duller, with a cream throat.",
+  "build": "songbird",
+  "measure": {
+    "tail": 0.7,
+    "bill": 0.64,
+    "billDrop": 0,
+    "head": 1.25,
+    "girth": 1.25,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#111111",
+    "face": "#84847f",
+    "throat": "#f3d11b",
+    "breast": "#e2c9a0",
+    "belly": "#e8d8b8",
+    "back": "#6b5f52",
+    "rump": "#b5301f",
+    "wingCoverts": "#111111",
+    "flight": "#111111",
+    "tail": "#111111",
+    "tailTip": "#f5f5f0",
+    "bill": "#111111",
+    "legs": "#9c7868",
+    "iris": "#1c1814",
+    "mask": null,
+    "brow": {
+      "colour": "#f5f5f0",
+      "width": 0.5
+    },
+    "cheek": null,
+    "hood": 0,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#f5f5f0",
+      "strength": 0.4
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": {
+      "kind": "spots",
+      "colour": "#e2c9a0",
+      "strength": 0.6
+    },
+    "tailBars": null,
+    "tailTipShare": 0.12,
+    "gloss": 0.1,
+    "notes": "The black crown is covered with small, sharp white spots #f5f5f0, and the black wings and tail carry white spots too: the wing bar and the tail tip stand in for rows of spots, not solid bands. The grey cheeks are finely speckled, the vent is yellow like the throat, and the red rump sits at the root of the short tail. The bill is very short and stubby. The female (not drawn) is duller, with yellowish, less distinct crown spots and a cream throat."
+  },
+  "behaviour": {
+    "guild": "flitter",
+    "layer": "canopy",
+    "zone": "tall-forest",
+    "groupSize": [
+      2,
+      3
+    ],
+    "population": 2,
+    "flushDistanceM": 3,
+    "perchSeconds": [
+      3,
+      10
+    ],
+    "gait": "hop",
+    "wingbeatsPerSecond": 22,
+    "flight": "direct",
+    "tail": "short, held still",
+    "moves": "Works slowly along a spray of eucalypt leaves high in the crown, hopping a little way and leaning out to pick psyllids and lerp off a leaf, and stays on one spray for many seconds. Then a short, quick flight to the next spray or the next crown, its mate following. It takes no notice of a walker below; it is found by its soft, repeated note, not by sight."
+  },
+  "voice": {
+    "phonetic": "pee ... pee ... pee, one soft falling note at a time; the three-note \"sleep-may-be\" is unchecked and was not in the recordings",
+    "bandKHz": [
+      3.2,
+      3.8
+    ],
+    "notes": [
+      {
+        "startS": 0.0,
+        "lengthS": 0.25,
+        "f0KHz": 3.8,
+        "f1KHz": 3.5,
+        "tone": "bell",
+        "gain": 0.6
+      },
+      {
+        "startS": 1.9,
+        "lengthS": 0.22,
+        "f0KHz": 3.8,
+        "f1KHz": 3.5,
+        "tone": "bell",
+        "gain": 0.6
+      },
+      {
+        "startS": 3.7,
+        "lengthS": 0.28,
+        "f0KHz": 3.8,
+        "f1KHz": 3.5,
+        "tone": "bell",
+        "gain": 0.65
+      },
+      {
+        "startS": 5.8,
+        "lengthS": 0.25,
+        "f0KHz": 3.8,
+        "f1KHz": 3.5,
+        "tone": "bell",
+        "gain": 0.6
+      }
+    ],
+    "repeatEveryS": [
+      12,
+      30
+    ],
+    "carriesM": 80,
+    "xenoCanto": [
+      "XC1197932",
+      "XC860016"
+    ]
+  },
+  "uncertain": [
+    "measure.tail, measure.bill, measure.head, measure.girth: the sheet's proportions are estimates (tail about 30%, bill about 0.3 of head, 'large head'); girth is not stated",
+    "paint (all hex colours): approximated from text descriptions, not sampled from photographs",
+    "paint.face: grey, finely speckled cheeks are an unchecked row with no hex; the grey is mine",
+    "paint.wingCoverts, paint.flight, paint.tail: 'black with white spots', no hex of their own; the crown's black is used",
+    "paint.wingBar: a stand-in for rows of white spots on the wing; strength is a guess",
+    "paint.tailTip, paint.tailTipShare: the sheet says only that the short black tail has white spots; putting them at the tip is my reading",
+    "paint.backMarks: the buff spots have no hex of their own (the breast's buff is used); strength is a guess",
+    "paint.brow: width is a guess",
+    "paint.bill: black, unchecked, no hex",
+    "paint.legs: pinkish-brown is unchecked, hex mine",
+    "paint.iris: 'dark' is unchecked, hex mine",
+    "paint.gloss: not in the sheet",
+    "paint.notes: the female's yellowish crown spots and cream throat are unchecked",
+    "behaviour.guild: no guild fits a slow canopy gleaner exactly; 'flitter' with long stays is the nearest",
+    "behaviour.zone: the sheet names a layer (canopy foliage), not a zone",
+    "behaviour.groupSize: 'pairs or small parties' is unchecked",
+    "behaviour.population: derived from section 5 (keep the canopy sparse), not a count",
+    "behaviour.flushDistanceM: the sheet says only 'indifferent, but high'",
+    "behaviour.perchSeconds: from 'works slowly along a spray of leaves', which is unchecked",
+    "behaviour.gait, behaviour.flight, behaviour.tail: not in the sheet",
+    "behaviour.moves: the hopping along the spray, the leaning out and the mate that follows are field knowledge built on unchecked rows",
+    "behaviour.wingbeatsPerSecond: not in the sheet; a guess from body size",
+    "voice.phonetic: 'sleep-may-be' is unchecked and belongs to a three-note whistle that was not in the measured recordings; 'pee' is my rendering of the measured single note",
+    "voice.notes: the measured call is a single note of 0.2 to 0.3 s every 1.7 to 2.3 s; it is written as a bout of four so that the spacing is kept, and the bout's length is my choice; one of the two recordings is the inland form; good to 10 to 15%",
+    "voice.repeatEveryS: the gap between bouts is not in the sheet",
+    "voice.carriesM: not in the sheet; the tone is quiet, but the bird is found by its call from the canopy"
+  ]
+}

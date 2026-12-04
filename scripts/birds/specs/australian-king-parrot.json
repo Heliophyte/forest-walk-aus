@@ -1,0 +1,159 @@
+{
+  "id": "australian-king-parrot",
+  "name": "Australian King-Parrot",
+  "scientific": "Alisterus scapularis",
+  "lengthCm": 42,
+  "level": 1,
+  "where": "Mid-height limbs, sitting upright and very still",
+  "form": "adult male: the scarlet head and orange-red bill are the point of the species, though green-headed females and young outnumber him in a family group.",
+  "build": "cockatoo",
+  "measure": {
+    "tail": 1.48,
+    "bill": 0.9,
+    "billDrop": 0,
+    "head": 0.9,
+    "girth": 0.9,
+    "crest": 0
+  },
+  "paint": {
+    "crown": "#d92b1e",
+    "face": "#d92b1e",
+    "throat": "#d92b1e",
+    "breast": "#d92b1e",
+    "belly": "#c8322a",
+    "back": "#1f6b3a",
+    "rump": "#1f3fa0",
+    "wingCoverts": "#1f6b3a",
+    "flight": "#1a5a32",
+    "tail": "#16302a",
+    "tailTip": "#16302a",
+    "bill": "#e2552b",
+    "legs": "#3f3f3f",
+    "iris": "#f2d94e",
+    "mask": null,
+    "brow": null,
+    "cheek": null,
+    "hood": 1,
+    "eyeRing": null,
+    "wingBar": {
+      "colour": "#7fd18a",
+      "strength": 0.6
+    },
+    "flightEdge": null,
+    "breastMarks": null,
+    "backMarks": null,
+    "tailBars": null,
+    "tailTipShare": 0,
+    "gloss": 0.3,
+    "notes": "A narrow blue band #2c4fb0 crosses the nape between the red head and the green back, the pale green wing bar is a stripe along the shoulder, and the long, broad tail is black below. The bill is two-tone: upper mandible orange-red with a black tip, lower black with an orange base; the female (not drawn) has a dark green #2c7a45 head and breast, a grey bill and little or no shoulder stripe."
+  },
+  "behaviour": {
+    "guild": "flock",
+    "layer": "mid",
+    "zone": "tall-forest",
+    "groupSize": [
+      2,
+      3
+    ],
+    "population": 3,
+    "flushDistanceM": 6,
+    "perchSeconds": [
+      20,
+      90
+    ],
+    "gait": "walk",
+    "wingbeatsPerSecond": 5,
+    "flight": "direct",
+    "tail": "long and broad, hanging still below the perch",
+    "moves": "Sits upright and still on a mid-height limb for long spells, then clambers slowly along it with bill and feet to reach seeds and fruit, feeding quietly. A pair or family keeps together: when one leaves, the others follow in a strong, direct flight through the mid-storey to the next tree."
+  },
+  "voice": {
+    "phonetic": "carr-ack; a sharp, ringing chack, repeated",
+    "bandKHz": [
+      2.8,
+      3.1
+    ],
+    "notes": [
+      {
+        "startS": 0,
+        "lengthS": 0.012,
+        "f0KHz": 3,
+        "f1KHz": 3,
+        "tone": "click",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.012,
+        "lengthS": 0.42,
+        "f0KHz": 2.95,
+        "f1KHz": 2.95,
+        "tone": "bell",
+        "gain": 0.9
+      },
+      {
+        "startS": 0.85,
+        "lengthS": 0.012,
+        "f0KHz": 3,
+        "f1KHz": 3,
+        "tone": "click",
+        "gain": 0.7
+      },
+      {
+        "startS": 0.862,
+        "lengthS": 0.38,
+        "f0KHz": 3,
+        "f1KHz": 3,
+        "tone": "bell",
+        "gain": 0.85
+      },
+      {
+        "startS": 1.7,
+        "lengthS": 0.012,
+        "f0KHz": 3,
+        "f1KHz": 3,
+        "tone": "click",
+        "gain": 0.7
+      },
+      {
+        "startS": 1.712,
+        "lengthS": 0.45,
+        "f0KHz": 2.9,
+        "f1KHz": 2.9,
+        "tone": "bell",
+        "gain": 0.9
+      }
+    ],
+    "repeatEveryS": [
+      8,
+      25
+    ],
+    "carriesM": 150,
+    "xenoCanto": [
+      "XC1072304",
+      "XC1072300"
+    ]
+  },
+  "uncertain": [
+    "paint (every hex): the sheet's colours are approximations from text, not sampled from photographs",
+    "paint.tail, paint.gloss: sources disagree (green in two, deep blue in a photo caption); blackish with a green-blue gloss is marked unchecked, as is black below",
+    "paint.legs: dark grey is marked unchecked and has no hex in the sheet",
+    "paint.wingCoverts: the sheet says dark green without a hex; the back's hex is used",
+    "paint.wingBar.strength: the sheet gives words, not amounts",
+    "form: that green-headed birds outnumber males is the sheet's inference, not a source",
+    "measure.tail: rests on the sheet's estimate that the tail is 45 to 50% of the length (47.5% used)",
+    "measure.bill: the sheet's 0.45 of head is an unchecked estimate, set against the sheet's own 0.5 for the build's Sulphur-crested Cockatoo: 0.45 / 0.5 = 0.9. The build's 0.27 is the hooked bill's forward reach only (along its upper ridge the mesh's bill is about 0.56 of the head, in step with the sheet's 0.5), so the literal 0.45 / 0.27 = 1.67 would mix two scales and give a bill far longer than a cockatoo's",
+    "measure.billDrop: 0 means no bend beyond the cockatoo build's own hook (formWGSL's drop defaults to 0 for it); on an absolute scale a parrot's bill is about 0.9",
+    "measure.head, measure.girth: from 'medium head' against the cockatoo's 'large head'; the sheet is silent on stoutness",
+    "behaviour.zone: the sheet gives mid-storey and canopy, not a place along the path",
+    "behaviour.moves, behaviour.tail: clambering with bill and feet and sitting upright and still are marked unchecked",
+    "behaviour.flight: strong, direct flight is marked unchecked",
+    "behaviour.gait: not in the sheet, which has it clambering with bill and feet; a parrot's walk is assumed",
+    "behaviour.groupSize, behaviour.population: pairs or family groups are sourced, the size of a family is not; one group for the loop is derived from section 5 and 'often' seen, not a count",
+    "behaviour.flushDistanceM: an estimate between the sheet's 3 to 5 m where fed and 10 m or more elsewhere",
+    "behaviour.perchSeconds, behaviour.wingbeatsPerSecond: not in the sheet, field knowledge",
+    "voice.phonetic: 'chack' is marked unchecked; 'carr-ack' is sourced",
+    "voice.notes: note length, spacing and pitch are measured; the click's own pitch and length are not",
+    "voice.repeatEveryS: the sheet measures one note every 0.7 to 1.0 s inside a bout (in the phrase); the gap between bouts is a guess",
+    "voice.carriesM: not in the sheet"
+  ]
+}
