@@ -923,8 +923,9 @@ function* bakeBirds(rnd) {
 // ---------------------------------------------------------------- the ash forest's birds (ausbirds.js)
 // A sung note into `out` at t: a tone whose pitch is fAt(u) (u: 0 to 1 through the note) with overtones `parts`
 // ([multiple, level] each); harsh: how far the voice breaks up at half its pitch (a kookaburra's or a parrot's
-// rasp); breath: the share of noise in it; buzz: a rattle in its loudness at about so many Hz (a screech)
-const sing = (
+// rasp); breath: the share of noise in it; buzz: a rattle in its loudness at about so many Hz (a screech).
+// A generator, as everything that sings is: a note is too long for one piece of the idle work
+function* sing(
   out,
   rnd,
   t,
@@ -935,7 +936,7 @@ const sing = (
   harsh = 0,
   breath = 0,
   buzz = 0,
-) => {
+) {
   const i0 = floor(t * SR),
     n = floor(secs * SR),
     off = 1 + (rnd() - 0.5) * 0.03;
@@ -966,8 +967,10 @@ const sing = (
     const env = sin((PI / 2) * min(u / 0.12, (1 - u) / 0.33, 1)) ** 2;
     out[i0 + i] +=
       gain * env * rattle * (v * rasp * (1 - breath) + lp * breath * 2.5);
+    // (a piece every 512 samples: about a millisecond before the code is warm, where 2048 took over four)
+    if (!(i & 511)) yield;
   }
-};
+}
 const VOICED = [
     [1, 0.5],
     [2, 1],
@@ -984,12 +987,12 @@ const VOICED = [
 // A Laughing Kookaburra's laugh, by its parts: a few low slow "koo", a quickening rising "ka-ka-ka", the loud
 // arched "HA-HA-HA" in waves at the top, and a sinking slowing "hoo-hoo-hoo". part: which of them (none: all);
 // k: its pitch against the usual (a lyrebird's copy runs higher and shorter). Each note its own pitch and length
-const laughInto = (x, rnd, t0, k = 1, short = false) => {
+function* laughInto(x, rnd, t0, k = 1, short = false) {
   let t = t0;
   if (!short)
     for (let j = 0; j < 5; j++) {
       const f = k * (400 + 22 * j + 30 * rnd());
-      sing(
+      yield* sing(
         x,
         rnd,
         t,
@@ -1004,7 +1007,7 @@ const laughInto = (x, rnd, t0, k = 1, short = false) => {
     }
   for (let j = 0, n = short ? 4 : 9; j < n; j++) {
     const f = k * (540 + (short ? 80 : 38) * j + 30 * rnd());
-    sing(
+    yield* sing(
       x,
       rnd,
       t,
@@ -1019,7 +1022,7 @@ const laughInto = (x, rnd, t0, k = 1, short = false) => {
   }
   for (let j = 0, n = short ? 6 : 13; j < n; j++) {
     const f = k * (900 + 120 * sin(j * 0.9) + 60 * rnd());
-    sing(
+    yield* sing(
       x,
       rnd,
       t,
@@ -1034,7 +1037,7 @@ const laughInto = (x, rnd, t0, k = 1, short = false) => {
   }
   for (let j = 0, n = short ? 3 : 7; j < n; j++) {
     const f = k * (640 - 34 * j + 20 * rnd());
-    sing(
+    yield* sing(
       x,
       rnd,
       t,
@@ -1048,27 +1051,30 @@ const laughInto = (x, rnd, t0, k = 1, short = false) => {
     t += 0.2 + 0.022 * j;
   }
   return t;
-};
+}
 // Their voices: a kookaburra's laugh (two) and its low chuckle (two); a Sulphur-crested Cockatoo's screech
 // (three: harsh, rattling, rising at its end); and what a lyrebird's song is strung from by audio.js: its own
 // clear whistles (three phrases), its clicking and its quick falling "pew", and what it copies: a whipbird's
 // long note and crack with the answer after it, a kookaburra's laugh (short, higher), a black cockatoo's wail,
 // a rosella's two bell notes. Made by ear from descriptions and spectrograms, not from recordings
 function* bakeAus(rnd) {
-  const done = (x, lo, hi) =>
-    normNow(filter(filter(x, 'hp', lo, 0.7), 'lp', hi, 0.7), 0.9);
+  // (a band kept, then the level: the two filters a chunk at a time, as one after the other over the whole would)
+  function* done(x, lo, hi) {
+    yield* passes(x, biquad('hp', lo, 0.7), biquad('lp', hi, 0.7));
+    return yield* norm(x, 0.9);
+  }
   const laugh = [],
     chuckle = [],
     screech = [];
   for (let v = 0; v < 2; v++) {
     const x = alloc(floor(7 * SR));
-    laughInto(x, rnd, 0.03, 0.96 + 0.08 * rnd());
-    laugh.push(done(x, 320, 5500));
+    yield* laughInto(x, rnd, 0.03, 0.96 + 0.08 * rnd());
+    laugh.push(yield* done(x, 320, 5500));
     yield;
     const c = alloc(floor(1.7 * SR));
     for (let j = 0; j < 6; j++) {
       const f = 390 + 16 * j + 25 * rnd();
-      sing(
+      yield* sing(
         c,
         rnd,
         0.03 + j * (0.25 - 0.008 * j),
@@ -1080,14 +1086,14 @@ function* bakeAus(rnd) {
         0.05,
       );
     }
-    chuckle.push(done(c, 300, 4500));
+    chuckle.push(yield* done(c, 300, 4500));
     yield;
   }
   for (let v = 0; v < 3; v++) {
     const secs = 0.75 + 0.45 * rnd(),
       f = 1350 + 250 * rnd(),
       x = alloc(floor((secs + 0.05) * SR));
-    sing(
+    yield* sing(
       x,
       rnd,
       0.01,
@@ -1109,20 +1115,22 @@ function* bakeAus(rnd) {
       0.35,
       120,
     );
-    screech.push(done(x, 900, 7500));
+    screech.push(yield* done(x, 900, 7500));
     yield;
   }
-  const clip = (secs, fill, lo = 700, hi = 9000) => {
+  // (fill gives a generator, as sing and laughInto do, whether or not it has anything to yield)
+  function* clip(secs, fill, lo = 700, hi = 9000) {
     const x = alloc(floor(secs * SR));
-    fill(x);
-    return done(x, lo, hi);
-  };
+    yield* fill(x);
+    yield;
+    return yield* done(x, lo, hi);
+  }
   const lyre = {
     whistle: [
       // (four notes stepping down; a warble up and down; three sharp pairs)
-      clip(1.1, (x) => {
+      yield* clip(1.1, function* (x) {
         for (let j = 0; j < 4; j++)
-          sing(
+          yield* sing(
             x,
             rnd,
             0.02 + j * 0.24,
@@ -1132,9 +1140,9 @@ function* bakeAus(rnd) {
             WHISTLED,
           );
       }),
-      clip(0.9, (x) => {
-        [2200, 3100, 2500, 3400, 2000, 2800].forEach((f, j) =>
-          sing(
+      yield* clip(0.9, function* (x) {
+        for (const [j, f] of [2200, 3100, 2500, 3400, 2000, 2800].entries())
+          yield* sing(
             x,
             rnd,
             0.02 + j * 0.13,
@@ -1142,12 +1150,11 @@ function* bakeAus(rnd) {
             (u) => f * (1 + 0.08 * sin(PI * u)),
             0.85,
             WHISTLED,
-          ),
-        );
+          );
       }),
-      clip(1.0, (x) => {
+      yield* clip(1.0, function* (x) {
         for (let j = 0; j < 3; j++) {
-          sing(
+          yield* sing(
             x,
             rnd,
             0.02 + j * 0.3,
@@ -1156,12 +1163,12 @@ function* bakeAus(rnd) {
             1,
             WHISTLED,
           );
-          sing(x, rnd, 0.1 + j * 0.3, 0.1, () => 2400, 0.8, WHISTLED);
+          yield* sing(x, rnd, 0.1 + j * 0.3, 0.1, () => 2400, 0.8, WHISTLED);
         }
       }),
     ],
     // (a whipbird: a thin note swelling for a second, the crack up through four octaves, and two notes in answer)
-    whip: clip(1.75, (x) => {
+    whip: yield* clip(1.75, function* (x) {
       const n = floor(1.0 * SR);
       let ph = 0;
       for (let i = 0; i < n; i++) {
@@ -1169,14 +1176,23 @@ function* bakeAus(rnd) {
         ph += (1900 + 350 * u) / SR;
         x[floor(0.02 * SR) + i] +=
           0.5 * u * u * sin(TAU * ph) * min(u / 0.05, 1);
+        if (!(i % CHUNK)) yield;
       }
-      sing(x, rnd, 1.02, 0.075, (u) => 2200 * 2 ** (1.9 * u), 1, WHISTLED);
-      sing(x, rnd, 1.3, 0.1, (u) => 2900 - 900 * u, 0.7, WHISTLED);
-      sing(x, rnd, 1.47, 0.1, (u) => 2900 - 900 * u, 0.7, WHISTLED);
+      yield* sing(
+        x,
+        rnd,
+        1.02,
+        0.075,
+        (u) => 2200 * 2 ** (1.9 * u),
+        1,
+        WHISTLED,
+      );
+      yield* sing(x, rnd, 1.3, 0.1, (u) => 2900 - 900 * u, 0.7, WHISTLED);
+      yield* sing(x, rnd, 1.47, 0.1, (u) => 2900 - 900 * u, 0.7, WHISTLED);
     }),
-    pew: clip(0.95, (x) => {
+    pew: yield* clip(0.95, function* (x) {
       for (let j = 0; j < 5; j++)
-        sing(
+        yield* sing(
           x,
           rnd,
           0.02 + j * 0.17,
@@ -1186,12 +1202,17 @@ function* bakeAus(rnd) {
           WHISTLED,
         );
     }),
-    clicks: clip(0.95, (x) => {
+    clicks: yield* clip(0.95, function* (x) {
       for (let j = 0; j < 15; j++)
         grain(x, rnd, 0.02 + j / 17, 1, 0.004, 3200 + 900 * rnd(), 2);
     }),
-    mini: clip(2.6, (x) => laughInto(x, rnd, 0.02, 1.12, true), 350, 6000),
-    wail: clip(0.85, (x) =>
+    mini: yield* clip(
+      2.6,
+      (x) => laughInto(x, rnd, 0.02, 1.12, true),
+      350,
+      6000,
+    ),
+    wail: yield* clip(0.85, (x) =>
       sing(
         x,
         rnd,
@@ -1204,14 +1225,16 @@ function* bakeAus(rnd) {
         0.1,
       ),
     ),
-    bell: clip(0.7, (x) => {
+    bell: yield* clip(0.7, function* (x) {
       for (let j = 0; j < 2; j++) {
         const i0 = floor((0.02 + j * 0.3) * SR);
-        for (let i = 0; i < 0.28 * SR; i++)
+        for (let i = 0; i < 0.28 * SR; i++) {
           x[i0 + i] +=
             Math.exp(-i / (0.07 * SR)) *
             sin((TAU * (3300 - 500 * j) * i) / SR) *
             min(i / 40, 1);
+          if (!(i % CHUNK)) yield;
+        }
       }
     }),
   };

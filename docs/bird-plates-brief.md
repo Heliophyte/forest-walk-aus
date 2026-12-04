@@ -17,8 +17,9 @@ already do.
 The plan: a small set of **plates** per species, each the same individual bird
 seen square-on from one side, projected onto the bird's 3D shape. Seen from a
 plate's own direction the bird in the app then _is_ that picture; between
-directions the app blends the two nearest. The 3D shape is fitted to the
-plates' outlines, so the plates have to agree with each other.
+directions each part of the bird takes the plate it faces most squarely. The
+3D shape is fitted to the plates' outlines, so the plates have to agree with
+each other.
 
 ## The proof set: one species first
 
@@ -31,7 +32,7 @@ else is worth making until these have been put on the bird and judged.
 | `kookaburra-front.png`        | The same bird in the same pose, from directly in front, at its own height.                                                          |
 | `kookaburra-back.png`         | The same, from directly behind.                                                                                                     |
 | `kookaburra-top.png`          | The same, from directly above, bill pointing **left**.                                                                              |
-| `kookaburra-below.png`        | The same, from in front and 45 degrees below: how a walker sees a bird on a limb overhead.                                          |
+| `kookaburra-below.png`        | The same, from directly below, bill pointing **left**: what a walker sees of a bird on a limb overhead.                             |
 | `kookaburra-flight-top.png`   | Wings fully spread straight out to the sides and flat, tail fanned, from directly above, bill pointing **up** the picture.          |
 | `kookaburra-flight-under.png` | The same spread bird from directly below: the under surfaces of the wings and tail, the belly, the feet drawn up.                   |
 | `kookaburra-side-laugh.png`   | As `side`, but laughing: the bill thrown up about 60 degrees and open, the tail cocked up. Everything behind the neck as in `side`. |
@@ -45,13 +46,27 @@ else is worth making until these have been put on the bird and judged.
   the others.
 - **Square-on and flat**: as if taken with a very long lens from far off, so
   there is no perspective (the near wing no larger than the far one). The
-  bird's long axis exactly level (side, top) or exactly upright and centred
-  (front, back). Front, back, top and flight plates symmetric about the
-  bird's middle line.
-- **The same scale** in the five perched plates: the bird as long in `top` as
-  in `side`, as tall in `front` and `back` as in `side`, to within 3 percent.
-- **The whole bird**, with a margin of 6 to 10 percent of the picture all
-  round. Nothing cropped: not the bill tip, not a toe, not a tail tip.
+  bird's long axis exactly level (side, top, below) or exactly upright and
+  centred (front, back). Front, back, top, below and flight plates symmetric
+  about the bird's middle line.
+- **The same scale** in the five perched plates and `side-laugh`: the bird as
+  long in `top` and `below` as in `side`, as tall in `front` and `back` as in
+  `side`, to within 3 percent.
+- **One canvas, one placing** for those six: the same square picture size,
+  and the bird set on it the same way each time, because the app cuts them to
+  one grid and reads `front` against `side` row for row. Within 3 percent of
+  the picture is near enough: the plates will be brought into exact register
+  by their outlines when they are packed.
+  - `side`, `side-laugh`, `front`, `back`: the soles of the feet on one level
+    line 74 percent of the way down the picture. On the picture's middle
+    column: the middle of the feet (side), the bird's middle line (front,
+    back).
+  - `top`, `below`: the bird's middle line on the picture's middle row, the
+    point over its feet on the middle column.
+- **The whole bird**, as large as that placing allows with nothing nearer
+  the picture's edge than 6 percent of its width (the two flight plates,
+  which are placed by nothing else: a margin of 6 to 10 percent all round).
+  Nothing cropped: not the bill tip, not a toe, not a tail tip.
 - **Nothing but the bird**: transparent background (PNG with alpha), no
   branch, no ground, no cast shadow, no text. The feet are in the picture,
   toes curled as if round a limb 3 cm thick that is not there.
@@ -93,7 +108,7 @@ A plate passes if all of these hold; otherwise make it again.
 4. Its view is what the table says, square-on, to within about 5 degrees.
 5. The background is truly transparent, and the bird's edge is clean (no
    halo of background colour in the fine feather edges).
-6. Scale and symmetry are as required above.
+6. Scale, placing and symmetry are as required above.
 
 ## Delivery
 

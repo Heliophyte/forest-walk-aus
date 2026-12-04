@@ -508,9 +508,12 @@ Still open:
 - **How far to go on animals:** wombat by rig reuse first, or the hop rig
   that wallabies and kangaroos need. Until then the ash forest still has the
   deer, which is accurate (Sambar) and unwelcome.
-- **Bought bird models or the built ones.** The built ones (v21) read as
-  their species from a few metres; a sculpted, textured model with baked
-  animation would be finer close up, at a price and a licence to check.
+- **Whether photographed birds pass.** The built ones (v21) read as their
+  species from a few metres, not as photographs. Photographs were chosen in
+  v23 instead of bought models: eight plates per species laid over a shape
+  fitted to them (`docs/bird-plates-brief.md`, `src/scene/plates.js`). The
+  proof, a kookaburra on real plates seen through the glass, is still to be
+  made.
 - **How a forest is chosen** once there is a second one: a chooser on the
   loader, a signpost in the world, or the host's slides (at most ten [40];
   `AGENTS.md` says slides boot before they are reached, so memory needs

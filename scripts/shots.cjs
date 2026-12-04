@@ -41,7 +41,8 @@ const up = Number(opt('up', '0')); // metres the eye's target is raised by, to l
 // --near trunk,young: for each kind (scene.d.ts debug.near) the one nearest the walk's start, from 7 m, from 3 m
 // looking up it, and from 18 m looking at its crown: near-<kind>.png, near-<kind>-up.png, near-<kind>-crown.png.
 // A place on the water (fall, rock) is looked down on instead, from 5 m and from 2.6 m: near-<kind>.png, -close;
-// a fall from downstream of it, looking up the stream. kind:n takes the nth nearest after the nearest (fall:2)
+// a fall from downstream of it, looking up the stream; and each of those once more with the ripples' two pictures
+// mixed half and half (-mixed, CLOCK_MIXED). kind:n takes the nth nearest after the nearest (fall:2)
 const nears = opt('near', '').split(',').filter(Boolean);
 // --seq "n,dt": after each near still, n more with the scene's clock moved on by dt seconds each
 // (<name>-t1.png ...): what moves, and which way, between them
@@ -63,6 +64,10 @@ const birdShots = opt('birds', '')
   .filter(Boolean)
   .map((s) => s.split(':'));
 const url = opt('url', 'http://127.0.0.1:5173/');
+const CLOCK = 20; // where every still holds the scene's clock
+// The stream's ripples and foam are two pictures cross-faded over 1.6 s (shaders.js W_STREAM `ph`). At CLOCK one
+// shows alone; a quarter of that cycle on they are mixed half and half, where the blend is at its weakest
+const CLOCK_MIXED = CLOCK + 0.4;
 const LOAD_MS = 900000; // a software-drawn load: about two and a half minutes on four cores, Ultra several times that
 const SETTLE_TRIES = 8; // stills taken until two in a row are the same
 const SETTLE_MS = 3000;
@@ -226,15 +231,15 @@ function fingerprintHook() {
     content: `#walk, #hint, #stats${withUi ? '' : ', #spot'} { visibility: hidden !important; }`,
   });
   await page.evaluate(
-    ([w, pixels]) => {
+    ([w, pixels, clock]) => {
       const d = window.forest.debug;
       d.birdsOn(false);
       d.deerCount(0);
       d.weather(w);
-      d.clock(20, true);
+      d.clock(clock, true);
       d.pixels(pixels);
     },
-    [weather, W * H],
+    [weather, W * H, CLOCK],
   );
   for (let layer = 0; layer < 3; layer++) {
     const png = await page.evaluate(
@@ -367,6 +372,9 @@ function fingerprintHook() {
       d.zoom(1);
     }, name);
   }
+  // (off again for what follows: here and not in the clean-up above, which a species that is not found skips)
+  if (birdShots.length)
+    await page.evaluate(() => window.forest.debug.birdsOn(false));
   for (const named of nears) {
     const [kind, nth = '0'] = named.split(':'),
       wet = kind === 'fall' || kind === 'rock';
@@ -426,10 +434,23 @@ function fingerprintHook() {
         await settled(),
       );
       console.log(secs(), `near-${kind}${nth}${name}`);
+      if (wet) {
+        // (ripples and foam must read as strongly here as at CLOCK: stills at CLOCK alone hid a pulse between them)
+        await page.evaluate(
+          (to) => window.forest.debug.clock(to, true),
+          CLOCK_MIXED,
+        );
+        fs.writeFileSync(
+          path.join(out, `near-${kind}${nth}${name}-mixed.png`),
+          await settled(),
+        );
+        console.log(secs(), `near-${kind}${nth}${name}-mixed`);
+        await page.evaluate((to) => window.forest.debug.clock(to, true), CLOCK);
+      }
       for (let k = 1; k <= seqN; k++) {
         await page.evaluate(
           (to) => window.forest.debug.clock(to, true),
-          20 + k * seqDt,
+          CLOCK + k * seqDt,
         );
         fs.writeFileSync(
           path.join(out, `near-${kind}${nth}${name}-t${k}.png`),
@@ -437,7 +458,8 @@ function fingerprintHook() {
         );
         console.log(secs(), `near-${kind}${nth}${name}-t${k}`);
       }
-      if (seqN) await page.evaluate(() => window.forest.debug.clock(20, true));
+      if (seqN)
+        await page.evaluate((to) => window.forest.debug.clock(to, true), CLOCK);
     }
   }
   if (problems.length) console.log('problems:\n' + problems.join('\n'));

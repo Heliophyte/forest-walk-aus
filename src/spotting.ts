@@ -15,13 +15,15 @@ export interface Spotting {
   stop(): void;
 }
 
-// root: #spot of index.html (the ring, the list, the glass, the book). Nothing for a forest without a list
+// root: #spot of index.html (the ring, the list, the glass, the book). Nothing for a forest without a list.
+// onBook hears the book open and close on a tap: it covers the whole walk, so main.ts stops the scene under it
 export function attachSpotting(
   scene: Scene,
   input: SceneInput,
   root: HTMLElement,
   stage: HTMLElement,
   atDesk: boolean,
+  onBook: (open: boolean) => void,
 ): Spotting | null {
   const species = scene.spotting.species();
   if (!species.length) return null;
@@ -107,12 +109,15 @@ export function attachSpotting(
       step = 0;
     });
   }
-  pick<HTMLElement>('#birds').addEventListener('click', () => {
+  // (the tally alone opens the book: the list over it takes no touch, index.html)
+  tally.addEventListener('click', () => {
     drawBook();
     book.hidden = false;
+    onBook(true);
   });
   book.addEventListener('click', () => {
     book.hidden = true;
+    onBook(false);
   });
 
   // ---- each frame: the ring fills while a bird is told; a new one is named, ticked and counted
@@ -155,6 +160,8 @@ export function attachSpotting(
       frame = 0;
       step = 0;
       setZoom(1);
+      // (the book shuts too, with no word to onBook: the hide stops the scene itself, and a show must find it shut)
+      book.hidden = true;
     },
   };
 }

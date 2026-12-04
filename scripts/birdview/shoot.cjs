@@ -1,9 +1,28 @@
-// node scripts/birdview/shoot.cjs out.png shots.json [cols] [cell]: draws the shots in the bird viewer (serve.cjs
-// running) and saves the canvas; prints W_BIRD's compile errors by line if it has any. Not shipped.
+// node scripts/birdview/shoot.cjs out.png shots.json [cols] [cell] [--plate | --sheet /scratch/name.png] [--port n]:
+// draws the shots in the bird viewer (serve.cjs running) and saves the canvas; prints W_BIRD's compile errors by
+// line if it has any. Not shipped.
 const { chromium } = require('playwright');
 const fs = require('fs');
 (async () => {
-  const [out, file, cols = '4', cell = '420x420'] = process.argv.slice(2);
+  // (the flags come out first, wherever they stand: what is left is the positionals, the last two optional)
+  const args = process.argv.slice(2);
+  const take = (name, n) => {
+    const at = args.indexOf(name);
+    return at < 0 ? null : args.splice(at, n);
+  };
+  // (--plate: square-on, no perspective, on a clear background: a stand-in for a photographic plate)
+  const plate = take('--plate', 1) ? '&plate=1' : '';
+  // (--sheet /scratch/name.png: the shots are of a plate bird, plate.html, built from that sheet of plates)
+  const sheet = (take('--sheet', 2) || [])[1] || '';
+  // (--port: where serve.cjs listens, its BIRDVIEW_PORT)
+  const port = (take('--port', 2) || [])[1] || '5180';
+  const [out, file, cols = '4', cell = '420x420'] = args;
+  if (!out || !file) {
+    console.error(
+      'usage: node scripts/birdview/shoot.cjs out.png shots.json [cols] [cell] [--plate] [--sheet /scratch/name.png] [--port n]',
+    );
+    process.exit(2);
+  }
   const shots = fs.readFileSync(file, 'utf8');
   const browser = await chromium.launch({
     headless: false,
@@ -24,15 +43,10 @@ const fs = require('fs');
   const said = [];
   page.on('console', (m) => said.push(m.text().slice(0, 600)));
   page.on('pageerror', (e) => said.push(String(e).slice(0, 1500)));
-  // (--plate: square-on, no perspective, on a clear background: a stand-in for a photographic plate)
-  const plate = process.argv.includes('--plate') ? '&plate=1' : '';
-  // (--sheet /scratch/name.png: the shots are of a plate bird, plate.html, built from that sheet of plates)
-  const sheetAt = process.argv.indexOf('--sheet'),
-    sheet = sheetAt > 0 ? process.argv[sheetAt + 1] : '';
   await page.goto(
     sheet
-      ? `http://127.0.0.1:5180/plate.html?cols=${cols}&cell=${cell}&sheet=${encodeURIComponent(sheet)}&shots=${encodeURIComponent(shots)}`
-      : `http://127.0.0.1:5180/?cols=${cols}&cell=${cell}${plate}&shots=${encodeURIComponent(shots)}`,
+      ? `http://127.0.0.1:${port}/plate.html?cols=${cols}&cell=${cell}&sheet=${encodeURIComponent(sheet)}&shots=${encodeURIComponent(shots)}`
+      : `http://127.0.0.1:${port}/?cols=${cols}&cell=${cell}${plate}&shots=${encodeURIComponent(shots)}`,
   );
   const began = Date.now();
   let state = '';

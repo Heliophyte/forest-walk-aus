@@ -37,13 +37,18 @@ Laughing Kookaburras that laugh, Sulphur-crested Cockatoos that screech and
 raise their crests, and Superb Lyrebirds that scratch the litter beside the
 path and display on a mound with the tail thrown over the head, singing. All
 three are built, moved and voiced in code; the voices were made from
-descriptions and have not been listened to yet. The name, the loading screen
-and the deer are still the northern forest's. `docs/australia-research.md` has the research
-behind it, the decisions made and what is open. Everything below this section
-describes the original.
+descriptions and have not been listened to yet. They can be spotted: a glass
+button in the lower right corner brings the view 4 or 10 times closer, a ring
+in the middle of the view fills while a bird is held in it, and a short list
+over the button ticks it off (a tap on the count under the list opens the
+whole book). The name, the loading screen and the deer are still the northern
+forest's. `docs/australia-research.md` has the research behind it, the
+decisions made and what is open. Everything below this section describes the
+original.
 
-At a desk: W A S D or the arrows walk, Shift hurries, drag to look, or click
-to let the mouse look (Escape lets it go).
+At a desk: W A S D or the arrows walk, Q and E turn, Shift hurries, drag to
+look, or click to let the mouse look (Escape lets it go); the wheel or Z works
+the glass.
 
 # Forest walk
 

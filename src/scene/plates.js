@@ -2,18 +2,21 @@
 // plates: a bird as photographs (docs/bird-plates-brief.md)
 // ============================================================================
 // A plate is one bird seen square-on with nothing behind it. Here its side plate's outline is blown up into a
-// rounded shape (inflate), as thick at each height as the front plate is wide there, never thicker than the part
-// it belongs to is deep (a bill stays a bill); and PLATE_WGSL lays the plates back over that shape, each from its
-// own side, mixed by the way a face looks. Seen from the side the bird is then the side plate itself, outline and
-// all. One length of the bird is CELL_SPAN / 1.24 of a plate's cell; the cell's middle is CELL_MID over the feet.
+// rounded shape (inflate), each part as round as it is deep in profile (a bill stays a bill), each height as wide
+// as the front plate is there (a tail, thin in profile, comes out broad); and PLATE_WGSL lays the plates back
+// over that shape, each from its own side, mixed by the way a face looks. Seen from the side the bird is then the
+// side plate itself, outline and all. One length of the bird is CELL_SPAN / 1.24 of a plate's cell; the cell's
+// middle is CELL_MID over the feet.
 export const CELL_SPAN = 1.24, // a cell's width and height, in the plate's units (the bird about 1 long or tall)
-  CELL_MID = 0.3; // how far over the feet the cell's middle lies
+  CELL_MID = 0.3; // how far over the feet the cell's middle lies (the brief's feet line, 74 percent down, is this)
 
 // alpha: one cell's coverage, w by h bytes, 0 to 255. front: the front plate's cell, as large (or none: as deep as
 // it is tall there). grid: cells across. neck: where the head turns [y, z], in units, with head: a point inside
 // the head; the head's weight rides in each corner's aux, for the vertex shader to turn it.
 // Returns corners (x y z, 16 bytes each with the normal and the head's weight, as math.js Mesh builds) and indices
 export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
+  // (a blank front cell is none: read as a plate it would make every row paper-thin without a word)
+  if (front && !front.some((a) => a > 127)) front = null;
   const G = grid,
     N = G + 1,
     at = (img, u, v) => {
@@ -41,20 +44,22 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
       inside[i + j * N] = at(alpha, i / G, j / G) > 0.5 ? 1 : 0;
   const BIG = 1e6;
   for (let k = 0; k < N * N; k++) deep[k] = inside[k] ? BIG : 0;
+  // (a corner's eight neighbours and how far off each is, the four straight ones first: corner() counts on that)
+  const NEXT = [
+    [-1, 0, 1],
+    [1, 0, 1],
+    [0, -1, 1],
+    [0, 1, 1],
+    [-1, -1, 1.414],
+    [1, -1, 1.414],
+    [-1, 1, 1.414],
+    [1, 1, 1.414],
+  ];
   const relax = (i, j) => {
     const k = i + j * N;
     if (!inside[k]) return;
     let d = deep[k];
-    for (const [di, dj, c] of [
-      [-1, 0, 1],
-      [1, 0, 1],
-      [0, -1, 1],
-      [0, 1, 1],
-      [-1, -1, 1.414],
-      [1, -1, 1.414],
-      [-1, 1, 1.414],
-      [1, 1, 1.414],
-    ]) {
+    for (const [di, dj, c] of NEXT) {
       const a = i + di,
         b = j + dj;
       d = Math.min(
@@ -83,15 +88,24 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
   };
   runs((a, b) => b + a * N);
   runs((a, b) => a + b * N);
-  // the front plate's half width at each row of the grid, in units
-  const wide = new Float32Array(N);
+  // the front plate's half width at each row of the grid, in units, and solid: how much of the span between its
+  // first and last covered pixel there is covered (a tail fills its span, a pair of legs does not)
+  const wide = new Float32Array(N),
+    solid = new Float32Array(N);
   for (let j = 0; j < N; j++) {
-    let most = 0;
+    let most = 0,
+      covered = 0,
+      first = 0,
+      last = 0;
     if (front)
       for (let i = 0; i < w; i++)
-        if (front[i + Math.min(((j / G) * h) | 0, h - 1) * w] > 127)
+        if (front[i + Math.min(((j / G) * h) | 0, h - 1) * w] > 127) {
           most = Math.max(most, Math.abs((i + 0.5) / w - 0.5) * CELL_SPAN);
+          if (!covered++) first = i;
+          last = i;
+        }
     wide[j] = most;
+    solid[j] = covered / (last - first + 1);
   }
   // (smoothed down the rows: the front plate's outline is not the side's, row for row)
   for (let pass = 0; pass < 2; pass++)
@@ -111,22 +125,6 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
         );
       thick[k] = d >= r ? r : Math.sqrt(Math.max(2 * r * d - d * d, 0));
     }
-  // Each row made as wide, at its widest, as the front plate is there: seen from the front the shape's outline is
-  // then the front plate's own (within bounds: the two plates never agree to the pixel)
-  if (front) {
-    const fit = new Float32Array(N).fill(1);
-    for (let j = 0; j < N; j++) {
-      let most = 0;
-      for (let i = 0; i < N; i++) most = Math.max(most, thick[i + j * N]);
-      if (most > cell && wide[j] > cell)
-        fit[j] = Math.min(Math.max(wide[j] / most, 0.6), 2.2);
-    }
-    for (let pass = 0; pass < 3; pass++)
-      for (let j = 1; j < N - 1; j++)
-        fit[j] = (fit[j - 1] + 2 * fit[j] + fit[j + 1]) / 4;
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) thick[i + j * N] *= fit[j];
-  }
   // smoothed a little, so the grid does not show in the light
   for (let pass = 0; pass < 2; pass++) {
     const was = thick.slice();
@@ -139,8 +137,31 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
             (was[k - 1] + was[k + 1] + was[k - N] + was[k + N]) * 0.15;
       }
   }
-  // The mesh: each grid cell the bird touches (and one more round it, where the plate's soft edge lies) twice,
-  // once each side of the middle plane. Its outer corners are thin as paper: the plate's own edge shows there
+  // Each row made as wide as the front plate is there, AFTER the smoothing above (which would shrink a part a
+  // corner or two wide again); past 2.2 times only where the front plate is solid across: a tail, not two legs
+  if (front) {
+    const fit = new Float32Array(N).fill(1);
+    for (let j = 0; j < N; j++) {
+      let most = 0;
+      for (let i = 0; i < N; i++) most = Math.max(most, thick[i + j * N]);
+      if (most > 0 && wide[j] > cell)
+        fit[j] = Math.min(
+          Math.max(wide[j] / most, 0.6),
+          solid[j] > 0.85 ? 1e3 : 2.2,
+        );
+    }
+    // (smoothed down the rows, but no row past its own fit: a body row beside the tail must not swell with it)
+    const raw = fit.slice();
+    for (let pass = 0; pass < 3; pass++)
+      for (let j = 1; j < N - 1; j++)
+        fit[j] = (fit[j - 1] + 2 * fit[j] + fit[j + 1]) / 4;
+    for (let j = 0; j < N; j++) {
+      fit[j] = Math.min(fit[j], Math.max(raw[j], 1));
+      for (let i = 0; i < N; i++) thick[i + j * N] *= fit[j];
+    }
+  }
+  // The mesh: each cell the bird touches twice, once each side of the middle plane, thin as paper at its outer
+  // corners; the cells round those once, flat, corners of their own (n.x 1: all side plate): the paper edge
   const keep = new Uint8Array(G * G);
   for (let j = 0; j < G; j++)
     for (let i = 0; i < G; i++) {
@@ -150,24 +171,51 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
           any |= inside[a + b * N];
       keep[i + j * G] = any;
     }
-  const index = new Int32Array(N * N * 2).fill(-1),
+  const index = new Int32Array(N * N * 3).fill(-1),
     P = [],
     I = [];
+  // (side: 1 or -1, the shape's two halves, which share a corner where it is thin as paper; 0: the paper edge)
   const corner = (i, j, side) => {
     const k = i + j * N,
-      slot = k * 2 + (thick[k] > 0 && side < 0 ? 1 : 0);
+      slot = k * 3 + (!side ? 2 : thick[k] > 0 && side < 0 ? 1 : 0);
     if (index[slot] < 0) {
+      // An outer corner beside the bird stands on the side plate's outline (where its coverage crosses a half on
+      // the way to each inside neighbour), not a grid cell out of it: the wall up to it is then bird all the way
+      let u = i,
+        v = j;
+      if (!inside[k]) {
+        // (its straight neighbours; a diagonal one only when it has no straight one)
+        for (const ring of [NEXT.slice(0, 4), NEXT.slice(4)]) {
+          let n = 0,
+            du = 0,
+            dv = 0;
+          for (const [di, dj] of ring) {
+            const a = i + di,
+              b = j + dj;
+            if (a < 0 || b < 0 || a > G || b > G || !inside[a + b * N])
+              continue;
+            // (found by halving, not from the two ends: a plate's edge is far sharper than a grid cell. The
+            // inner end of what is left is taken, so no sliver of wall lies outside the outline)
+            let lo = 0,
+              hi = 1;
+            for (let step = 0; step < 7; step++) {
+              const t = (lo + hi) / 2;
+              if (at(alpha, (i + di * t) / G, (j + dj * t) / G) > 0.5) hi = t;
+              else lo = t;
+            }
+            du += di * hi;
+            dv += dj * hi;
+            n++;
+          }
+          if (!n) continue;
+          u += du / n;
+          v += dv / n;
+          break;
+        }
+      }
       // (the plate's frame: z toward the bill, y up from the feet, x out of the plate toward the eye)
-      const z = (0.5 - i / G) * CELL_SPAN,
-        y = (0.5 - j / G) * CELL_SPAN + CELL_MID,
-        dz =
-          (thick[Math.min(i + 1, G) + j * N] -
-            thick[Math.max(i - 1, 0) + j * N]) /
-          (2 * cell),
-        dy =
-          (thick[i + Math.min(j + 1, G) * N] -
-            thick[i + Math.max(j - 1, 0) * N]) /
-          (2 * cell);
+      const z = (0.5 - u / G) * CELL_SPAN,
+        y = (0.5 - v / G) * CELL_SPAN + CELL_MID;
       let turn = 0;
       if (neck && head) {
         // (how far past the neck toward the head, eased over a tenth of a length)
@@ -177,31 +225,37 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
           along = ((y - neck[0]) * hy + (z - neck[1]) * hz) / hl;
         turn = Math.min(Math.max(along / 0.1 + 0.5, 0), 1);
       }
-      index[slot] = P.length / 7;
-      // (the slopes are over i and j: i runs against z, j against y)
-      P.push(side * thick[k], y, z, side, dy * 1, dz * 1, turn);
+      index[slot] = P.length / 4;
+      P.push(side * thick[k], y, z, turn);
     }
     return index[slot];
   };
   for (let j = 0; j < G; j++)
     for (let i = 0; i < G; i++) {
       if (!keep[i + j * G]) continue;
-      for (const side of [1, -1]) {
+      const k = i + j * N,
+        paper = !(
+          inside[k] |
+          inside[k + 1] |
+          inside[k + N] |
+          inside[k + N + 1]
+        );
+      for (const side of paper ? [0] : [1, -1]) {
         const a = corner(i, j, side),
           b = corner(i + 1, j, side),
           c = corner(i + 1, j + 1, side),
           d = corner(i, j + 1, side);
-        // (wound so each side faces out)
-        if (side > 0) I.push(a, b, c, a, c, d);
+        // (wound so each side faces out, the paper edge toward +x)
+        if (side >= 0) I.push(a, b, c, a, c, d);
         else I.push(a, c, b, a, d, c);
       }
     }
   // Each corner's normal from the faces that meet at it (not from the thickness's slope: along the bird's leading
   // and trailing edges, where the two sides meet, the faces look forward or back, and must take those plates)
-  const n = P.length / 7,
+  const n = P.length / 4,
     Nn = new Float32Array(n * 3);
   for (let t = 0; t < I.length; t += 3) {
-    const [a, b, c] = [I[t] * 7, I[t + 1] * 7, I[t + 2] * 7],
+    const [a, b, c] = [I[t] * 4, I[t + 1] * 4, I[t + 2] * 4],
       ux = P[b] - P[a],
       uy = P[b + 1] - P[a + 1],
       uz = P[b + 2] - P[a + 2],
@@ -220,20 +274,24 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
   }
   const vb = new ArrayBuffer(n * 16),
     f = new Float32Array(vb),
-    s = new Int8Array(vb);
+    s = new Int8Array(vb),
+    EDGE = cell * cell * 1e-6;
   for (let k = 0; k < n; k++) {
-    const o = k * 7,
-      nx = Nn[k * 3],
-      ny = Nn[k * 3 + 1],
-      nz = Nn[k * 3 + 2],
-      l = Math.hypot(nx, ny, nz) || 1;
+    // (a paper-thin corner no wall comes down to: its two sides' flat faces cancel, to nothing or to rounding
+    // dust, and it looks out of the plate as the paper edge does. EDGE: far under any face's area, over the dust)
+    const o = k * 4,
+      dust = Math.hypot(Nn[k * 3], Nn[k * 3 + 1], Nn[k * 3 + 2]) < EDGE,
+      nx = dust ? 1 : Nn[k * 3],
+      ny = dust ? 0 : Nn[k * 3 + 1],
+      nz = dust ? 0 : Nn[k * 3 + 2],
+      l = Math.hypot(nx, ny, nz);
     f.set([P[o], P[o + 1], P[o + 2]], k * 4);
     s.set(
       [
         Math.round((nx / l) * 127),
         Math.round((ny / l) * 127),
         Math.round((nz / l) * 127),
-        Math.round(P[o + 6] * 127),
+        Math.round(P[o + 3] * 127),
       ],
       k * 16 + 12,
     );
@@ -263,10 +321,10 @@ fn plateC(p: vec3f, n: vec3f, v: vec3f, cells: vec4f) -> vec4f {
   // each plate by how squarely the face looks its way, the side plate the default wherever the others are blank
   let wf = pow(max(n.z, 0.), 3.); let wb = pow(max(-n.z, 0.), 3.); let wt = pow(max(n.y, 0.), 4.) * cells.w;
   let fr = plateAt(1, p, cells); let bk = plateAt(2, p, cells); let tp = plateAt(3, p, cells);
-  // (rim: the paper-thin edge round the shape, in the plate's own plane. Seen from the side it takes the side
-  // plate alone, so that plate's soft outline is the bird's; seen from the front or behind (v: the way to the
-  // eye, in the plate's frame) it is the bird's leading or trailing edge, and closes the shape)
-  let rim = ss(.012, .003, abs(p.x)) * ss(.3, .7, abs(v.x));
+  // (rim: where the shape comes down to the plate's own plane. Seen from the side and edge-on it takes the side
+  // plate alone: that plate's outline is the bird's. Looked down on, or seen from the front or behind (v: the way
+  // to the eye, in the plate's frame), it takes the plates it faces, and closes the shape)
+  let rim = ss(.012, .003, abs(p.x)) * ss(.3, .7, abs(v.x)) * ss(.5, .2, abs(dot(n, v)));
   let ws = pow(abs(n.x), 2.) + .02 + rim * 8.;
   var c = side.rgb * ws; var w = ws;
   c += fr.rgb * wf * fr.a; w += wf * fr.a;

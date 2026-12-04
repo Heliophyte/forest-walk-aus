@@ -348,7 +348,7 @@
 
       /* Bird spotting (src/spotting.ts): a glass button in the lower right corner, the list of birds over it
          (quiet, fading toward its top, a box after each name that a spotting ticks), a ring in the middle of the
-         view while the glass is up or a bird is under the eye, and the book of every bird on a tap of the list */
+         view while the glass is up or a bird is under the eye, and the book of every bird on a tap of the tally */
       #spot {
         display: none;
         color: #fff3df;
@@ -393,21 +393,20 @@
         border-color: #fff3df;
         background: #120a0559;
       }
+      /* (the list takes no touch: a drag that starts on it looks around, as anywhere. Its foot is kept clear for
+         the tally's line: 1.75em, and the 4 px under it) */
       #birds {
         position: fixed;
         right: 12px;
         bottom: 84px;
         max-width: 62%;
-        padding: 10px 0 4px 16px;
-        border: 0;
-        background: none;
-        color: inherit;
-        font: inherit;
+        padding: 10px 0 calc(1.75em + 4px) 16px;
         text-align: right;
         text-shadow:
           0 0 6px #120a0599,
           0 0 16px #120a0599;
         opacity: 0.72;
+        pointer-events: none;
       }
       /* (the upper rows fade out: the list is a reminder, not a panel) */
       #birds ol {
@@ -417,10 +416,25 @@
       .zoomed #birds {
         opacity: 0.3;
       }
+      /* The tally opens the book: the one thing here that is pressed, so 44 px each way at the least. Its line
+         stands at its foot (21 + 19.25 + 4 px), and the room over it lies across the list's last row */
       #tally {
-        display: block;
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 21px 0 4px 16px;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
         font-weight: 500;
         letter-spacing: 0.14em;
+        text-align: right;
+        text-shadow: inherit;
+        white-space: nowrap;
+        pointer-events: auto;
       }
       #spot ol {
         margin: 0;
@@ -579,10 +593,10 @@
     </p>
     <div id="spot" hidden>
       <div id="ring"><i></i><b></b></div>
-      <button id="birds" aria-label="Birds to spot">
+      <div id="birds">
         <ol></ol>
-        <span id="tally"></span>
-      </button>
+        <button id="tally" aria-label="Birds to spot"></button>
+      </div>
       <button id="glass" aria-label="Look closer">
         <svg
           viewBox="0 0 24 24"

@@ -129,8 +129,9 @@ export interface Scene {
     species(): { id: string; name: string; level: number; where: string }[];
     spotted(): string[];
     /**
-     * status: 'none' nothing in the ring; 'far' a bird too small to tell; 'seeing' being told (progress 0 to 1);
-     * 'new' spotted this frame; 'known' one spotted before. species: its id once told. at: where it is in the frame.
+     * status: 'none' nothing in the ring that shows (a bird behind fog, ground, crowns or a trunk does not, nor a
+     * speck); 'far' a bird too small to tell; 'seeing' being told (progress 0 to 1); 'new' spotted this frame;
+     * 'known' one spotted before. species: its id once told. at: where it is in the frame.
      */
     state(): {
       species: string;
@@ -201,6 +202,10 @@ export interface Scene {
       species: string;
       /** the ash forest's: its last call (id counts them; kind: laugh, chuckle, screech, song, phrase) */
       voice?: { id: number; kind: string; secs?: number; until: number };
+      /** the ash forest's: is that call still going (false at once when a lyrebird breaks off its song)? */
+      singing?: boolean;
+      /** the ash forest's: one length of its build in metres (spotting sizes it in the frame by this) */
+      len?: number;
       /** the middle of where it lives (x, z) */
       home?: number[];
       at: number[];
@@ -221,17 +226,27 @@ export interface Scene {
     }[];
     /** The last frame's triangles of the birds, the sticks under them included. */
     birdTris(): number;
-    /** How many jays there are; given a count, the world's jays are placed afresh, that many. */
+    /**
+     * How many jays there are; given a count, the world's jays are placed afresh, that many. The ash forest has no
+     * jays: it ignores the count and returns how many birds it has in all.
+     */
     jays(count?: number): number;
     /**
      * A jay flies across the path ahead of the walker now and lands in view on the other side: which bird and how
-     * (from its perch, or brought in from out of sight), or -1 and why not (open ground or water).
+     * (from its perch, or brought in from out of sight), or -1 and why not (open ground or water). The ash forest
+     * has no jay to send and may answer false (ausbirds.js): test the answer before taking it apart.
      */
-    birdCross(): [number, string];
-    /** How many ravens there are (a pair at most, by their snags at the meadow and the lake); given a count, set. */
+    birdCross(): [number, string] | false;
+    /**
+     * How many ravens there are (a pair at most, by their snags at the meadow and the lake); given a count, set.
+     * The ash forest has none: it ignores the count and returns 0.
+     */
     ravens(count?: number): number;
-    /** A raven (or the pair) goes over the sky ahead of the walker now: which bird and how, or -1 and why not. */
-    ravenFlyover(): [number, string];
+    /**
+     * A raven (or the pair) goes over the sky ahead of the walker now: which bird and how, or -1 and why not. The
+     * ash forest has none and may answer false, as for birdCross.
+     */
+    ravenFlyover(): [number, string] | false;
     /** Are the birds on? Sets it if given: off, none moves or is drawn. */
     birdsOn(on?: boolean): boolean;
     /** Do the birds mind the walker? Sets it if given: off, a still can be taken from close by. */
@@ -274,7 +289,7 @@ export interface Scene {
     /**
      * Bird `index` does it now: 'hop' a run of hops (on the ground, or along its branch), 'peck', 'fly' (a tree
      * bird to another branch), 'flush' (one on the ground takes wing, its group's others near it after it), 'walk'
-     * (a raven on the ground: a few strides on the way it faces).
+     * (a raven on the ground: a few strides on the way it faces). The ash forest's birds ignore it.
      */
     birdDo(
       index: number,

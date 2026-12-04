@@ -218,7 +218,7 @@ What follows for the build:
   bark is an object, curled and standing off the trunk, not a mark on it.
 - The floor is mostly fern. More ground fern, and in clumps.
 
-## Where the build stands (v21)
+## Where the build stands (v26)
 
 Every picture has its path into the forest, and all of them are in at full
 size: 20 chosen from 57 generated takes (`art/README.md` says which and why).
@@ -241,8 +241,11 @@ size: 20 chosen from 57 generated takes (`art/README.md` says which and why).
 
 Not pictures: the birds (kookaburra, cockatoo, lyrebird, since v21) are built
 and coloured in code, feather by feather (`src/scene/birds.js`, `shaders.js`
-`W_BIRD`). A bought or scanned model would come in another way, as a GLB
-baked to the same instance format, and none has been bought.
+`W_BIRD`). A finer bird is to come from photographs: eight plates per species
+laid over a shape fitted to them (`docs/bird-plates-brief.md`,
+`src/scene/plates.js`), the kookaburra first as a proof. That path has been
+tried only on stand-in plates drawn from the built bird, and is not in the
+forest yet.
 
 A cut-out ships as two opaque pictures, its colour and its outline: a phone's
 decoder may multiply a picture's colour by its transparency, and what lies

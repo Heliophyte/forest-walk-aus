@@ -334,9 +334,14 @@ export function attachDebugMenu(
     scene.wake();
     scene.debug.soundThunder(index ? 5 : 1.2);
   });
-  row('Call now', ['jay', 'raven'], (index) => {
+  // (the voices of the forest that is built: only the ash forest has a list of birds to spot. The kinds are
+  // ausbirds.js's, played through audio.js callNow)
+  const CALLS = scene.spotting.species().length
+    ? ['laugh', 'chuckle', 'screech', 'phrase', 'song']
+    : ['jay', 'raven'];
+  row('Call now', CALLS, (index) => {
     scene.wake();
-    scene.debug.soundCall(index ? 'raven' : 'jay', 20);
+    scene.debug.soundCall(CALLS[index], 20);
   });
   // ---------------------------------------------------------------- (sound end)
   const RAVENS = [0, 1, 2];

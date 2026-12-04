@@ -6,6 +6,7 @@ import {
   AA,
   ATLAS,
   HIGH,
+  LOW,
   NEAR_D,
   RAYD,
   RAYN,
@@ -322,8 +323,9 @@ const WK = array<vec3f, 10>(vec3f(1., 2., 1.), vec3f(-2., 1., .9), vec3f(3., 1.,
 `;
 
 // ---------------------------------------------------------------- shared scene code
-// G.sun.w: how overcast it is (0 clear, 1 raining). G.mis: the old rule's exposure, light shafts, (free),
-// debug.sprigs. G.wx: how wet things are, wind, rain falling, haze per metre
+// G.sun.w: how overcast it is (0 clear, 1 raining). G.mis: the old rule's exposure, light shafts, how far the
+// spotting glass draws the view in (scene.js zoomNow: 1 without it, and read as 1 if less), debug.sprigs.
+// G.wx: how wet things are, wind, rain falling, haze per metre
 export const S_G = /*wgsl*/ `
 // (fl: the way to the lightning in the sky and how bright it is now; st: storm, thick fog, the flash's kind, its
 // seed; wy: how far the wind has blown things so far, how soaked the ground is, the walker's speed x and z;
@@ -2003,14 +2005,14 @@ fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.);
 `;
 
 // ---------------------------------------------------------------- the birds of birds.js (vsJay)
-export const W_BIRD =
-  /*wgsl*/ `
+export const W_BIRD = /*wgsl*/ `
 // The birds: the northern forest's jay and raven, the ash forest's kookaburra, cockatoo and lyrebird (birds.js
 // meshCorvid builds them all, of the same parts). An instance (birds.js write): a = where its
 // feet are and its length, q = its turn, c = its species with its own seed in the fraction; the wings' phase; how
 // far they are spread (2 more in the air); the head's turn (-1 to 1, packed into the fraction) with the tail's fan
-// (fifteenths) in the whole part; d = how far the crest is raised, how far the toes are closed, the body's pitch
-// (the feet and shanks do not take it) and the head's own pitch. Each part moves in its own way, told by the
+// (fifteenths) in the whole part; d = how far the crest is raised (a lyrebird's fan beside it, where the others'
+// ruffle rides), how far the toes are closed, the body's pitch (the feet and shanks do not take it) and the
+// head's own pitch. Each part moves in its own way, told by the
 // vertex's aux (a whole number of 127ths); a feather's place across and along its vane rides in its normal
 const JAX = .2; // a jay's axis over its feet, in lengths (birds.js meshCorvid)
 const RAX = .30; // a raven's: its heavy body carried higher on longer legs (birds.js RAVEN.lift)
@@ -2026,12 +2028,14 @@ const RAX = .30; // a raven's: its heavy body carried higher on longer legs (bir
 // and its tail: over 0 a lyrebird's plumes (the crest's number raises them over its back), and the root's height
 struct Form { ax: f32, sh: vec2f, wl: f32, wr: f32, fe: f32, fold: f32, flank: vec4f, tr: f32, fan: vec2f, foot: f32, shank: f32, head: vec4f, beat: vec4f, stride: f32, cover: vec4f, span: f32, crest: vec4f, lyre: vec2f };
 // (birds.js SPECIES and ausbirds.js KINDS: 0 the jay, 1 the raven, 2 the kookaburra, 3 the cockatoo, 4 the lyrebird)
+// (a stride here is that build's pose.stride in birds.js, which paces the walk on the ground: a different one
+// here and the planted feet slide)
 fn axOf(k: i32) -> f32 { return select(select(select(select(JAX, RAX, k == 1), .155, k == 2), .15, k == 3), .32, k == 4); }
 fn formOf(k: i32) -> Form {
   if (k == 1) { return Form(RAX, vec2f(.07, .19), 1.18, .48, .66, .8, vec4f(.134, .035, .2, .4), -.12, vec2f(.02, .14), .065, .14, vec4f(.215, .28, .09, .24), vec4f(.9, 1.1, .5, .05), .2, vec4f(.045, 1.25, .35, .4), .82, vec4f(0.), vec2f(0., .03)); }
   if (k == 2) { return Form(.155, vec2f(.075, .17), .66, .275, .40, 1., vec4f(.134, .035, .2, .42), -.15, vec2f(.012, .1), .054, .06, vec4f(.15, .22, .1, .2), vec4f(.65, .9, .7, .1), 0., vec4f(.005, .92, .8, .1), 1., vec4f(0.), vec2f(0., .03)); }
   if (k == 3) { return Form(.15, vec2f(.08, .2), .95, .40, .572, .85, vec4f(.136, .035, .2, .4), -.135, vec2f(.02, .13), .06, .065, vec4f(.2, .27, .11, .25), vec4f(.45, .6, .4, .12), .14, vec4f(.03, 1.1, .5, .3), .9, vec4f(.2, .375, 1.5, .8), vec2f(0., .03)); }
-  if (k == 4) { return Form(.32, vec2f(.07, .18), .65, .26, .37, 1., vec4f(.128, .045, .2, .5), -.33, vec2f(.01, .16), .065, .17, vec4f(.3, .37, .19, .37), vec4f(.8, 1., .6, .1), .24, vec4f(.02, 1., .6, .25), 1., vec4f(0.), vec2f(1., .062)); }
+  if (k == 4) { return Form(.32, vec2f(.07, .18), .65, .26, .37, 1., vec4f(.128, .045, .2, .5), -.33, vec2f(.01, .16), .065, .17, vec4f(.3, .37, .19, .37), vec4f(.8, 1., .6, .1), .4, vec4f(.02, 1., .6, .25), 1., vec4f(0.), vec2f(1., .062)); }
   return Form(JAX, vec2f(.07, .21), .62, .26, .36, 1., vec4f(.128, .03, .2, .42), -.14, vec2f(.012, .1), .055, .1, vec4f(.235, .3, .095, .26), vec4f(.7, 1., .9, .12), 0., vec4f(0., .85, .85, 0.), 1., vec4f(.178, .34, .75, .6), vec2f(0., .03));
 }
 struct JI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) q: vec4f, @location(4) c: vec4f, @location(5) d: vec4f };
@@ -2089,17 +2093,20 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
       // whole of it is thrown up and forward over the back (the crest's number) and fanned wide, each plume
       // arching on over the head, its pale underside uppermost: a veil with the lyrates out at its sides.
       // A plume is an arc: s along it, turning K a length
-      let idx = abs(code); let sd = sign(code); let raise = crest;
+      // (its fan rides where the others' ruffle does, a fraction: in the tail's fifteenths it opened in jerks)
+      let idx = abs(code); let sd = sign(code); let raise = crest; let fanL = ruffle;
       part = select(select(9., 10., idx < 3.5), 8., idx > 10.);
-      var phi = sd * (idx - 3.5) / 6. * (.05 + 1.15 * fan);
-      if (idx < 3.5) { phi = sd * (.01 + .12 * fan); }
-      if (idx > 10.) { phi = sd * (.09 + 1.36 * fan); }
+      var phi = sd * (idx - 3.5) / 6. * (.05 + 1.15 * fanL);
+      if (idx < 3.5) { phi = sd * (.01 + .12 * fanL); }
+      if (idx > 10.) { phi = sd * (.09 + 1.36 * fanL); }
+      // (raised, the fan shivers: each plume a fiftieth of its turn to and fro, 3.7 times a second, no two together)
+      phi *= 1. + .02 * raise * sin(g.cam.w * 23. + idx * 1.7);
       let s = max(F.tr - l.z, 0.); let ry = F.ax + F.lyre.y;
       var K = mix(-.3, .8, raise) * select(1., .6, idx > 10.); if (abs(K) < .001) { K = .001; }
       let back = sin(K * s) / K; let rise = (1. - cos(K * s)) / K;
       var x = l.x; let y = l.y - ry + rise; let z = -back;
       // (a lyrate bows outward along its middle and curls out at its tip)
-      if (idx > 10.) { x += sd * (.08 * sin(fe.y * 3.1416) * fan + .05 * ss(.82, 1., fe.y)); }
+      if (idx > 10.) { x += sd * (.08 * sin(fe.y * 3.1416) * fanL + .05 * ss(.82, 1., fe.y)); }
       let x2 = x * cos(phi) - z * sin(phi); let z2 = x * sin(phi) + z * cos(phi);
       let A = raise * 2.3;
       l = vec3f(x2, ry + y * cos(A) - z2 * sin(A), F.tr + y * sin(A) + z2 * cos(A));
@@ -2126,7 +2133,9 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
           // way round it and straight on from there)
           let k = max(toes, .02) / .035; let ang = min(r * k, 2.1); let past = r - ang / k;
           let hor = sin(ang) / k + past * cos(ang); let drop = (1. - cos(ang)) / k + past * sin(ang);
-          l = vec3f(fc.x + off.x / max(r, 1e-4) * hor, l.y - drop, fc.z + off.y / max(r, 1e-4) * hor);
+          // (a toe's own height goes out along the round's radius there: left upright, a wrapped toe is a flat strap)
+          let hgt = l.y - fc.y; let out = (hor + hgt * sin(ang)) / max(r, 1e-4);
+          l = vec3f(fc.x + off.x * out, fc.y + hgt * cos(ang) - drop, fc.z + off.y * out);
         } else {
         l = vec3f(fc.x + off.x * (1. - .3 * toes), l.y - toes * r * r * 16., fc.z + off.y * (1. - .3 * toes));
         }
@@ -2148,10 +2157,11 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
       l = mix(l, vec3f(l.x, F.ax - .08 + l.y * .12, l.z * .5 - .09), air * (1. - fwd));
     }
   }
-  // ruffled, the body's feathers stand out from it
-  if (part < .5) { let rad = normalize(vec2f(l.x, l.y - (F.ax + .03)) + vec2f(1e-5, 0.)); let puff = ruffle * .016 * ss(.3, .2, i.p.z); l = vec3f(l.x + rad.x * puff, l.y + rad.y * puff, l.z); }
-  // the head turns, nods and cocks on the neck: bill, eyes and crest with it
-  let hw = ss(F.head.x, F.head.y, i.p.z) * select(step(part, 5.5), 1., part > 6.5); let pv = vec3f(0., F.ax + F.head.z, F.head.w);
+  // ruffled, the body's feathers stand out from it (not a lyrebird's: that number is its fan)
+  if (part < .5 && F.lyre.x < .5) { let rad = normalize(vec2f(l.x, l.y - (F.ax + .03)) + vec2f(1e-5, 0.)); let puff = ruffle * .016 * ss(.3, .2, i.p.z); l = vec3f(l.x + rad.x * puff, l.y + rad.y * puff, l.z); }
+  // the head turns, nods and cocks on the neck: bill, eyes and crest with it (never the wing: a kookaburra's
+  // coverts begin ahead of where its neck does, and their front row sheared in and out of the flank at every glance)
+  let hw = ss(F.head.x, F.head.y, i.p.z) * select(step(part, 5.5), 1., part > 6.5) * step(.5, abs(part - 1.)); let pv = vec3f(0., F.ax + F.head.z, F.head.w);
   let hk = -hw * turn * 1.3; let hp2 = hw * hpitch; let hr = hw * cock;
   var r3 = l - pv;
   r3 = vec3f(r3.x * cos(hr) - r3.y * sin(hr), r3.x * sin(hr) + r3.y * cos(hr), r3.z);
@@ -2259,7 +2269,7 @@ fn cockyC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluf
 // and legs. Its tail from above is dark; from below (the side it shows in display) silver white: each lyrate
 // notched with chestnut along its broad inner half, dark along its outer edge, a black club at its tip; a filmy
 // plume a bare shaft with fine barbs standing well apart (cut out here: the forest shows between them)
-fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32, fwv: f32, px: vec2f) -> Coat {
+fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32, fwb: f32, px: vec2f) -> Coat {
   let umber = vec3f(.12, .092, .07); let grey = vec3f(.26, .24, .215); let rufous = vec3f(.33, .17, .075);
   let silver = vec3f(.70, .70, .68);
   var c = Coat(umber, .08, 1., 0.);
@@ -2279,13 +2289,13 @@ fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff
     alb = mix(alb, vec3f(.035, .03, .028), max(ss(.55, .9, outw) * .85, ss(.885, .93, v)));
     c.alb = alb * (1. - .3 * ss(.1, 0., abs(u))); c.gloss = .2;
   } else if (part == 9) {
-    // the shaft, and barbs slanting out from it toward the tip, a hand apart; too far off to tell them, a share
-    // of its pixels (the same share as the barbs cover)
+    // the shaft, and barbs slanting out from it toward the tip, a hand apart. Further off every other barb goes and
+    // the rest widen, time and again (lod; by ign a pixel takes the step before or after): none finer than pixels
     let shaft = step(abs(u), .07);
-    let barb = step(abs(fract(v * 46. - abs(u) * 2.6) - .5), .19) * ss(.02, .12, v);
-    let dots = step(fract(sin(dot(floor(px), vec2f(12.9898, 78.233))) * 43758.5453), .4);
-    let keep = max(shaft, mix(barb, dots, ss(.008, .02, fwv)));
-    c.cut = 1. - keep;
+    let lod = max(log2(max(fwb, 1e-5) * 4.), 0.); let coarse = exp2(-floor(lod) - step(ign(px), fract(lod)));
+    // (halved about a barb's own middle, so those left stay where they were)
+    let barb = step(abs(fract((v * 46. - abs(u) * 2.6 - .5) * coarse + .5) - .5), .19) * ss(.02, .12, v);
+    c.cut = 1. - max(shaft, barb);
     c.alb = mix(silver, umber * .95, f32(ff)) * mix(1., .6, shaft * f32(!ff)); c.gloss = .15;
   } else if (part == 10) { c.alb = mix(silver * .8, umber * .7, f32(ff)); }
   else if (part == 4) { c.alb = vec3f(.05, .046, .042); c.gloss = .25; }
@@ -2295,9 +2305,9 @@ fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff
 @fragment fn fsJay(i: JV, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
   let kind = i32(i.kind + .5);
   let part = i32(i.part + .5); let p = i.op; let h = p.y - axOf(kind); let u = i.fe.x; let v = i.fe.y;
-  // (how fine the body's feathers are drawn here: not at all once one of them is under two pixels; and how much
-  // of a filmy plume's length a pixel spans)
-  let fineK = ss(.011, .004, fwidth(p.z) + fwidth(p.y)); let fwv = fwidth(v);
+  // (how fine the body's feathers are drawn here: not at all once one of them is under two pixels; and how many
+  // of a filmy plume's barbs a pixel spans, lyreC's own count of them: taken here, outside every branch)
+  let fineK = ss(.011, .004, fwidth(p.z) + fwidth(p.y)); let fwb = fwidth(v * 46. - abs(u) * 2.6);
   let feathery = part == 1 || part == 2 || part == 3 || part >= 7;
   var n = normalize(i.n); if (!feathery) { n = n * select(-1., 1., ff); }
   let V = normalize(g.cam.xyz - i.wp); let L = g.sun.xyz;
@@ -2313,12 +2323,12 @@ fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff
     // (the ash forest's: each its own coat)
     let tile = mix(1., tiles(p, axOf(kind), .021), fineK);
     var coat = Coat(alb, gloss, occ, 0.);
-    // (top: a feather seen from its upper side. A left wing is the right one mirrored, so its faces are turned;
-    // and the strip of coverts is wound the other way from the feathers behind it)
-    let top = select(ff, (ff == (p.x >= 0.)) != (v < -.05), part == 1);
+    // (top: a feather seen from its upper side, the front face being the default, counter-clockwise. A tail's and a
+    // right wing's feathers are wound facing down, a left wing's are mirrored, the coverts wound the other way)
+    let top = select(!ff, (ff == (p.x >= 0.)) == (v < -.05), part == 1);
     if (kind == 2) { coat = kookaC(part, p, h, u, v, top, i.open, fluff, tile); }
     else if (kind == 3) { coat = cockyC(part, p, h, u, v, top, i.open, fluff, tile); }
-    else { coat = lyreC(part, p, h, u, v, top, i.open, fluff, tile, fwv, i.cp.xy); }
+    else { coat = lyreC(part, p, h, u, v, top, i.open, fluff, tile, fwb, i.cp.xy); }
     if (coat.cut > .5) { discard; }
     alb = coat.alb; gloss = coat.gloss; occ = coat.occ;
     // (a spread feather seen from under is lit from under)
@@ -2562,6 +2572,35 @@ fn mirror(p: vec3f, R: vec3f) -> vec2f {
 // One mesh at the water's level (water.js bake), blended over its bed. p: place, metres across from the middle;
 // a: metres to the water's edge (below 0 in it), metres along from the head, how white it runs, its own slope;
 // t: the way it runs (x z)
+// What of the stream's surface only the tiers above Low pay for, as WGSL: nothing added to it may cost Low a
+// texture read or a derivative. FINE: the hand-long ripple (Low has none)
+const STREAM_FINE = LOW
+  ? 'let slF = vec2f(0.);'
+  : `let turn = abs(vel.y) / max(speed, .05) * ss(.03, .12, speed);
+  let r3 = (textureSample(tW, sR, ua * vec2f(1.7, 4.1) + .11).ba * wA + textureSample(tW, sR, ub * vec2f(1.7, 4.1) + .11).ba * wB) * wN;
+  let slF = r3 * mix(.25, 1.3, sat(speed / .9)) * (1. + 1.5 * ss(.05, .4, turn)) * ss(26., 5., d);`;
+// WAKE: the wake's lines, each faded as its phase turns faster to the pixel (gone at a third of a turn: a bare
+// wave past that flickers). Low's are bare and end at 20 m, about where its pixels grow too coarse for them
+const STREAM_WAKE = LOW
+  ? 'sl += vec2f(sin((qv.x * 2.1 + dev * 9.) * 3.), cos(qv.y * 14.)) * wake * .9 * ss(20., 7., d);'
+  : `let wk = vec2f((qv.x * 2.1 + dev * 9.) * 3., qv.y * 14.);
+  sl += vec2f(sin(wk.x) * ss(2.2, .7, fwidth(wk.x)), cos(wk.y) * ss(2.2, .7, fwidth(wk.y))) * wake * .9 * ss(40., 8., d);`;
+// ARCS: the arcs round a rock (Low has none): they stand, as the wake does, and fade as its lines do. gdev: dev's
+// slope over the ground, its slope on the screen undone by uv's (jc = gdev.x * ja + gdev.y * jb)
+const STREAM_ARCS = LOW
+  ? ''
+  : `let ja = vec2f(dpdx(uv.x), dpdy(uv.x)); let jb = vec2f(dpdx(uv.y), dpdy(uv.y)); let jc = vec2f(dpdx(dev), dpdy(dev));
+  let det = ja.x * jb.y - ja.y * jb.x;
+  let gdev = vec2f(jc.x * jb.y - jc.y * jb.x, jc.y * ja.x - jc.x * ja.y) / select(det, 1e-9, abs(det) < 1e-9);
+  let spreadK = ss(.06, .3, length(gdev));
+  let aph = sqrt(dev + .002) * 46.;
+  let arcs = ss(.08, .4, turn) * (1. - fast) * ss(30., 6., d) * ss(-.12, -.45, e) * spreadK * ss(2.2, .7, fwidth(aph));
+  sl += vec2f(.35, 1.) * cos(aph) * arcs * .8;`;
+// STREAK: the foam's threads, carried and blended as the ripples are. Low's one read drifts at one speed for all
+// the water (the clock times each place's own speed sheared the picture more for as long as the walk lasted)
+const STREAM_STREAK = LOW
+  ? 'let streak = textureSample(tD, sR, vec2f(uv.x * .16 - t * .1, fl.z * hw * 1.7)).b;'
+  : 'let streak = .5 + (textureSample(tD, sR, ua * vec2f(.16, .85)).b * wA + textureSample(tD, sR, ub * vec2f(.16, .85)).b * wB - .5) * wN;';
 export const W_STREAM =
   S_B +
   /*wgsl*/ `
@@ -2610,20 +2649,21 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   let qv = vec2f(uv.x, (fl.z - .5) * 2. * hw);
   let ph = fract(vec2f(t / 1.6, t / 1.6 + .5));
   let wA = 1. - abs(ph.x * 2. - 1.); let wB = 1. - wA;
+  // (wN: two unlike pictures half and half make only .7 of one's strength. It keeps the blend level, or every
+  // ripple and all the foam swell and sink together each .8 s; a picture about a middle is levelled about .5)
+  let wN = inverseSqrt(wA * wA + wB * wB);
   let ua = qv - vec2f(speed * (ph.x - .5) * 1.6, 0.); let ub = qv - vec2f(speed * (ph.y - .5) * 1.6, 0.) + vec2f(3.7, 1.3);
   // (and their slopes tilt the surface along the flow and across it, not along and across the channel)
   let way = normalize(mix(vec2f(1., 0.), vel / max(speed, .02), ss(.03, .12, speed)));
   let Tf = normalize(T * way.x + B * way.y); let Bf = vec3f(-Tf.z, 0., Tf.x);
   // ripples: two sizes, longer along the flow than across; small on a pool, strong on a run and where it breaks
-  let r1 = textureSample(tW, sR, ua * vec2f(.2, .46)).ba * wA + textureSample(tW, sR, ub * vec2f(.2, .46)).ba * wB;
-  let r2 = textureSample(tW, sR, ua * vec2f(.47, 1.) + .37).ba * wA + textureSample(tW, sR, ub * vec2f(.47, 1.) + .37).ba * wB;
+  let r1 = (textureSample(tW, sR, ua * vec2f(.2, .46)).ba * wA + textureSample(tW, sR, ub * vec2f(.2, .46)).ba * wB) * wN;
+  let r2 = (textureSample(tW, sR, ua * vec2f(.47, 1.) + .37).ba * wA + textureSample(tW, sR, ub * vec2f(.47, 1.) + .37).ba * wB) * wN;
   var sl = (r1 + r2 * .7) * mix(.4, 3.2, max(sat(speed / 1.3), fast)) * (1. + 1.2 * fl.w) * ss(70., 10., d);
   // (and a fine one, a hand long: small enough to be seen bending as the lines part round a rock a foot across.
   // turn: how far the water goes aside here, 0 where it runs straight down the channel)
-  let turn = abs(vel.y) / max(speed, .05) * ss(.03, .12, speed);
-  let r3 = textureSample(tW, sR, ua * vec2f(1.7, 4.1) + .11).ba * wA + textureSample(tW, sR, ub * vec2f(1.7, 4.1) + .11).ba * wB;
-  // (slF: its slopes, kept out of what the water mirrors: so fine, they broke the mirror into specks)
-  let slF = r3 * mix(.25, 1.3, sat(speed / .9)) * (1. + 1.5 * ss(.05, .4, turn)) * ss(26., 5., d);
+  // (slF: its slopes, kept out of what the water mirrors: so fine, they broke the mirror into specks. None at Low)
+  ${STREAM_FINE}
   // Behind a rock the water it parted comes together again in a wake: lines that stand where they are, slanting
   // in from both sides and fading downstream, strongest where the flow is most disturbed (the white water's
   // share there tells where). They lie along the flow's own lines, a little aslant
@@ -2631,18 +2671,16 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   // rock: dev is how far a line of the flow has been pushed off its place across the stream)
   let wake = fl.w * ss(.02, .2, fl.w) * (1. - fast);
   let dev = abs(qv.y - uv.y);
-  sl += vec2f(sin((qv.x * 2.1 + dev * 9.) * 3.), cos(qv.y * 14.)) * wake * .9 * ss(40., 8., d);
+  ${STREAM_WAKE}
   // (not along the banks: the water idles there and its lines lie off their places all the way down)
   // (nor where the lines do not spread: behind a rock they lie all one way, and an arc there is one flat tilted
   // patch that mirrors the sky as a pale many-sided shape. spreadK: how fast dev changes over the ground)
-  let spreadK = ss(.06, .3, fwidth(dev) / max(.5 * (fwidth(uv.x) + fwidth(uv.y)), 1e-5));
-  let arcs = ss(.08, .4, turn) * (1. - fast) * ss(30., 6., d) * ss(-.12, -.45, e) * spreadK;
-  sl += vec2f(.35, 1.) * cos(sqrt(dev + .002) * 46. - t * .6) * arcs * .8;
+  ${STREAM_ARCS}
   // raindrops' rings on the pools and the slow runs
   var rg = vec3f(0.);
   if (g.wx.z > .01 && d < 22.) { rg = rings(i.wp.xz * 4.2, t) * (sat(g.wx.z * 2.5) * (1. - sat(fast * 2.5)) * ss(22., 6., d)); sl += rg.xy * 1.2; }
-  let f1 = textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB;
-  let f2 = textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB;
+  let f1 = vec4f(.5) + (textureSample(tD, sR, ua * vec2f(.5, .9)) * wA + textureSample(tD, sR, ub * vec2f(.5, .9)) * wB - vec4f(.5)) * wN;
+  let f2 = vec4f(.5) + (textureSample(tD, sR, ua * vec2f(1.4, 2.3)) * wA + textureSample(tD, sR, ub * vec2f(1.4, 2.3)) * wB - vec4f(.5)) * wN;
   // N0: the surface's own tilt (it leans downstream where it falls, and by the flow's humps and dips). N: with the
   // ripples, for how much it mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's
   // outline breaks up along them
@@ -2671,7 +2709,7 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   // downstream fading (water.js: fl.w). Where there is much of it, a churned patch, never quite whole; as it
   // thins, broken pieces and then only threads drawn out along the lines of the flow (psi). Never quite opaque,
   // and no whiter than the light under the trees makes it
-  let streak = textureSample(tD, sR, vec2f(uv.x * .16 - t * .35 * max(speed, .2), fl.z * hw * 1.7)).b;
+  ${STREAM_STREAK}
   let foam = fl.w * ss(.04, -.1, e); // (none on the bank itself)
   let churned = f1.b * .55 + f2.a * .45;
   let fth = mix(.8, .36, foam);
@@ -2744,11 +2782,14 @@ fn rainAt(p: vec3f) -> f32 { return mix(.25, 1., ss(.22, .62, vol(p).g)); }
   // (drawn along the way it falls as the walker sees it: walking into the rain it leans toward them)
   let vd = normalize(vec3f(g.wx.y * 1.6, -9.5, g.wx.y * .8) * fast - vec3f(g.wy.z, 0., g.wy.w)); let d = length(p - g.cam.xyz);
   let across = normalize(cross(vd, p - g.cam.xyz));
-  let wd = max(.0018, d * .0016);
+  // (zk: through the spotting glass a pixel is that much less of the view: the streak keeps its pixel of width,
+  // and is that much fainter, or every drop near the eye is a broad pale bar across the bird)
+  let zk = 1. / max(g.mis.z, 1.);
+  let wd = max(.0018, d * .0016 * zk);
   let w = p + vd * q.y * (.24 + .16 * a.w) + across * q.x * wd;
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
   let falls = ss(a.w * .9, a.w * .9 + .12, g.wx.z);
-  o.pr = vec4f(ss(B * .5, B * .34, d) * ss(.7, 2.2, d) * falls * rainAt(p) * min(1., .006 / wd), 0., a.w, d);
+  o.pr = vec4f(ss(B * .5, B * .34, d) * ss(.7, 2.2, d) * falls * rainAt(p) * min(1., .006 / wd) * zk, 0., a.w, d);
   o.col = rainC();
   return o;
 }
@@ -2766,10 +2807,11 @@ fn rainAt(p: vec3f) -> f32 { return mix(.25, 1., ss(.22, .62, vol(p).g)); }
   p = mid + (fract((p - mid) / B + .5) - .5) * B;
   let d = length(p - g.cam.xyz);
   let across = normalize(cross(vec3f(0., 1., 0.), p - g.cam.xyz));
-  let w = p + vec3f(0., q.y * .07, 0.) + across * q.x * max(.006, d * .0016);
+  let zk = 1. / max(g.mis.z, 1.); // (through the glass: as vsRain)
+  let w = p + vec3f(0., q.y * .07, 0.) + across * q.x * max(.006, d * .0016 * zk);
   o.cp = g.vp * vec4f(w, 1.); o.uv = q; o.wp = p;
   let under = ss(.55, .25, vol(p + vec3f(0., 1.5, 0.)).g) * step(groundAt(p), p.y);
-  o.pr = vec4f(ss(B.x * .5, B.x * .36, d) * ss(.8, 2., d) * under * max(sat(g.wx.z * 2.5), g.wx.x * .7), 0., a.w, d);
+  o.pr = vec4f(ss(B.x * .5, B.x * .36, d) * ss(.8, 2., d) * under * max(sat(g.wx.z * 2.5), g.wx.x * .7) * zk, 0., a.w, d);
   o.col = rainC() * 1.3;
   return o;
 }
@@ -2786,7 +2828,9 @@ struct RO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
 }
 @fragment fn fsVeil(i: RO) -> @location(0) vec4f {
   let v = i.wp - g.cam.xyz; let t = g.cam.w; let far = i.lay > .5;
-  let w = select(.04, .085, far); // a column's width in metres: about three pixels on a phone
+  // a column's width in metres: about three pixels on a phone. (Through the glass it is not narrowed, or the
+  // columns are dealt anew all the while the zoom eases: the sheets are fainter there instead, as the streaks are)
+  let w = select(.04, .085, far);
   let u = (atan2(v.z, v.x) * length(v.xz) + v.y * g.wx.y * .16) / w; // (the columns lean with the wind)
   let c = floor(u); let h = hs(c * .37 + i.lay * 5.3); let h2 = hs(c * 1.31 + 7.7);
   let L = select(2., 2.6, far);
@@ -2794,7 +2838,7 @@ struct RO { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) @
   let on = step(hs(floor(yy) * 3.7 + c * 1.9 + 2.3), g.wx.z * select(.55, .9, far));
   let along = sin(3.14159 * sat(fract(yy) / select(.26, .34, far)));
   let across = 1. - abs(fract(u) - .5) * 2.;
-  let a = min(on * along * across * across * rainAt(i.wp) * ss(11., 5., abs(v.y)) * select(.8, .75, far) * sat(g.wx.z * 4.) * hazeT(length(v), 0., 0.) * (1. + .15 * g.fl.w), 1.);
+  let a = min(on * along * across * across * rainAt(i.wp) * ss(11., 5., abs(v.y)) * select(.8, .75, far) * sat(g.wx.z * 4.) * hazeT(length(v), 0., 0.) * (1. + .15 * g.fl.w), 1.) / max(g.mis.z, 1.);
   return vec4f(i.col * a, a);
 }
 // A bolt of lightning (scene.js growBolt): a quad to each segment of its channels, in the sky's plane round the

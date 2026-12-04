@@ -22,6 +22,7 @@ struct G { vp: mat4x4f, cam: vec4f, sun: vec4f, k: vec4f };
 @group(0) @binding(2) var tD: texture_2d<f32>;
 fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
 fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+fn ign(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(.06711056, .00583715)))); }
 fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 fn shadowV(p: vec3f) -> f32 { return 1.; }
 fn sunE() -> vec3f { return vec3f(1., .88, .7) * g.sun.w; }
@@ -40,7 +41,8 @@ const pipe = dev.createRenderPipeline({
     { arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] },
     { arrayStride: 64, stepMode: 'instance', attributes: [2, 3, 4, 5].map((l, k) => ({ shaderLocation: l, offset: k * 16, format: 'float32x4' })) } ] },
   fragment: { module: mod, entryPoint: 'fsJay', targets: [{ format: fmt }] },
-  primitive: { topology: 'triangle-list', cullMode: 'none', frontFace: 'cw' },
+  // (the front face left at its default, as the forest's pipelines have it: fsJay tells a feather's side by it)
+  primitive: { topology: 'triangle-list', cullMode: 'none' },
   depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
   multisample: { count: 4 },
 });
@@ -87,7 +89,7 @@ const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const 
   let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
   return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]; };
 const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
-// an instance as birds.js write() packs it
+// an instance as birds.js write() packs it (and ausbirds.js: a lyrebird's fan rides where the others' ruffle does)
 const pack = (o) => {
   const kind = NAMES.indexOf(o.bird), len = o.len ?? [0.42, 0.73, 0.43, 0.5, 0.5][kind], pitch = o.pitch ?? 0;
   const quat = qMul(qAxis(0, 1, 0, Math.PI / 2 - (o.yaw ?? Math.PI / 2)), qMul(qAxis(1, 0, 0, -pitch), qAxis(0, 0, 1, o.roll ?? 0)));
@@ -95,7 +97,7 @@ const pack = (o) => {
   return [o.x ?? 0, o.y ?? 0, o.z ?? 0, len, ...quat,
     kind + (o.seed ?? 0.37) * 0.99, walk ? Math.floor((o.stride ?? 1) * 10 + 0.5) + o.walk : (o.phase ?? 0), (o.spread ?? 0) + 2 * (o.air ?? 0),
     Math.floor((o.fan ?? 0) * 15 + 0.5) + (o.head ?? 0) * 0.45 + 0.5,
-    Math.floor((o.crest ?? 0) * 31 + 0.5) + (o.ruffle ?? 0) * 0.9 + 0.05, Math.floor((o.toes ?? 0) * 15 + 0.5) + (o.fwd ?? 0) * 0.9 + 0.05, pitch,
+    Math.floor((o.crest ?? 0) * 31 + 0.5) + ((kind === 4 ? o.fan : o.ruffle) ?? 0) * 0.9 + 0.05, Math.floor((o.toes ?? 0) * 15 + 0.5) + (o.fwd ?? 0) * 0.9 + 0.05, pitch,
     Math.floor((Math.max(-1.9, Math.min(1.9, (o.level === false ? 0 : -0.85 * Math.max(pitch - 0.1, 0)) + (o.nod ?? 0))) + 2) * 40 + 0.5) + (o.cock ?? 0) * 0.9 + 0.5];
 };
 const depth = dev.createTexture({ size: [cv.width, cv.height], format: 'depth24plus', sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
@@ -112,7 +114,8 @@ shots.forEach((o, k) => {
   const vp = mul(PLATE ? ortho((o.half ?? 0.62) * len, cell[0] / cell[1], 0.02, 50) : persp(0.5, cell[0] / cell[1], 0.02, 50), look(eye, aim));
   const sun = o.sun ?? [0.35, 0.8, 0.45, 0.35], sl = Math.hypot(sun[0], sun[1], sun[2]);
   const ub = dev.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  dev.queue.writeBuffer(ub, 0, new Float32Array([...vp, ...eye, 0, sun[0] / sl, sun[1] / sl, sun[2] / sl, sun[3], o.expo ?? 2.2, 0, 0, 0]));
+  // (clock: the scene's seconds, g.cam.w: a displaying lyrebird's fan shivers by it)
+  dev.queue.writeBuffer(ub, 0, new Float32Array([...vp, ...eye, o.clock ?? 0, sun[0] / sl, sun[1] / sl, sun[2] / sl, sun[3], o.expo ?? 2.2, 0, 0, 0]));
   const bg = dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }, { binding: 1, resource: samp }, { binding: 2, resource: tex.createView() }] });
   const inst = new Float32Array(32);
   inst.set(pack(o), 0); // (it faces +z: the camera at 90 sees its side, at 0 its face)

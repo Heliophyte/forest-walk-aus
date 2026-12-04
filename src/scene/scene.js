@@ -1327,12 +1327,14 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     obst = Array.from({ length: OBN * OBN }, () => []),
     walled = Array.from({ length: OBN * OBN }, () => []);
   const cellOf = (v, o) => clamp(floor((v - o) / OBW), 0, OBN - 1);
-  for (let i = 0; i < Wd.blocks.length; i += 3)
-    obst[cellOf(Wd.blocks[i], OX) + OBN * cellOf(Wd.blocks[i + 1], OZ)].push(
-      Wd.blocks[i],
-      Wd.blocks[i + 1],
-      Wd.blocks[i + 2],
-    );
+  // obstTop: how many metres over the ground each disc of a cell stands, in the cell's order (Wd.blockTop, one to a
+  // disc of Wd.blocks; a world that gives none has every disc as tall as a tree): a sight line passes over a log
+  const obstTop = Array.from({ length: OBN * OBN }, () => []);
+  for (let i = 0; i < Wd.blocks.length; i += 3) {
+    const c = cellOf(Wd.blocks[i], OX) + OBN * cellOf(Wd.blocks[i + 1], OZ);
+    obst[c].push(Wd.blocks[i], Wd.blocks[i + 1], Wd.blocks[i + 2]);
+    obstTop[c].push(Wd.blockTop ? Wd.blockTop[i / 3] : Infinity);
+  }
   // The narrow crossings (world.js: a split log, poles side by side, stepping stones) are walked as lanes: x, z,
   // the way along, length, and room, how far the walker may stray from the middle line: what the crossing's
   // unseen stops (0.22 m beside it) leave a walker kept 0.3 m from them (shove), and 5 cm at least, where they
@@ -1748,11 +1750,13 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   // ---------------------------------------------------------------- deer (deer.js)
   // ---- bird spotting
   // A bird of the forest's list (birds.species: the ash forest's) is spotted when it is held near the middle of the
-  // view, large enough in it to tell (the glass is for that) and no trunk between, for SPOT_SECS. What has been
-  // spotted is kept on this device. spot: what the eye is on now, for the page to show (spotting.ts)
+  // view, large enough in it to tell (the glass is for that) and in plain sight (birdShows), for SPOT_SECS. What has
+  // been spotted is kept on this device. spot: what the eye is on now, for the page to show (spotting.ts)
   const SPOT_RING = 0.11, // of the frame's height: how far from its middle the bird may be
     SPOT_SIZE = 0.035, // of the frame's height: how long the bird must show
-    SPOT_SECS = 0.9;
+    SPOT_SECS = 0.9,
+    SPOT_FAR = 120, // metres from the eye: no bird is told from further
+    SPOT_FOG = 0.1; // what the fog must let through of a bird (fogAlong): of less, nothing can be told
   const spotted = new Set();
   try {
     for (const id of JSON.parse(localStorage.forestSpotted || '[]'))
@@ -1761,29 +1765,64 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     // storage blocked or its text broken: nothing spotted yet
   }
   const NO_SPOT = { species: '', status: 'none', progress: 0 };
+  // (spotOn: the species the eye is on, '' none: the clock is the species', so the eye may pass from one cockatoo
+  // of a flock to the next and go on telling)
   let spot = NO_SPOT,
-    spotOn = -1,
+    spotOn = '',
     spotT = 0;
-  // is a trunk between two places? (the walker's obstacles over 0.2 m across, as deerHidden counts them)
-  const trunkBetween = (ax, az, bx, bz) => {
+  // Does an obstacle over 0.2 m across (as deerHidden counts them) stand in the line from a to b, as high as the
+  // line is there (obstTop)? Each 3 m reads the nine cells round it, as shove does: a disc is filed by its middle
+  const trunkBetween = (ax, ay, az, bx, by, bz) => {
     const len = hypot(bx - ax, bz - az),
       ux = (bx - ax) / (len || 1),
       uz = (bz - az) / (len || 1);
     for (let t = 0; t < len; t += 3) {
-      const a =
-        obst[
-          clamp(floor((ax + ux * t - OX) / OBW), 0, OBN - 1) +
-            OBN * clamp(floor((az + uz * t - OZ) / OBW), 0, OBN - 1)
-        ];
-      for (let k = 0; k < a.length; k += 3) {
-        const r = (a[k + 2] - 0.15) / 1.25,
-          s = (a[k] - ax) * ux + (a[k + 1] - az) * uz;
-        if (r < 0.2 || s < 0.5 || s > len - 0.5) continue;
-        if (abs((a[k + 1] - az) * ux - (a[k] - ax) * uz) < r * 0.85)
-          return true;
-      }
+      const gx = clamp(floor((ax + ux * t - OX) / OBW), 1, OBN - 2),
+        gz = clamp(floor((az + uz * t - OZ) / OBW), 1, OBN - 2);
+      for (let j = gz - 1; j <= gz + 1; j++)
+        for (let i = gx - 1; i <= gx + 1; i++) {
+          const a = obst[i + OBN * j],
+            top = obstTop[i + OBN * j];
+          for (let k = 0; k < a.length; k += 3) {
+            const r = (a[k + 2] - 0.15) / 1.25,
+              s = (a[k] - ax) * ux + (a[k + 1] - az) * uz;
+            if (r < 0.2 || s < 0.5 || s > len - 0.5) continue;
+            if (abs((a[k + 1] - az) * ux - (a[k] - ax) * uz) >= r * 0.85)
+              continue;
+            // (a log does not hide a bird in a crown)
+            if (
+              ay + ((by - ay) * s) / len <=
+              ground(a[k], a[k + 1]) + top[k / 3]
+            )
+              return true;
+          }
+        }
     }
     return false;
+  };
+  // Is a bird's middle in plain sight? Within SPOT_FAR, SPOT_FOG of it through the fog, no rising ground or thick
+  // crowns before it (veilFrom, to 3 m short: its own limb and crown do not count), no trunk, rock or log
+  const birdShows = (x, y, z) => {
+    const ex = x - F[CX],
+      ey = y - F[CY],
+      ez = z - F[CZ],
+      far = hypot(ex, ey, ez) || 1;
+    return (
+      far <= SPOT_FAR &&
+      fogAlong(far, ey / far) >= SPOT_FOG &&
+      (far <= 6 ||
+        veilFrom(
+          F[CX],
+          F[CY],
+          F[CZ],
+          ex / far,
+          ey / far,
+          ez / far,
+          VEILED,
+          far - 3,
+        ) <= VEILED) &&
+      !trunkBetween(F[CX], F[CY], F[CZ], x, y, z)
+    );
   };
   const spotStep = (dt) => {
     // (a forest with no list, or its birds switched off: nothing to spot)
@@ -1793,42 +1832,46 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     }
     const all = birds.list(),
       asp = W / H;
+    // The bird the eye is on: in the ring and in plain sight, one large enough to tell before one that is not,
+    // then the nearest the middle. A speck (under a quarter of SPOT_SIZE) is passed over: nothing is said of one
     let best = -1,
-      bestR = SPOT_RING;
+      bestR = 0,
+      bestTell = false,
+      at = null;
     for (let i = 0; i < all.length; i++) {
       const bird = all[i],
-        at = bird.at,
-        s = onScreen(at[0], at[1] + bird.len * 0.2, at[2]);
+        p = bird.at,
+        s = onScreen(p[0], p[1] + bird.len * 0.2, p[2]);
       if (!s) continue;
       const r = hypot((s[0] - 0.5) * asp, s[1] - 0.5);
-      if (r >= bestR || hypot(at[0] - F[CX], at[2] - F[CZ]) > 120) continue;
-      if (trunkBetween(F[CX], F[CZ], at[0], at[2])) continue;
+      if (r >= SPOT_RING) continue;
+      const size =
+          bird.len /
+          (2 * TANH * hypot(p[0] - F[CX], p[1] - F[CY], p[2] - F[CZ])),
+        tell = size >= SPOT_SIZE,
+        wins =
+          best < 0 || (tell && !bestTell) || (tell === bestTell && r < bestR);
+      // (the sight line last: it costs the most, and only a bird that would be the one needs it)
+      if (size < SPOT_SIZE / 4 || !wins) continue;
+      if (!birdShows(p[0], p[1] + bird.len * 0.5, p[2])) continue;
       best = i;
       bestR = r;
+      bestTell = tell;
+      at = s;
     }
     if (best < 0) {
-      spotOn = -1;
+      spotOn = '';
       spotT = 0;
       spot = NO_SPOT;
       return;
     }
     const bird = all[best],
-      known = spotted.has(bird.species),
-      size =
-        bird.len /
-        (2 *
-          TANH *
-          hypot(bird.at[0] - F[CX], bird.at[1] - F[CY], bird.at[2] - F[CZ])),
-      at = onScreen(bird.at[0], bird.at[1] + bird.len * 0.2, bird.at[2]);
-    if (spotOn !== best) {
-      spotOn = best;
+      known = spotted.has(bird.species);
+    if (spotOn !== bird.species) {
+      spotOn = bird.species;
       spotT = 0;
     }
-    if (size < SPOT_SIZE / 4) {
-      // (a speck: nothing is said of it)
-      spotT = 0;
-      spot = NO_SPOT;
-    } else if (size < SPOT_SIZE) {
+    if (!bestTell) {
       // (too small to tell: nearer, or more of the glass)
       spotT = 0;
       spot = {
@@ -2640,7 +2683,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     );
     ub.set([OX + W0 / 2, 1000, OZ + W0 / 2, F[TIME]], 32);
     ub.set([N, N, 1 / N, 1 / N], 52);
-    ub[58] = 1;
+    ub[58] = 1; // (mis.z: no glass)
     ub.set([1, 1, 4, 1], 100);
     const uboBake = device.createBuffer({
       size: 416,
@@ -3197,6 +3240,15 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
   const fogV = (d) => exp(-((hazeNow() * d) ** (1.7 - 0.4 * F[FOGK])));
   // and closed (hazeT: by the ray's length, from LOD.close[0] to [1])
   const fogT = (d) => fogV(d) * (1 - sstep(LOD.close[0], LOD.close[1], d));
+  // and along a ray that climbs ry a metre, the fog thinning upward by hazeT's own .03 (for birdShows: hazeT
+  // whole, but not fogParts' ground mist or thick fog's patches)
+  const fogAlong = (d, ry) => {
+    const k = 0.03 * ry;
+    return (
+      fogV(abs(k) < 1e-4 ? d : (1 - exp(-k * d)) / k) *
+      (1 - sstep(LOD.close[0], LOD.close[1], d))
+    );
+  };
   const fogD = (v) => (-Math.log(v)) ** (1 / (1.7 - 0.4 * F[FOGK])) / hazeNow();
   // the same on a clear day (its haze: FOG and MIST's overcast), for the thinning that keeps to it
   const clearD = (v) => (-Math.log(v)) ** (1 / 1.7) / (FOG + 0.006 * MIST);
@@ -3696,8 +3748,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     m[46] = fz;
     m[47] = NEAR;
     // The weather (struct G): sun.w how overcast (the clouds come before the rain), mis the old rule's exposure (the
-    // eye opens up under cloud, but a storm stays dark; W_POST stops it down for highlights), shafts, (free),
-    // debug.sprigs; wx wetness, wind, rain falling, haze per metre
+    // eye opens up under cloud, but a storm stays dark; W_POST stops it down for highlights), shafts, the glass's
+    // zoom, debug.sprigs; wx wetness, wind, rain falling, haze per metre
     // (thick fog closes the view in at about 30 m)
     const rain = F[RAIN],
       fogK = F[FOGK],
@@ -3712,7 +3764,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
           (F[ADAPT] || adaptTo());
     // (a tree shown alone and shaded: no shafts, the opening view's exposure, held)
     m[57] = ISO[3] === 2 ? 0 : RAYS;
-    m[58] = 0; // (free)
+    m[58] = zoomNow; // (W_SPR: rain, drips and the rain's veil keep their size on the screen through the glass)
     m[59] = sprigsMode;
     m[60] = F[WET];
     m[61] = windNow();
@@ -3753,7 +3805,7 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     m[100] = kn.l / 100;
     m[101] = kn.p / 100;
     m[102] = kn.s;
-    m[103] = LOW ? 0 : kn.w; // (nothing sways at Low: W_LEAF_LOW)
+    m[103] = LOW ? 0 : kn.w; // (nothing sways at Low: W_LEAF_LOW; walkerNow tells the birds the same)
     meterNew = false;
     Q.writeBuffer(ubo, 0, UB);
     WT[0] = F[TIME];
@@ -4674,6 +4726,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     rain: F[RAIN],
     fog: F[FOGK],
     zoom: zoomNow,
+    // (for a bird on a fork to ride its gum, ausbirds.js: the clock, the wind and the sway's share exactly as the
+    // frame gives them to W_SOLID's sway(): G.cam.w, G.wx.y, G.kn.w, nothing at Low)
+    time: F[TIME],
+    wind: windNow(),
+    sway: LOW ? 0 : kn.w,
   });
   // One step of the walk by (dx, dz): it slides along what stops it, and goes round trunks, rocks, logs and rails
   function walk(dx, dz) {
@@ -5054,7 +5111,8 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         dpt = l2y * kq;
       l2x -= dyw;
       l2y -= dpt;
-      const yaw = F[YAW] + dyw + (meas ? 0 : input.turn) * 1.6 * dt; // (a key turns the view a quarter turn a second)
+      // (a key turns the view a quarter turn a second; less by the glass, as a drag does)
+      const yaw = F[YAW] + dyw + ((meas ? 0 : input.turn) * 1.6 * dt) / zoomNow;
       let pitch = F[PIT] - dpt;
       pitch = pitch < -1.3 ? -1.3 : pitch > 1.3 ? 1.3 : pitch;
       // The walk, eased in and out: forward the way the walker faces while the button is held. A keyboard (keys.ts)

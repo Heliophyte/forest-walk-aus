@@ -13,6 +13,10 @@ const dev = await (await navigator.gpu.requestAdapter()).requestDevice(), ctx = 
 ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
 const blob = await (await fetch(q.get('sheet'))).blob();
 const pic = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+// (a problem is said where shoot.cjs reads it, not left as a blank picture)
+const fail = (why) => { document.body.dataset.errors = why; document.body.dataset.state = 'error'; throw new Error(why); };
+// (inflate reads each cell as whole bytes: a cell a fraction of a pixel wide gives no shape at all)
+if (pic.width % NC) fail(`the sheet is ${pic.width} px wide, which is not ${NC} cells of whole pixels`);
 const cw = pic.width / NC, ch = pic.height;
 const oc = new OffscreenCanvas(pic.width, pic.height), c2 = oc.getContext('2d', { willReadFrequently: true });
 c2.drawImage(pic, 0, 0);
@@ -21,6 +25,7 @@ const alphaOf = (k) => { const a = new Uint8Array(cw * ch); for (let y = 0; y < 
 const first = shots[0] || {};
 const t0 = performance.now();
 const mesh = inflate({ alpha: alphaOf(0), w: cw, h: ch, front: q.get('nofront') ? null : alphaOf(1), grid, neck: first.neck, head: first.head });
+if (!mesh.nv) fail('no shape: the side plate (the first cell of the sheet) covers nothing');
 document.body.dataset.mesh = `${mesh.nv} corners, ${mesh.ib.length / 3} triangles, ${(performance.now() - t0).toFixed(0)} ms`;
 const tex = dev.createTexture({ size: [pic.width, pic.height], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
 dev.queue.copyExternalImageToTexture({ source: pic }, { texture: tex, premultipliedAlpha: false }, [pic.width, pic.height]);
@@ -49,7 +54,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) op: vec3f, @location(1) b
 }`;
 const mod = dev.createShaderModule({ code });
 const errs = (await mod.getCompilationInfo()).messages.filter((m) => m.type === 'error').map((m) => `${m.lineNum}:${m.linePos} ${m.message}\n   ${code.split('\n')[m.lineNum - 1]?.slice(0, 200)}`);
-if (errs.length) { document.body.dataset.errors = errs.join('\n'); document.body.dataset.state = 'error'; throw new Error(errs.join('\n')); }
+if (errs.length) fail(errs.join('\n'));
 const pipe = dev.createRenderPipeline({ layout: 'auto',
   vertex: { module: mod, entryPoint: 'vs', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] }] },
   fragment: { module: mod, entryPoint: 'fs', targets: [{ format: fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' },

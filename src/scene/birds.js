@@ -975,8 +975,9 @@ const LYREBIRD = {
 // A small songbird (a robin, a wren, a thornbill, a whistler, a honeyeater): the jay's build, finer. Its species
 // differ by measure (shaders.js Form.knob: tail, bill, head, girth) and by coat, not by mesh
 const SONGBIRD = { ...JAY, fine: 2 };
-// ---- how each build is posed, beside the build itself: shaders.js makes W_BIRD's Form of a species from these
-// and from the build's own numbers (formWGSL), so the two cannot drift apart. fold: how close the shut wing folds;
+// ---- how each build is posed, beside the build itself. shaders.js formOf holds the same numbers as literals,
+// written by hand (formWGSL below would write a Form from these, but nothing calls it yet): change both. A stride
+// is read from here by ausbirds.js too, which paces the walk by it. fold: how close the shut wing folds;
 // flank: the body it lies on (x at the front, over the tail, from and to how far back); fan: the tail shut and
 // opening; head: the turning part (from z, to z) and its pivot (y over the axis, z); beat: the arm's swing, the
 // hand's, the hand's lag, the arm's mean lift; stride: a walk's (0: it hops); cover: the shut wing over the flank;

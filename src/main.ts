@@ -231,6 +231,7 @@ async function start(): Promise<void> {
     document.getElementById('spot')!,
     canvas,
     AT_A_DESK,
+    onBook,
   );
   if (tik.visible()) spotting?.start();
   if (menuWanted()) void attachMenu(scene);
@@ -307,6 +308,16 @@ addEventListener('unhandledrejection', (event) => {
   const message = reason instanceof Error ? reason.message : String(reason);
   showProblem(`Unhandled: ${message}`, reason);
 });
+
+// The book of birds (spotting.ts) covers the whole walk. Opening it lets go of every finger and key and stops the
+// scene, sound and all; closing it starts the scene again, if the tik is still on screen and nothing went wrong
+function onBook(open: boolean): void {
+  if (open) {
+    controls.release();
+    keys?.release();
+    scene?.pause();
+  } else if (tik.visible() && !problems.length) scene?.resume();
+}
 
 // The stats line is a tuning tool, shown or hidden from the testing menu.
 function startStats(): void {

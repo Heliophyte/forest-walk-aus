@@ -536,7 +536,9 @@ export function makeWorld(D, T) {
     stump: [],
     fence: [],
     fall: [],
-    roost: [], // forks high in gums near the path, where a cockatoo sits: x y z (ausbirds.js)
+    // forks high in gums near the path, where a cockatoo sits (ausbirds.js): x y z, and the height on the tree that
+    // the trunk's shader sways that point of the mesh by, for the bird to sway with it
+    roost: [],
     rock: [],
     sign: [],
   };
@@ -1351,7 +1353,8 @@ export function makeWorld(D, T) {
     screen(x, z, r0 * 2.4 + 0.3);
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
     pathPerch(x, y, z, l, r0, H);
-    // (near the path, two of its forks are roosts: the top of the limb there. Picked by a hash: no stream moves)
+    // (near the path, two of its forks are roosts: the top of the limb there, and the fork's height in the mesh,
+    // W_SOLID place()'s lp.y * sc. Picked by a hash: no stream moves)
     if (trailD(x, z) < 22 && H > 22)
       for (let j = 0; j < 2; j++) {
         const f =
@@ -1361,7 +1364,7 @@ export function makeWorld(D, T) {
               )
             ],
           p = at(f.p);
-        spots.roost.push([p[0], p[1] + f.r * H, p[2]]);
+        spots.roost.push([p[0], p[1] + f.r * H, p[2], f.p[1] * H]);
       }
     // Its leaves: a card rooted on a branchlet's tip, heading on the way the branchlet does and hanging (a gum's
     // leaves droop). On most tips of a tall tree and half of a small one's, dealt round them (step: a number no
