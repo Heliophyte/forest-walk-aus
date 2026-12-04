@@ -1,0 +1,130 @@
+<!doctype html><meta charset="utf-8"><title>birds</title>
+<body style="margin:0;background:#222"><canvas id="c"></canvas>
+<script type="module">
+// The bird viewer: the real meshes (birds.js) and the real bird shader (shaders.js W_BIRD) with stand-in light, a
+// grid of shots given in the address (?shots=<json>) or the default set. document.body.dataset.state says when done.
+try { localStorage.forestBiome = 'ash'; } catch {}
+const { W_BIRD } = await import('/src/scene/shaders.js');
+const B = await import('/src/scene/birds.js');
+const { qAxis, qMul } = await import('/src/scene/math.js');
+const q = new URLSearchParams(location.search);
+const shots = JSON.parse(q.get('shots') || '[]');
+const cols = +(q.get('cols') || 4), cell = (q.get('cell') || '420x420').split('x').map(Number);
+const rows = Math.ceil(shots.length / cols);
+const cv = document.getElementById('c'); cv.width = cols * cell[0]; cv.height = rows * cell[1];
+const adapter = await navigator.gpu.requestAdapter(), dev = await adapter.requestDevice();
+const ctx = cv.getContext('webgpu'), fmt = 'rgba8unorm';
+ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+const PRE = /*wgsl*/ `
+struct G { vp: mat4x4f, cam: vec4f, sun: vec4f, k: vec4f };
+@group(0) @binding(0) var<uniform> g: G;
+@group(0) @binding(1) var sR: sampler;
+@group(0) @binding(2) var tD: texture_2d<f32>;
+fn sat(x: f32) -> f32 { return clamp(x, 0., 1.); }
+fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
+fn qrot(q: vec4f, v: vec3f) -> vec3f { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+fn shadowV(p: vec3f) -> f32 { return 1.; }
+fn sunE() -> vec3f { return vec3f(1., .88, .7) * g.sun.w; }
+fn vol(p: vec3f) -> vec4f { return vec4f(1., 1., 0., 0.); }
+fn amb(n: vec3f, sky: f32) -> vec3f { let up = n.y * .5 + .5; return mix(vec3f(.085, .09, .075), vec3f(.40, .42, .43), up * up) * sky; }
+fn fog(c: vec3f, wp: vec3f) -> vec3f { return c; }
+fn fin(c: vec3f) -> vec4f { let e = c * g.k.x; return vec4f(pow(e / (1. + e), vec3f(1. / 2.2)), 1.); }
+`;
+const mod = dev.createShaderModule({ code: PRE + W_BIRD });
+const info = await mod.getCompilationInfo();
+const errs = info.messages.filter((m) => m.type === 'error').map((m) => `${m.lineNum}:${m.linePos} ${m.message}\n   ${(PRE + W_BIRD).split('\n')[m.lineNum - 1]?.slice(0, 220)}`);
+if (errs.length) { document.body.dataset.errors = errs.join('\n'); document.body.dataset.state = 'error'; throw new Error(errs.join('\n')); }
+const pipe = dev.createRenderPipeline({
+  layout: 'auto',
+  vertex: { module: mod, entryPoint: 'vsJay', buffers: [
+    { arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }] },
+    { arrayStride: 64, stepMode: 'instance', attributes: [2, 3, 4, 5].map((l, k) => ({ shaderLocation: l, offset: k * 16, format: 'float32x4' })) } ] },
+  fragment: { module: mod, entryPoint: 'fsJay', targets: [{ format: fmt }] },
+  primitive: { topology: 'triangle-list', cullMode: 'none', frontFace: 'cw' },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+  multisample: { count: 4 },
+});
+// meshes
+const NAMES = ['jay', 'raven', 'kookaburra', 'cockatoo', 'lyrebird'];
+const meshes = {};
+const put = (key, built) => {
+  const vb = dev.createBuffer({ size: built.vb.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(vb, 0, built.vb);
+  const ib = dev.createBuffer({ size: built.ib.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(ib, 0, built.ib);
+  meshes[key] = { vb, ib, n: built.ib.length };
+};
+for (const far of [false, true]) {
+  put('jay' + (far ? '-far' : ''), B.meshJayNear(far).build());
+  put('raven' + (far ? '-far' : ''), B.meshRaven(far).build());
+  for (const name of NAMES.slice(2)) put(name + (far ? '-far' : ''), B.meshBird(name, far).build());
+}
+put('stick', B.meshPerchStick().build());
+// noise
+const NS = 256, noise = new Uint8Array(NS * NS * 4);
+{ let s = 12345; const r = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const g0 = new Float32Array(32 * 32 * 4).map(r);
+  for (let y = 0; y < NS; y++) for (let x = 0; x < NS; x++) for (let c = 0; c < 4; c++) {
+    let v = 0, a = 0;
+    for (const [f, w] of [[4, .5], [8, .3], [16, .2]]) {
+      const fx = x / NS * f, fy = y / NS * f, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const at = (i, j) => g0[(((i % f) + (j % f) * 32) * 4 + c + f) % g0.length];
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      v += w * ((at(ix, iy) * (1 - sx) + at(ix + 1, iy) * sx) * (1 - sy) + (at(ix, iy + 1) * (1 - sx) + at(ix + 1, iy + 1) * sx) * sy); a += w;
+    }
+    noise[(x + y * NS) * 4 + c] = Math.max(0, Math.min(255, ((v / a - .5) * 2.2 + .5) * 255));
+  } }
+const tex = dev.createTexture({ size: [NS, NS], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+dev.queue.writeTexture({ texture: tex }, noise, { bytesPerRow: NS * 4 }, [NS, NS]);
+const samp = dev.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' });
+// maths
+const persp = (fovy, asp, n, f) => { const t = 1 / Math.tan(fovy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0]; };
+const look = (e, c) => { let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; const zl = Math.hypot(...z); z = z.map((v) => v / zl);
+  let x = [z[2], 0, -z[0]]; const xl = Math.hypot(...x); x = x.map((v) => v / xl); const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1]; };
+const mul = (a, b) => { const o = new Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
+// an instance as birds.js write() packs it
+const pack = (o) => {
+  const kind = NAMES.indexOf(o.bird), len = o.len ?? [0.42, 0.73, 0.43, 0.5, 0.5][kind], pitch = o.pitch ?? 0;
+  const quat = qMul(qAxis(0, 1, 0, Math.PI / 2 - (o.yaw ?? Math.PI / 2)), qMul(qAxis(1, 0, 0, -pitch), qAxis(0, 0, 1, o.roll ?? 0)));
+  const walk = o.walk !== undefined;
+  return [o.x ?? 0, o.y ?? 0, o.z ?? 0, len, ...quat,
+    kind + (o.seed ?? 0.37) * 0.99, walk ? Math.floor((o.stride ?? 1) * 10 + 0.5) + o.walk : (o.phase ?? 0), (o.spread ?? 0) + 2 * (o.air ?? 0),
+    Math.floor((o.fan ?? 0) * 15 + 0.5) + (o.head ?? 0) * 0.45 + 0.5,
+    Math.floor((o.crest ?? 0) * 31 + 0.5) + (o.ruffle ?? 0) * 0.9 + 0.05, Math.floor((o.toes ?? 0) * 15 + 0.5) + (o.fwd ?? 0) * 0.9 + 0.05, pitch,
+    Math.floor((Math.max(-1.9, Math.min(1.9, (o.level === false ? 0 : -0.85 * Math.max(pitch - 0.1, 0)) + (o.nod ?? 0))) + 2) * 40 + 0.5) + (o.cock ?? 0) * 0.9 + 0.5];
+};
+const depth = dev.createTexture({ size: [cv.width, cv.height], format: 'depth24plus', sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+const msaa = dev.createTexture({ size: [cv.width, cv.height], format: fmt, sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT });
+const enc = dev.createCommandEncoder();
+const pass = enc.beginRenderPass({ colorAttachments: [{ view: msaa.createView(), resolveTarget: ctx.getCurrentTexture().createView(), clearValue: { r: .50, g: .54, b: .50, a: 1 }, loadOp: 'clear', storeOp: 'discard' }],
+  depthStencilAttachment: { view: depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } });
+pass.setPipeline(pipe);
+shots.forEach((o, k) => {
+  const len = o.len ?? 0.5, yawC = (o.cam?.[0] ?? 90) * Math.PI / 180, up = (o.cam?.[1] ?? 8) * Math.PI / 180, dist = (o.cam?.[2] ?? 1.5) * len;
+  const aim = [0, (o.aim?.[1] ?? 0.3) * len, 0 + (o.aim?.[0] ?? 0) * len];
+  // (the bird faces +x at yaw 0 in the world: here it is turned to face +z, the camera's yaw measured from its right side)
+  const eye = [aim[0] + Math.sin(yawC) * Math.cos(up) * dist, aim[1] + Math.sin(up) * dist, aim[2] + Math.cos(yawC) * Math.cos(up) * dist];
+  const vp = mul(persp(0.5, cell[0] / cell[1], 0.02, 50), look(eye, aim));
+  const sun = o.sun ?? [0.35, 0.8, 0.45, 0.35], sl = Math.hypot(sun[0], sun[1], sun[2]);
+  const ub = dev.createBuffer({ size: 112, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(ub, 0, new Float32Array([...vp, ...eye, 0, sun[0] / sl, sun[1] / sl, sun[2] / sl, sun[3], o.expo ?? 2.2, 0, 0, 0]));
+  const bg = dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }, { binding: 1, resource: samp }, { binding: 2, resource: tex.createView() }] });
+  const inst = new Float32Array(32);
+  inst.set(pack(o), 0); // (it faces +z: the camera at 90 sees its side, at 0 its face)
+  // a stick under a perched bird: along x (the bird sits across it), at the feet
+  const sq = qAxis(0, 1, 0, Math.PI / 2);
+  inst.set([0, -0.012, 0, 0.3, ...sq, 0, 0, 0, 0.5, 0.05, 0.05, 0, 80.5], 16);
+  const ibuf = dev.createBuffer({ size: inst.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  dev.queue.writeBuffer(ibuf, 0, inst);
+  pass.setViewport((k % cols) * cell[0], Math.floor(k / cols) * cell[1], cell[0], cell[1], 0, 1);
+  pass.setBindGroup(0, bg);
+  const m = meshes[o.bird + (o.far ? '-far' : '')];
+  pass.setVertexBuffer(0, m.vb); pass.setVertexBuffer(1, ibuf); pass.setIndexBuffer(m.ib, 'uint32');
+  pass.drawIndexed(m.n, 1, 0, 0, 0);
+  if (o.stick) { const st = meshes.stick; pass.setVertexBuffer(0, st.vb); pass.setIndexBuffer(st.ib, 'uint32'); pass.drawIndexed(st.n, 1, 0, 0, 1); }
+});
+pass.end(); dev.queue.submit([enc.finish()]);
+await dev.queue.onSubmittedWorkDone();
+document.body.dataset.state = 'done';
+</script>

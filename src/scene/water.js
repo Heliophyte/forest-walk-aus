@@ -718,13 +718,40 @@ export function flow() {
             0.5 *
               sin(j * 0.83 + floor(r / 24) * 2.4) *
               sin(j * 0.31 + floor(r / 24) * 5.1 + 1.3),
+          // (round a rock only where the water is quick enough to break on it: in a pool it slides by unbroken)
           made = max(
-            byRock ? 0.85 : 0,
+            byRock ? clamp((speed - 0.3) * 1.5, 0, 0.75) : 0,
             clamp((f.steep[r] - 0.06) * 3.4, 0, 1) * (0.3 + 0.7 * lane),
           );
         // (it lasts two or three seconds, however slowly the water under it moves on)
         foam[o] = max(made, was * Math.exp(-fa / (max(speed, 0.3) * 2.4)));
       }
+    // A rock's own cells hold no water, and a hole in the numbers would show as a hard-edged patch wherever the
+    // rock's foot does not quite cover them: each takes the mean of what lies round it, working inward. And the
+    // white water is spread a little (it is made a cell at a time): no blocks of it
+    for (let pass = 0; pass < 4; pass++)
+      for (let r = 1; r < n - 1; r++)
+        for (let j = 1; j < FC - 1; j++) {
+          const o = at(r, j);
+          if (!rock[o]) continue;
+          us[o] = (us[o - 1] + us[o + 1] + us[o - FC] + us[o + FC]) / 4;
+          un[o] = (un[o - 1] + un[o + 1] + un[o - FC] + un[o + FC]) / 4;
+          foam[o] =
+            (foam[o - 1] + foam[o + 1] + foam[o - FC] + foam[o + FC]) / 4;
+        }
+    const soft = new Float32Array(n * FC);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let r = 0; r < n; r++)
+        for (let j = 0; j < FC; j++) {
+          const o = at(r, j),
+            a = foam[at(max(r - 1, 0), j)],
+            b = foam[at(min(r + 1, n - 1), j)],
+            d = foam[at(r, max(j - 1, 0))],
+            e = foam[at(r, min(j + 1, FC - 1))];
+          soft[o] = foam[o] * 0.4 + (a + b) * 0.2 + (d + e) * 0.1;
+        }
+      foam.set(soft);
+    }
     for (let r = 0; r < n; r++)
       for (let j = 0; j < FC; j++) {
         const o = at(r, j),

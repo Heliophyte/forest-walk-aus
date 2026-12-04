@@ -536,6 +536,7 @@ export function makeWorld(D, T) {
     stump: [],
     fence: [],
     fall: [],
+    roost: [], // forks high in gums near the path, where a cockatoo sits: x y z (ausbirds.js)
     rock: [],
     sign: [],
   };
@@ -570,7 +571,8 @@ export function makeWorld(D, T) {
     // (the ash forest's fern frond is a photograph, by s2 one of two takes or the dead one, W_LEAF STRIP_AT: its
     // card is as wide as that picture's frond is to its length)
     if (ASH && type === 2)
-      wid = len * STRIP_WIDE[s2 > 0.92 ? 2 : s2 > 0.46 ? 5 : 3] * (0.9 + 0.2 * s2);
+      wid =
+        len * STRIP_WIDE[s2 > 0.92 ? 2 : s2 > 0.46 ? 5 : 3] * (0.9 + 0.2 * s2);
     L[cellOf(x, z)].push(x, y, z, len, yaw, tilt, wid, hA, type, s1, s2, bend);
     if (L === big)
       (hA < NEAR_D + 3 ? low : high)[cellOf(x, z)].push(
@@ -697,7 +699,10 @@ export function makeWorld(D, T) {
   const stemKept = (x, y, z, len, yaw, tilt, bend) => {
     for (let v = 0.1; v < 1.05; v += 0.1) {
       const p = onLeaf(x, y, z, len, yaw, tilt, bend, v);
-      if (trailD(p[0], p[2]) - trailHalf(trailK(p[0], p[2])) < 0.65 && p[1] - gy(p[0], p[2]) < 2.3)
+      if (
+        trailD(p[0], p[2]) - trailHalf(trailK(p[0], p[2])) < 0.65 &&
+        p[1] - gy(p[0], p[2]) < 2.3
+      )
         return v - 0.1;
     }
     return 1;
@@ -753,7 +758,8 @@ export function makeWorld(D, T) {
       bx = x + l[0] * h + cos(a) * rt,
       bz = z + l[1] * h + sin(a) * rt;
     // (in the ash forest a bare stub of a limb, type 8, filed with the limbs: a conifer's dead branch has twigs)
-    if (ASH) leaf(limb, bx, y + h, bz, len, a, tilt, 0.07, h, 8, 0.5, hash(7), bend);
+    if (ASH)
+      leaf(limb, bx, y + h, bz, len, a, tilt, 0.07, h, 8, 0.5, hash(7), bend);
     else
       leaf(
         big,
@@ -1098,7 +1104,9 @@ export function makeWorld(D, T) {
           L = rr(1.2, 2.1) * (kind === 3 ? 0.75 : 1),
           jx = rr(-o, o),
           jz = rr(-o, o),
-          along = (jx * e[3] + jy * e[4] + jz * e[5]) / (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]),
+          along =
+            (jx * e[3] + jy * e[4] + jz * e[5]) /
+            (e[3] * e[3] + e[4] * e[4] + e[5] * e[5]),
           on = clamp(t + along, e[6], 1),
           py = e[1] + e[4] * on;
         leaf(
@@ -1343,6 +1351,18 @@ export function makeWorld(D, T) {
     screen(x, z, r0 * 2.4 + 0.3);
     if (r0 > 0.55) trees.push({ x, y, z, r: r0, h: H });
     pathPerch(x, y, z, l, r0, H);
+    // (near the path, two of its forks are roosts: the top of the limb there. Picked by a hash: no stream moves)
+    if (trailD(x, z) < 22 && H > 22)
+      for (let j = 0; j < 2; j++) {
+        const f =
+            sk.forks[
+              floor(
+                ihash(round(x * 20), round(z * 20), 40 + j) * sk.forks.length,
+              )
+            ],
+          p = at(f.p);
+        spots.roost.push([p[0], p[1] + f.r * H, p[2]]);
+      }
     // Its leaves: a card rooted on a branchlet's tip, heading on the way the branchlet does and hanging (a gum's
     // leaves droop). On most tips of a tall tree and half of a small one's, dealt round them (step: a number no
     // count of tips divides, so every tip is reached before any twice); a small tree's cards are smaller
@@ -1376,7 +1396,11 @@ export function makeWorld(D, T) {
     // wide as its picture's column is to its length, photo.js STRIP_WIDE, and then half as wide: the ribbon
     // itself is a sixth of that, a hand across at most)
     for (
-      let j = giant ? 7 + ((own() * 4) | 0) : H > 27 ? 3 + ((own() * 4) | 0) : (own() * 3) | 0;
+      let j = giant
+        ? 7 + ((own() * 4) | 0)
+        : H > 27
+          ? 3 + ((own() * 4) | 0)
+          : (own() * 3) | 0;
       j > 0;
       j--
     ) {
@@ -1593,11 +1617,20 @@ export function makeWorld(D, T) {
       );
     }
     for (let j = 0; j < 3; j++)
-      frond(rnd() * TAU, rr(0.9, 1.7) * size, rr(0.08, 0.25), rr(0.1, 0.5), false, 0.2, 0.04);
+      frond(
+        rnd() * TAU,
+        rr(0.9, 1.7) * size,
+        rr(0.08, 0.25),
+        rr(0.1, 0.5),
+        false,
+        0.2,
+        0.04,
+      );
     // (the dead ones hang from under the shoulder, against the trunk)
     for (let j = 4 + ((rnd() * 4) | 0); j > 0; j--) {
       const len = min(rr(1.3, 2.4), H - 0.25);
-      if (len > 0.6) frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true, 1.15, 0.2);
+      if (len > 0.6)
+        frond(rnd() * TAU, len, rr(2.45, 2.85), rr(0.05, 0.3), true, 1.15, 0.2);
     }
   }
 
@@ -1705,8 +1738,7 @@ export function makeWorld(D, T) {
             sstep(10, 0.5, creekAt(x, z)[0]),
             sstep(0.35, 0.6, fbm(x * 0.05, 2, z * 0.05, 2)),
           )
-    )
-    {
+    ) {
       cluster(x, y, z, 6 + ((rnd() * 6) | 0), 2, 0.7, 1.6, 0.3, 0.5, 1.3, 0.4);
       // (the ash forest's floor is mostly fern, and in clumps: one or two more beside it)
       if (ASH)
@@ -2319,7 +2351,8 @@ export function makeWorld(D, T) {
   const inWater = (px, pz, cy, sc, lv) => {
     const up = lv - cy,
       r = sc * 0.68;
-    if (up < r - 0.03) obstacle(px, pz, Math.sqrt(r * r - max(up, 0) * max(up, 0)));
+    if (up < r - 0.03)
+      obstacle(px, pz, Math.sqrt(r * r - max(up, 0) * max(up, 0)));
   };
   alongStreams((x, z, tx, tz, hw, lv, steep, lip) => {
     const at = (ac) => [x - tz * ac, z + tx * ac];
@@ -2403,7 +2436,11 @@ export function makeWorld(D, T) {
       };
       if (foot > top) {
         // (more of them down a longer cascade)
-        for (let j = 3 + floor(own() * 4) + floor((foot - top) * 1.5); j > 0; j--) {
+        for (
+          let j = 3 + floor(own() * 4) + floor((foot - top) * 1.5);
+          j > 0;
+          j--
+        ) {
           const down = top + 0.35 + own() * (foot - top - 0.1),
             across = (own() * 2 - 1) * hw * 0.7,
             sc = 0.2 + own() * 0.26,
@@ -4075,13 +4112,18 @@ const SKEL = {};
 function gumSkel(kind) {
   if (SKEL[kind]) return SKEL[kind];
   let sd = (kind * 2654435761) >>> 0;
-  const rn = () => (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296,
+  const rn = () =>
+      (sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296,
     rs = (a, b) => a + (b - a) * rn(),
     unit = (v) => {
       const n = hypot(v[0], v[1], v[2]) || 1;
       return [v[0] / n, v[1] / n, v[2] / n];
     },
-    cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    cross = (a, b) => [
+      a[1] * b[2] - a[2] * b[1],
+      a[2] * b[0] - a[0] * b[2],
+      a[0] * b[1] - a[1] * b[0],
+    ],
     giant = GIANTS.includes(kind),
     limbs = [],
     tips = [],
@@ -4092,7 +4134,11 @@ function gumSkel(kind) {
       w = cross(d, u),
       c = cos(az) * sin(a),
       s = sin(az) * sin(a);
-    return unit([d[0] * cos(a) + u[0] * c + w[0] * s, d[1] * cos(a) + u[1] * c + w[1] * s, d[2] * cos(a) + u[2] * c + w[2] * s]);
+    return unit([
+      d[0] * cos(a) + u[0] * c + w[0] * s,
+      d[1] * cos(a) + u[1] * c + w[1] * s,
+      d[2] * cos(a) + u[2] * c + w[2] * s,
+    ]);
   };
   const SEG = [6, 4, 3, 2],
     LIFT = [0.06, 0.03, -0.02, -0.16], // how a limb's way turns up (or droops) with each length of it
@@ -4103,21 +4149,41 @@ function gumSkel(kind) {
     let dir = d,
       q = p;
     for (let s = 1; s <= n; s++) {
-      dir = unit([dir[0] + rs(-1, 1) * WOB[level], dir[1] + rs(-1, 1) * WOB[level] * 0.5 + LIFT[level], dir[2] + rs(-1, 1) * WOB[level]]);
-      q = [q[0] + (dir[0] * len) / n, q[1] + (dir[1] * len) / n, q[2] + (dir[2] * len) / n];
+      dir = unit([
+        dir[0] + rs(-1, 1) * WOB[level],
+        dir[1] + rs(-1, 1) * WOB[level] * 0.5 + LIFT[level],
+        dir[2] + rs(-1, 1) * WOB[level],
+      ]);
+      q = [
+        q[0] + (dir[0] * len) / n,
+        q[1] + (dir[1] * len) / n,
+        q[2] + (dir[2] * len) / n,
+      ];
       pts.push(q);
     }
     const r1 = max(r * 0.62, 0.0006);
     limbs.push({ pts, r, r1, level });
     if (level === 3) {
-      tips.push({ p: q, d: dir }, { p: pts[n - 1], d: unit([pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1], pts[n - 1][2] - pts[n - 2][2]]) });
+      tips.push(
+        { p: q, d: dir },
+        {
+          p: pts[n - 1],
+          d: unit([
+            pts[n - 1][0] - pts[n - 2][0],
+            pts[n - 1][1] - pts[n - 2][1],
+            pts[n - 1][2] - pts[n - 2][2],
+          ]),
+        },
+      );
       return;
     }
     const at = (t) => {
         const f = t * n,
           k = min(floor(f), n - 1),
           g = f - k;
-        return [0, 1, 2].map((i) => pts[k][i] + (pts[k + 1][i] - pts[k][i]) * g);
+        return [0, 1, 2].map(
+          (i) => pts[k][i] + (pts[k + 1][i] - pts[k][i]) * g,
+        );
       },
       wayAt = (t) => {
         const k = min(floor(t * n), n - 1);
@@ -4130,20 +4196,48 @@ function gumSkel(kind) {
         b = at(t);
       az += 2.4 + rs(-0.5, 0.5);
       if (level < 2) forks.push({ p: b, r: r + (r1 - r) * t });
-      grow(b, turned(wayAt(t), rs(0.55, 0.9), az), len * rs(0.5, 0.64), max((r + (r1 - r) * t) * 0.6, 0.0006), level + 1);
+      grow(
+        b,
+        turned(wayAt(t), rs(0.55, 0.9), az),
+        len * rs(0.5, 0.64),
+        max((r + (r1 - r) * t) * 0.6, 0.0006),
+        level + 1,
+      );
     }
     if (level < 2) forks.push({ p: q, r: r1 });
-    grow(q, turned(dir, rs(0.2, 0.4), az + 2.4), len * rs(0.55, 0.68), max(r1 * 0.82, 0.0006), level + 1);
-    grow(q, turned(dir, rs(0.45, 0.75), az + 2.4 + PI), len * rs(0.45, 0.58), max(r1 * 0.68, 0.0006), level + 1);
+    grow(
+      q,
+      turned(dir, rs(0.2, 0.4), az + 2.4),
+      len * rs(0.55, 0.68),
+      max(r1 * 0.82, 0.0006),
+      level + 1,
+    );
+    grow(
+      q,
+      turned(dir, rs(0.45, 0.75), az + 2.4 + PI),
+      len * rs(0.45, 0.58),
+      max(r1 * 0.68, 0.0006),
+      level + 1,
+    );
   };
   // the bole's top (meshTrunk's last ring), and from it three or four limbs climbing steeply, spread round it
   const top = [0.004 * sin(GUM_BOLE * 9), GUM_BOLE, 0.004 * cos(GUM_BOLE * 7)],
-    R = (giant ? 0.022 * 0.7 : 0.013 * 0.68),
+    R = giant ? 0.022 * 0.7 : 0.013 * 0.68,
     np = 3 + (rn() < 0.55),
     a0 = rn() * TAU;
   forks.push({ p: top, r: R });
   for (let j = 0; j < np; j++)
-    grow(top, turned([0, 1, 0], j === 0 ? rs(0.12, 0.22) : rs(0.3, 0.52), a0 + (j / np) * TAU + rs(-0.35, 0.35)), j === 0 ? rs(0.17, 0.21) : rs(0.14, 0.19), R * (np === 3 ? 0.6 : 0.52) * rs(0.9, 1.08), 0);
+    grow(
+      top,
+      turned(
+        [0, 1, 0],
+        j === 0 ? rs(0.12, 0.22) : rs(0.3, 0.52),
+        a0 + (j / np) * TAU + rs(-0.35, 0.35),
+      ),
+      j === 0 ? rs(0.17, 0.21) : rs(0.14, 0.19),
+      R * (np === 3 ? 0.6 : 0.52) * rs(0.9, 1.08),
+      0,
+    );
   // (fitted: its top a little under the tree's height, its widest reach at most a fifth of that)
   let hi = 0,
     wide = 0;
@@ -4153,7 +4247,11 @@ function gumSkel(kind) {
   }
   const ky = (0.985 - GUM_BOLE) / (hi - GUM_BOLE),
     kx = min(1, 0.2 / wide) * (0.9 + 0.1 * ky),
-    fit = (p) => [top[0] + (p[0] - top[0]) * kx, GUM_BOLE + (p[1] - GUM_BOLE) * ky, top[2] + (p[2] - top[2]) * kx];
+    fit = (p) => [
+      top[0] + (p[0] - top[0]) * kx,
+      GUM_BOLE + (p[1] - GUM_BOLE) * ky,
+      top[2] + (p[2] - top[2]) * kx,
+    ];
   for (const l of limbs) l.pts = l.pts.map(fit);
   for (const t of tips) t.p = fit(t.p);
   for (const f of forks) f.p = fit(f.p);
@@ -4183,10 +4281,9 @@ export function meshTrunk(kind) {
     // The ash forest's gum (GUMS, a giant GIANTS): a long clean bole on a swollen foot (a giant's buttressed wide),
     // hardly narrowing to its fork at GUM_BOLE, where its limbs begin (gumSkel)
     const hs = [0, 0.006, 0.02, 0.05, 0.12, 0.35, GUM_BOLE],
-      w =
-        GIANTS.includes(kind)
-          ? [2.5, 1.9, 1.45, 1.2, 1.06, 0.92, 0.7]
-          : [1.8, 1.45, 1.2, 1.08, 1, 0.9, 0.68];
+      w = GIANTS.includes(kind)
+        ? [2.5, 1.9, 1.45, 1.2, 1.06, 0.92, 0.7]
+        : [1.8, 1.45, 1.2, 1.08, 1, 0.9, 0.68];
     m.tube(
       hs.map((h) => [0.004 * sin(h * 9), h, 0.004 * cos(h * 7)]),
       (k) => r0 * w[k],

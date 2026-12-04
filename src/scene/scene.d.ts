@@ -172,26 +172,30 @@ export interface Scene {
      * Every bird: its species ('jay' or 'raven'), where it is (x, y, z), the bearing it faces
      * (radians), what it is doing ('still', 'hop', 'peck', 'crouch', 'settle', 'flying', 'perched', 'branch hop'),
      * where it is flying to, and, once it has been flushed, its place in that flush and how far off the walker was.
+     * The ash forest's (ausbirds.js): 'kookaburra', 'cockatoo' or 'lyrebird'; a lyrebird's doings are 'still', 'walk',
+     * 'scratch', 'flee', 'toMound' and 'display'; and each carries its call (voice) in place of the flight's notes.
      */
     birds(): {
       species: string;
+      /** the ash forest's: its last call (id counts them; kind: laugh, chuckle, screech, song, phrase) */
+      voice?: { id: number; kind: string; secs?: number; until: number };
       /** the middle of where it lives (x, z) */
-      home: number[];
+      home?: number[];
       at: number[];
       facing: number;
       state: string;
       to: number[] | null;
       /** seconds of its flight left */
-      eta: number;
+      eta?: number;
       /** is it inside the frame (trunks in front of it not counted)? */
       inFrame: boolean;
       /** where it falls in the frame, 0 to 1 across and down; null behind the eye */
       screen: number[] | null;
       /** is this flight one across the path ahead of the walker? */
-      crossing: boolean;
+      crossing?: boolean;
       /** is this flight a raven's over the open sky? */
-      over: boolean;
-      left: number[] | null;
+      over?: boolean;
+      left?: number[] | null;
     }[];
     /** The last frame's triangles of the birds, the sticks under them included. */
     birdTris(): number;
@@ -217,7 +221,9 @@ export interface Scene {
      * 'peck' (`part` of the way down), 'hop' (`part` of the way through it), 'wing' (a metre up, a raven two, `part`
      * of the way through a wingbeat, a raven's tail fanned), 'post' or 'branch' (on the post's top or the branch
      * nearest the place, the crest raised by `part`; 'stand' takes the crest from `part` too). Without a pose it is
-     * let go.
+     * let go. The ash forest's birds take other poses: 'perch' (on a stick a metre and a half up, a cockatoo's
+     * crest raised by `part`), 'laugh' (so, the bill thrown up), 'ground', 'scratch', 'display' (a lyrebird's tail
+     * raised and spread by `part`) and 'wing'.
      */
     bird(
       index: number,
@@ -230,7 +236,12 @@ export interface Scene {
         | 'branch'
         | 'cock'
         | 'pick'
-        | 'ruffle',
+        | 'ruffle'
+        | 'perch'
+        | 'laugh'
+        | 'ground'
+        | 'scratch'
+        | 'display',
       part?: number,
       x?: number,
       z?: number,
@@ -318,7 +329,7 @@ export interface Scene {
     // ---------------------------------------------------------------- sound (audio.js)
     /** All the sound on or off (it fades); returns whether it is on. */
     soundMaster(on?: boolean): boolean;
-    /** A type of sound on or off (steps, rain, drips, wind, thunder, brook, creek, falls, lake, jays, ravens); returns whether it is on. */
+    /** A type of sound on or off (steps, rain, drips, wind, thunder, brook, creek, falls, lake, jays, ravens, birds); returns whether it is on. */
     soundOn(type: string, on?: boolean): boolean;
     /** A type's level offset in dB (-30 to 12); returns it. */
     soundLevel(type: string, dB?: number): number;

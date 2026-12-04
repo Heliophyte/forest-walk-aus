@@ -152,24 +152,20 @@ import {
 import { bakeSounds, SURFACES } from './sounds.js';
 import { makeDeer } from './deer.js';
 import { ASH } from './biome.js';
-import {
-  LAYERS,
-  STRIPS,
-  STRIP_PX,
-  cutUrl,
-  photoUrl,
-} from './photo.js';
+import { LAYERS, STRIPS, STRIP_PX, cutUrl, photoUrl } from './photo.js';
 import {
   FIRST_JAY_AT,
   JAY_SPACING,
   JAYS,
   JAYS_ON_SIDE_PATHS,
   makeBirds,
+  meshBird,
   meshJayNear,
   meshPerchStick,
   meshRaven,
   RAVEN_REACH,
 } from './birds.js';
+import { makeAusBirds } from './ausbirds.js';
 
 // SOUND: the soundscape of audio.js (false silences it, for work on the picture alone)
 const SOUND = true;
@@ -1611,13 +1607,23 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     meshStick(true),
     meshSlab(),
   );
-  const M_JAY = add(
-      meshJayNear(false),
-      meshJayNear(true),
-      meshRaven(false),
-      meshRaven(true),
-      meshPerchStick(),
-    );
+  // (the birds' meshes, each near and far, then the stick: the ash forest's three, birds.js meshBird, or the
+  // northern two. ausbirds.js KINDS and birds.js SPECIES count their slots along this list)
+  const M_JAY = ASH
+    ? add(
+        ...['kookaburra', 'cockatoo', 'lyrebird'].flatMap((name) => [
+          meshBird(name, false),
+          meshBird(name, true),
+        ]),
+        meshPerchStick(),
+      )
+    : add(
+        meshJayNear(false),
+        meshJayNear(true),
+        meshRaven(false),
+        meshRaven(true),
+        meshPerchStick(),
+      );
   // the boat by the pier and the lid that keeps the lake out of it (world.js): floated every frame
   const M_BOAT = add(Wd.boat.mesh, Wd.boat.lid);
   // who lives where along the loop: a home at a point of the trail, a range, how many, the species (birds.js)
@@ -1673,8 +1679,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       .forEach((path) => found.push(path[path.length >> 1]));
     return found.map((at) => home(at[0], at[1], 22, 1, JAY_SPECIES));
   };
-  // The birds (birds.js): JAYS Steller's jays at their homes along the paths (jayHomes) and the pair of ravens
-  const birds = makeBirds({
+  // The birds (birds.js): JAYS Steller's jays at their homes along the paths (jayHomes) and the pair of ravens.
+  // The ash forest has its own (ausbirds.js), which take what they need of the same and answer the same
+  const birds = (ASH ? makeAusBirds : makeBirds)({
+    trail: TRAIL,
+    roosts: Wd.spots.roost,
     ground,
     avoid: (x, z, pad) => {
       shove(x, z, pad);
@@ -2144,7 +2153,9 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         pictureTex(cutUrl(name, true), w, h),
       ]);
     const e = device.createCommandEncoder();
-    const r = e.beginRenderPass({ colorAttachments: [colorAtt(target, false)] });
+    const r = e.beginRenderPass({
+      colorAttachments: [colorAtt(target, false)],
+    });
     r.setPipeline(p);
     r.setBindGroup(
       0,
@@ -2253,7 +2264,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     ])
       for (let l = 0; l < LAYERS.length; l++) {
         const got = await fetch(photoUrl(LAYERS[l], relief));
-        if (!got.ok || /^text\/html/.test(got.headers.get('content-type') || ''))
+        if (
+          !got.ok ||
+          /^text\/html/.test(got.headers.get('content-type') || '')
+        )
           throw new Error(`The picture ${LAYERS[l]} did not load`);
         const picture = await createImageBitmap(await got.blob(), {
           resizeWidth: tex.width,
@@ -2299,10 +2313,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
           baseMipLevel: mip,
           mipLevelCount: 1,
         });
-      await cutInto(STRIPS[l], 'fsStrip', STRIP_PX, STRIP_PX * 4, level(0), (e) => {
-        for (let mip = 1; mip < tCut.mipLevelCount; mip++)
-          mipPass(e, level(mip), level(mip - 1));
-      });
+      await cutInto(
+        STRIPS[l],
+        'fsStrip',
+        STRIP_PX,
+        STRIP_PX * 4,
+        level(0),
+        (e) => {
+          for (let mip = 1; mip < tCut.mipLevelCount; mip++)
+            mipPass(e, level(mip), level(mip - 1));
+        },
+      );
     }
   {
     const m = mod(W_DETAIL, 'DETAIL'),
@@ -3876,11 +3897,12 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
     // sticks under those that sit on a dead branch, after them in the same buffer
     let nBirds = 0;
     birdTris = 0;
-    for (let slot = 0; slot < 4; slot++) nBirds += birds.counts[slot];
+    const SL = birds.slots; // (so many meshes; then the blots' count, then the sticks')
+    for (let slot = 0; slot < SL; slot++) nBirds += birds.counts[slot];
     if (nBirds && !alone && animals) {
       r.setVertexBuffer(1, ibBird);
       r.setPipeline(pJay);
-      for (let slot = 0, first = 0; slot < 4; first += birds.counts[slot++]) {
+      for (let slot = 0, first = 0; slot < SL; first += birds.counts[slot++]) {
         const mesh = meshes[M_JAY + slot],
           count = birds.counts[slot];
         if (!count) continue;
@@ -3889,17 +3911,17 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
         triBy[7] += (mesh.ib.length / 3) * count;
         birdTris += (mesh.ib.length / 3) * count;
       }
-      if (birds.counts[5]) {
-        const stick = meshes[M_JAY + 4];
+      if (birds.counts[SL + 1]) {
+        const stick = meshes[M_JAY + SL];
         r.drawIndexed(
           stick.ib.length,
-          birds.counts[5],
+          birds.counts[SL + 1],
           stick.i0,
           stick.v0,
           nBirds,
         );
         drawBy[7]++;
-        birdTris += (stick.ib.length / 3) * birds.counts[5];
+        birdTris += (stick.ib.length / 3) * birds.counts[SL + 1];
       }
     }
     // leaves: fewer rows per blade with distance, then thinned-out sets
@@ -3926,10 +3948,10 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       tierTris[i] = triBy[cat] - before;
     }
     // a dark blot under each bird on the ground
-    if (birds.counts[4] && !alone && animals) {
+    if (birds.counts[birds.slots] && !alone && animals) {
       r.setPipeline(pBlot);
       r.setVertexBuffer(0, vbBlot);
-      r.draw(4, birds.counts[4]);
+      r.draw(4, birds.counts[birds.slots]);
       drawBy[7]++;
     }
     // (deer's blots: three under each)
@@ -5043,7 +5065,11 @@ export async function boot({ canvas, input, facts, say, problem, dev }) {
       });
       deerClock = F[TIME];
       // what floats down the streams, by the scene's clock too
-      Q.writeBuffer(bDrift, 0, stepDrift(max(F[TIME] - driftClock, 0), walker.x, walker.z));
+      Q.writeBuffer(
+        bDrift,
+        0,
+        stepDrift(max(F[TIME] - driftClock, 0), walker.x, walker.z),
+      );
       driftClock = F[TIME];
       Q.writeBuffer(ibDeer, 0, deer.data);
       Q.writeBuffer(vbDeerBlot, 0, deer.blots);

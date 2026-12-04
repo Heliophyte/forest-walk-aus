@@ -24,12 +24,21 @@ not a copy of a real one.
 
 <img src="screenshots/ash-wide.webp" width="820" alt="The same forest on a landscape screen">
 
+<img src="screenshots/ash-birds.webp" width="820" alt="A kookaburra, a sulphur-crested cockatoo with its crest up, a lyrebird walking and a lyrebird displaying">
+
+Its birds, held for a still on the path (enlarged from software-drawn frames).
+
 Where it stands: the bark, the forest floor, the leaf sprays, the fern fronds
 and the hanging bark ribbons are pictures now, not painted in code: 20
 generated images chosen from 57 takes (`art/` holds them and says why these;
 `docs/art-brief.md` has how they get in). All of it has been drawn so far only
-in software and not yet judged on a phone or a real GPU. The name, the loading screen, the birds, their calls and the deer
-are still the northern forest's. `docs/australia-research.md` has the research
+in software and not yet judged on a phone or a real GPU. Its birds are its own:
+Laughing Kookaburras that laugh, Sulphur-crested Cockatoos that screech and
+raise their crests, and Superb Lyrebirds that scratch the litter beside the
+path and display on a mound with the tail thrown over the head, singing. All
+three are built, moved and voiced in code; the voices were made from
+descriptions and have not been listened to yet. The name, the loading screen
+and the deer are still the northern forest's. `docs/australia-research.md` has the research
 behind it, the decisions made and what is open. Everything below this section
 describes the original.
 

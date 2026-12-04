@@ -51,6 +51,13 @@ const stands = opt('stand', '')
   .split(';')
   .filter(Boolean)
   .map((s) => s.split(',').map(Number));
+// --birds "kookaburra:perch:0.5:3,...": a still of the first bird of each species named, held in a pose (scene.d.ts
+// debug.bird) so many metres up the path from where view 0 stands, the eye on the path looking at it:
+// bird-<species>-<pose>.png. A fifth number turns the bird (radians from facing the eye; side on if none)
+const birdShots = opt('birds', '')
+  .split(',')
+  .filter(Boolean)
+  .map((s) => s.split(':'));
 const url = opt('url', 'http://127.0.0.1:5173/');
 const LOAD_MS = 900000; // a software-drawn load: about two and a half minutes on four cores, Ultra several times that
 const SETTLE_TRIES = 8; // stills taken until two in a row are the same
@@ -307,6 +314,52 @@ function fingerprintHook() {
     const shot = await settled();
     fs.writeFileSync(path.join(out, `stand${n}.png`), shot);
     console.log(secs(), `stand${n}`);
+  }
+  for (const [name, pose, s = '0.5', dist = '3', turn = '1.3'] of birdShots) {
+    const found = await page.evaluate(
+      ([name, pose, s, dist, turn]) => {
+        const d = window.forest.debug;
+        d.birdsOn(true);
+        d.view(0);
+        const [x, , z] = d.at();
+        const p = d.paths()[0];
+        let k = 0;
+        for (let j = 1; j < p.length; j++)
+          if (
+            Math.hypot(p[j][0] - x, p[j][1] - z) <
+            Math.hypot(p[k][0] - x, p[k][1] - z)
+          )
+            k = j;
+        const a = p[(k + 6) % p.length],
+          b = p[(k + 6 + Math.round(dist)) % p.length],
+          i = d.birds().findIndex((bird) => bird.species === name);
+        if (i < 0) return false;
+        d.bird(
+          i,
+          pose,
+          s,
+          b[0],
+          b[1],
+          Math.atan2(a[1] - b[1], a[0] - b[0]) + turn,
+        );
+        d.stand(a[0], a[1], b[0], b[1]);
+        const [ex, ey, ez] = d.at(),
+          at = d.birds()[i].at;
+        d.look(ex, ey, ez, at[0], at[1] + 0.15, at[2]);
+        return true;
+      },
+      [name, pose, Number(s), Number(dist), Number(turn)],
+    );
+    if (!found) continue;
+    fs.writeFileSync(
+      path.join(out, `bird-${name}-${pose}.png`),
+      await settled(),
+    );
+    console.log(secs(), `bird-${name}-${pose}`);
+    await page.evaluate((name) => {
+      const d = window.forest.debug;
+      d.bird(d.birds().findIndex((bird) => bird.species === name));
+    }, name);
   }
   for (const named of nears) {
     const [kind, nth = '0'] = named.split(':'),

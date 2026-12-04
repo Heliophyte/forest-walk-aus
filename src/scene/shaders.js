@@ -958,8 +958,10 @@ ${
       // them; and its cut bank where that stands steep: dark bare earth (the leaf litter lies right to its top)
       // (seen through the water the bed's pattern is shifted by the slope of the surface over it: .25 of the depth
       // times the slope, for water's bending of light)
-      let rs = textureSampleLevel(tW, sR, i.wp.xz * .4 + g.cam.w * vec2f(.11, .07), 0.).ba + textureSampleLevel(tW, sR, i.wp.zx * .85 - g.cam.w * vec2f(.19, .05), 0.).ba * .7;
-      let bx = i.wp.xz + rs * (1.1 * max(-over, 0.) * under);
+      // (bent a little, and by a smooth slope: more of it, or a sharp one, folds the bed into thin dark lines that
+      // drift straight through the rocks, which the water over them does not)
+      let rs = textureSampleLevel(tW, sR, i.wp.xz * .4 + g.cam.w * vec2f(.05, .03), 2.).ba + textureSampleLevel(tW, sR, i.wp.zx * .85 - g.cam.w * vec2f(.08, .02), 2.).ba * .7;
+      let bx = i.wp.xz + rs * (.4 * max(-over, 0.) * under);
       let sa = stoneAt(bx * 3.3); let sb = stoneAt(vec2f(bx.x * .8 - bx.y * .6, bx.x * .6 + bx.y * .8) * 8.3 + 3.7);
       let sn = select(sb, sa, sa.x > .5); let stony = max(sa.x, sb.x);
       var bedC = mix(mix(vec3f(.30, .29, .27), vec3f(.48, .39, .26), ss(.3, .7, sn.y)), vec3f(.16, .19, .15), ss(.82, .9, sn.y)) * (.5 + .7 * sn.z) * (.7 + .5 * C.h);
@@ -1107,6 +1109,9 @@ ${
   // (rock and planks are wet at once; soil and bark soak)
   let soak = max(mix(soaked, wet, f32(mat == 1 || mat == 3)), max(under, damp) * .9) * f32(mat <= 3);
   alb *= 1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3);
+  // (a rock's part under the water wears a dark brown slime, as the bed's stones do: bare, it showed through as a
+  // pale many-sided patch round the rock)
+  alb = mix(alb, vec3f(.05, .044, .032) * (.7 + .6 * A.h), under * .78 * f32(mat == 1));
   // (the trodden path and timber take the most sheen)
   // (wet earth only a little glossier: its sheen is the soft sky light below, not a highlight on every lump)
   gloss = mix(mix(gloss, max(gloss, mix(.28, .6, f32(mat == 3))), soak), .95, film);
@@ -1261,7 +1266,7 @@ fn low(o: VO) -> VL {
     moss = select(max(ss(3., .2, lp.y) * shady * f32(kind < 8), ss(.45, .9, n0.y)), max(ss(.1, .65, n0.y), shady * ss(-.4, .2, n0.y) * .4), kind == 8) * f32(kind != 3);
   }
   if (mat == 3) { moss = max(ss(.3, .9, n0.y), ss(.2, -.6, sunSide) * (1. - abs(n0.y)) * .7); }
-  l.k = vec4f((1. - .45 * foot) * (1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3)), moss, foot, byWater);
+  l.k = vec4f((1. - .45 * foot) * (1. - mix(.5, .36, f32(mat == 1)) * soak - .2 * damp * (1. - under) * f32(mat <= 3)) * (1. - .6 * under * f32(mat == 1)), moss, foot, byWater);
   return l;
 }
 @fragment fn fsO(l: VL, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
@@ -1998,10 +2003,10 @@ fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.);
 `;
 
 // ---------------------------------------------------------------- the birds of birds.js (vsJay)
-export const W_ANIM =
-  S_B +
+export const W_BIRD =
   /*wgsl*/ `
-// The crow family's birds, the jay and the raven (birds.js meshCorvid). An instance (birds.js write): a = where its
+// The birds: the northern forest's jay and raven, the ash forest's kookaburra, cockatoo and lyrebird (birds.js
+// meshCorvid builds them all, of the same parts). An instance (birds.js write): a = where its
 // feet are and its length, q = its turn, c = its species with its own seed in the fraction; the wings' phase; how
 // far they are spread (2 more in the air); the head's turn (-1 to 1, packed into the fraction) with the tail's fan
 // (fifteenths) in the whole part; d = how far the crest is raised, how far the toes are closed, the body's pitch
@@ -2016,29 +2021,40 @@ const RAX = .30; // a raven's: its heavy body carried higher on longer legs (bir
 // upright, the head's turning part (from z, to z) with its pivot (y over the axis, z); the wingbeat (the arm's swing,
 // the hand's, how far the hand lags, the arm's mean lift), a walk's stride (0: it hops, not walks), and how the shut
 // wing covers the flank (its top edge raised, its depth, the share of that its primaries lose over the tail, its top
-// edge drawn in over the back), and how far the spread hand reaches out against its build (a raven spans 2.2 lengths)
-struct Form { ax: f32, sh: vec2f, wl: f32, wr: f32, fe: f32, fold: f32, flank: vec4f, tr: f32, fan: vec2f, foot: f32, shank: f32, head: vec4f, beat: vec4f, stride: f32, cover: vec4f, span: f32 };
-fn formOf(raven: bool) -> Form {
-  if (raven) { return Form(RAX, vec2f(.07, .19), 1.18, .48, .66, .8, vec4f(.134, .035, .2, .4), -.12, vec2f(.02, .14), .065, .14, vec4f(.215, .28, .09, .24), vec4f(.9, 1.1, .5, .05), .2, vec4f(.045, 1.25, .35, .4), .82); }
-  return Form(JAX, vec2f(.07, .21), .62, .26, .36, 1., vec4f(.128, .03, .2, .42), -.14, vec2f(.012, .1), .055, .1, vec4f(.235, .3, .095, .26), vec4f(.7, 1., .9, .12), 0., vec4f(0., .85, .85, 0.), 1.);
+// edge drawn in over the back), and how far the spread hand reaches out against its build (a raven spans 2.2 lengths);
+// its crest (the point it turns about: y over the axis, z; how far back it lies when lowered; how much it shrinks),
+// and its tail: over 0 a lyrebird's plumes (the crest's number raises them over its back), and the root's height
+struct Form { ax: f32, sh: vec2f, wl: f32, wr: f32, fe: f32, fold: f32, flank: vec4f, tr: f32, fan: vec2f, foot: f32, shank: f32, head: vec4f, beat: vec4f, stride: f32, cover: vec4f, span: f32, crest: vec4f, lyre: vec2f };
+// (birds.js SPECIES and ausbirds.js KINDS: 0 the jay, 1 the raven, 2 the kookaburra, 3 the cockatoo, 4 the lyrebird)
+fn axOf(k: i32) -> f32 { return select(select(select(select(JAX, RAX, k == 1), .155, k == 2), .15, k == 3), .32, k == 4); }
+fn formOf(k: i32) -> Form {
+  if (k == 1) { return Form(RAX, vec2f(.07, .19), 1.18, .48, .66, .8, vec4f(.134, .035, .2, .4), -.12, vec2f(.02, .14), .065, .14, vec4f(.215, .28, .09, .24), vec4f(.9, 1.1, .5, .05), .2, vec4f(.045, 1.25, .35, .4), .82, vec4f(0.), vec2f(0., .03)); }
+  if (k == 2) { return Form(.155, vec2f(.075, .17), .66, .275, .40, 1., vec4f(.134, .035, .2, .42), -.15, vec2f(.012, .1), .054, .06, vec4f(.15, .22, .1, .2), vec4f(.65, .9, .7, .1), 0., vec4f(.005, .92, .8, .1), 1., vec4f(0.), vec2f(0., .03)); }
+  if (k == 3) { return Form(.15, vec2f(.08, .2), .95, .40, .572, .85, vec4f(.136, .035, .2, .4), -.135, vec2f(.02, .13), .06, .065, vec4f(.2, .27, .11, .25), vec4f(.45, .6, .4, .12), .14, vec4f(.03, 1.1, .5, .3), .9, vec4f(.2, .375, 1.5, .8), vec2f(0., .03)); }
+  if (k == 4) { return Form(.32, vec2f(.07, .18), .65, .26, .37, 1., vec4f(.128, .045, .2, .5), -.33, vec2f(.01, .16), .065, .17, vec4f(.3, .37, .19, .37), vec4f(.8, 1., .6, .1), .24, vec4f(.02, 1., .6, .25), 1., vec4f(0.), vec2f(1., .062)); }
+  return Form(JAX, vec2f(.07, .21), .62, .26, .36, 1., vec4f(.128, .03, .2, .42), -.14, vec2f(.012, .1), .055, .1, vec4f(.235, .3, .095, .26), vec4f(.7, 1., .9, .12), 0., vec4f(0., .85, .85, 0.), 1., vec4f(.178, .34, .75, .6), vec2f(0., .03));
 }
 struct JI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) a: vec4f, @location(3) q: vec4f, @location(4) c: vec4f, @location(5) d: vec4f };
 struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n: vec3f, @location(2) op: vec3f, @location(3) @interpolate(flat) part: f32, @location(4) lt: f32, @location(5) fe: vec2f, @location(6) @interpolate(flat) open: f32, @location(7) @interpolate(flat) kind: f32 };
 @vertex fn vsJay(i: JI) -> JV {
   var o: JV; var l = i.p; var n = i.n.xyz; let code = round(i.n.w * 127.);
-  let raven = i.c.x >= 1.; let F = formOf(raven); // (birds.js SPECIES: the jay 0, the raven 1, each with its seed; a stick 0)
+  let kind = i32(floor(i.c.x)); let F = formOf(kind); // (the species, with the bird's own seed in the fraction; a stick 0)
   let air = step(1.5, i.c.z); let spread = i.c.z - 2. * air; let ph = i.c.y;
   let fan = floor(i.c.w) / 15.; let turn = (fract(i.c.w) - .5) / .45; let pitch = i.d.z;
   // (d holds two to a number: birds.js write)
   let crest = floor(i.d.x) / 31.; let ruffle = (fract(i.d.x) - .05) / .9; let toes = floor(i.d.y) / 15.; let fwd = (fract(i.d.y) - .05) / .9;
   let hpitch = floor(i.d.w) / 40. - 2.; let cock = (fract(i.d.w) - .5) / .9;
-  var fe = vec2f(0.); var part = 0.; // 0 body and bill, 1 wing, 2 tail, 3 crest, 4 leg and toes, 5 eye, 6 a perch's stick, 7 a hackle
+  // 0 body and bill, 1 wing, 2 tail, 3 crest, 4 leg and toes, 5 eye, 6 a perch's stick, 7 a hackle; a lyrebird's
+  // tail: 8 a lyrate, 9 a filmy plume, 10 a wire
+  var fe = vec2f(0.); var part = 0.;
   if (abs(code + 24.) < .5) { part = 6.; } // (only -24: a left wing's codes run on below it)
   else if (code < -19. && code > -21.) {
     // the crest stands swept back, or lies along the back of the head as a small point (it is built standing)
     part = 3.; fe = i.n.xy / max(i.n.z, .01);
-    let th = (1. - crest) * .75; let k = mix(.6, 1., crest); let dy = (l.y - (JAX + .178)) * k; let dz = (l.z - .34) * k;
-    l = vec3f(l.x * k, JAX + .178 + dy * cos(th) + dz * sin(th), .34 + dz * cos(th) - dy * sin(th));
+    // (a cockatoo's long one fans up and a little forward, or lies back along its nape with only the tips showing)
+    let th = (1. - crest) * F.crest.z; let k = mix(F.crest.w, 1., crest); let cy = F.ax + F.crest.x;
+    let dy = (l.y - cy) * k; let dz = (l.z - F.crest.y) * k;
+    l = vec3f(l.x * k, cy + dy * cos(th) + dz * sin(th), F.crest.y + dz * cos(th) - dy * sin(th));
     n = normalize(vec3f(sign(l.x) * .5, .7, -.5));
   } else if (abs(code) > 25.) {
     // The wing. A feather's root lies cx out along the bones: the arm to the wrist, then the short hand. Spread,
@@ -2067,9 +2083,32 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   } else if (abs(code) > 2. && abs(code) < 12.) {
     // a tail feather turns about the tail's root, the further out the more: hardly at all shut, wide when fanned
     part = 2.; fe = i.n.xy / max(i.n.z, .01);
+    if (F.lyre.x > .5) {
+      // A lyrebird's plumes (built lying straight back): the two wires, six filmy plumes a side, the two lyrates
+      // outermost. Carried, they trail shut behind it in one long train that droops to its tips. In display the
+      // whole of it is thrown up and forward over the back (the crest's number) and fanned wide, each plume
+      // arching on over the head, its pale underside uppermost: a veil with the lyrates out at its sides.
+      // A plume is an arc: s along it, turning K a length
+      let idx = abs(code); let sd = sign(code); let raise = crest;
+      part = select(select(9., 10., idx < 3.5), 8., idx > 10.);
+      var phi = sd * (idx - 3.5) / 6. * (.05 + 1.15 * fan);
+      if (idx < 3.5) { phi = sd * (.01 + .12 * fan); }
+      if (idx > 10.) { phi = sd * (.09 + 1.36 * fan); }
+      let s = max(F.tr - l.z, 0.); let ry = F.ax + F.lyre.y;
+      var K = mix(-.3, .8, raise) * select(1., .6, idx > 10.); if (abs(K) < .001) { K = .001; }
+      let back = sin(K * s) / K; let rise = (1. - cos(K * s)) / K;
+      var x = l.x; let y = l.y - ry + rise; let z = -back;
+      // (a lyrate bows outward along its middle and curls out at its tip)
+      if (idx > 10.) { x += sd * (.08 * sin(fe.y * 3.1416) * fan + .05 * ss(.82, 1., fe.y)); }
+      let x2 = x * cos(phi) - z * sin(phi); let z2 = x * sin(phi) + z * cos(phi);
+      let A = raise * 2.3;
+      l = vec3f(x2, ry + y * cos(A) - z2 * sin(A), F.tr + y * sin(A) + z2 * cos(A));
+      n = vec3f(0., cos(A + K * s), sin(A + K * s));
+    } else {
     let phi = sign(code) * (abs(code) - 3.) * .5 * (F.fan.x + F.fan.y * fan); let rz = l.z - F.tr;
     l = vec3f(l.x * cos(phi) - rz * sin(phi), l.y, F.tr + l.x * sin(phi) + rz * cos(phi));
     n = vec3f(0., 1., 0.);
+    }
   } else if (code < -21. && code > -23.) {
     // a raven's throat hackle: it hangs as built, lit as the throat it lies over; ruffled, its tip stands out
     part = 7.; fe = i.n.xy / max(i.n.z, .01);
@@ -2082,7 +2121,15 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
       if (code < -15.) {
         // the toes close down round what the foot stands on
         let off = l.xz - fc.xz; let r = length(off);
+        if (kind >= 2) {
+          // (the ash forest's: each toe bent round the perch, a round of .035 lengths, as far as two thirds of the
+          // way round it and straight on from there)
+          let k = max(toes, .02) / .035; let ang = min(r * k, 2.1); let past = r - ang / k;
+          let hor = sin(ang) / k + past * cos(ang); let drop = (1. - cos(ang)) / k + past * sin(ang);
+          l = vec3f(fc.x + off.x / max(r, 1e-4) * hor, l.y - drop, fc.z + off.y / max(r, 1e-4) * hor);
+        } else {
         l = vec3f(fc.x + off.x * (1. - .3 * toes), l.y - toes * r * r * 16., fc.z + off.y * (1. - .3 * toes));
+        }
       }
       // the foot and the shank stay as they stand while the body pitches up over them
       let un = pitch * (1. - ss(.03, F.shank, l.y)); let ry = l.y - fc.y; let rz = l.z - fc.z;
@@ -2114,23 +2161,169 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   n = vec3f(n.x * cos(hk) + n.z * sin(hk), n.y, n.z * cos(hk) - n.x * sin(hk));
   let w = i.a.xyz + qrot(i.q, l * i.a.w);
   o.cp = g.vp * vec4f(w, 1.); o.wp = w; o.n = qrot(i.q, n); o.op = i.p; o.part = part; o.fe = fe; o.open = spread;
-  o.kind = select(0., 1., raven);
+  o.kind = f32(kind);
   o.lt = shadowV(w + vec3f(0., .04, 0.));
   return o;
 }
+// ---- the ash forest's birds: what each wears. p: the place on the bird as built (birds.js: one length from bill
+// to tail tip, the axis ax over the feet), h: its height over the axis; u, v: across a feather and along it
+struct Coat { alb: vec3f, gloss: f32, occ: f32, cut: f32 };
+// The body's small feathers, laid like tiles in rows round it, each row half a feather round from the last: 1 on
+// a feather's face, toward 0 in the shade its rounded tip casts on the one behind it
+fn tiles(p: vec3f, ax: f32, size: f32) -> f32 {
+  let row = floor(p.z / size); let a = atan2(p.x, p.y - ax - .03) / 6.2832;
+  let q = vec2f(fract(a * round(.75 / size) + .5 * fract(row * .5) * 2.), fract(p.z / size));
+  let dx = q.x * 2. - 1.; let tip = (1. - sqrt(max(1. - dx * dx, 0.))) * .8;
+  return select(1., ss(0., .3, tip - q.y), q.y < tip);
+}
+// A flight feather's own shading: the edge its neighbour covers darker, a dark line down its shaft
+fn webK(u: f32, v: f32, deep: f32) -> f32 { return mix(1. - deep, 1., ss(-1., -.35, u)) * (1. - deep * .9 * ss(.07, 0., abs(u)) * step(0., v)); }
+// A Laughing Kookaburra: off-white head and underparts; a brown cap streaked darker; a broad dark brown stripe
+// from the bill back through the eye and over the ear; a dark brown back and wings, the wing's coverts tipped
+// sky blue on the shoulder; a rufous tail barred black and tipped white; the bill's upper half black, its lower
+// half the colour of bone
+fn kookaC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32) -> Coat {
+  let cream = vec3f(.74, .70, .60); let brown = vec3f(.17, .115, .075); let dusk = vec3f(.06, .045, .035);
+  var c = Coat(cream, .06, 1., 0.); let ax = abs(p.x);
+  if (part == 0) {
+    let back = ss(.19, .13, p.z) * ss(.012, .05, h);
+    var alb = mix(cream * (.9 + .1 * fluff.a), brown * (.8 + .4 * fluff.a), back);
+    // (the rump a dull blue, more on some than others; the breast and flanks faintly barred with wavy grey-brown)
+    alb = mix(alb, vec3f(.2, .36, .5), back * ss(-.04, -.1, p.z) * .4);
+    alb *= 1. - .13 * (1. - back) * ss(.2, .12, p.z) * ss(.55, .9, sin(p.z * 310. + fluff.r * 7.) * .5 + .5);
+    let cap = ss(.176, .192, h) * ss(.075, .04, ax) * ss(.21, .24, p.z) * ss(.338, .31, p.z);
+    alb = mix(alb, brown * 1.15, cap * (.5 + .5 * ss(.3, .6, fluff.b)));
+    let wide = mix(.04, .017, ss(.2, .33, p.z));
+    let stripe = ss(wide, wide * .62, abs(h - .139)) * ss(.344, .334, p.z) * ss(.178, .198, p.z) * ss(.03, .045, ax);
+    alb = mix(alb, vec3f(.075, .05, .035), stripe * .95) * mix(1., .8 + .2 * tile, 1. - stripe * .5);
+    // the bill: its halves meet on a line that falls a little toward the tip
+    let bill = ss(.3455, .3468, p.z); let hm = mix(.108, .09, sat((p.z - .34) / .165));
+    alb = mix(alb, mix(vec3f(.60, .52, .38), vec3f(.035, .03, .028), ss(-.01, -.003, h - hm)), bill);
+    c.alb = alb; c.gloss = mix(.06, .4, bill); c.occ = mix(.6, 1., ss(-.15, -.02, h));
+  } else if (part == 1) {
+    let out = ax - .075;
+    if (v < -.05) {
+      // The coverts in rows, brown, over the shoulder each feather's tip a spot of pale blue, here and there none.
+      // (the shut wing's arm is drawn up to a quarter of its length: the rows are counted wider there, so a spot
+      // stays a spot)
+      let t = (v + .3) * 22.; let cell = vec2f(out * 40. * mix(.3, 1., open) + .5 * fract(floor(t) * .5) * 2., t); let f = fract(cell);
+      let some = step(.3, fract(sin(dot(floor(cell), vec2f(12.9898, 78.233))) * 43758.5453));
+      let tipK = ss(.3, .12, length((f - vec2f(.5, .68)) * vec2f(1., 1.25))) * some * ss(.01, .06, out) * ss(.42, .24, out);
+      c.alb = mix(brown * (.8 + .4 * fluff.a) * (.72 + .28 * ss(0., .35, f.y)), vec3f(.42, .62, .78), tipK * .85);
+    } else {
+      // a flight feather dark brown, its outer edge paler; the primaries white at their roots (a pale window in
+      // the spread wing)
+      c.alb = mix(dusk * 1.3, brown * 1.1, ss(.35, .95, abs(u)) * .6) * webK(u, v, .45) * mix(1., .7, ss(.8, 1., v));
+      c.alb = mix(c.alb, vec3f(.78, .76, .70), step(.28, out) * ss(.4, .2, v) * .9);
+    }
+    if (!ff && open > .5) { c.alb = mix(c.alb, vec3f(.5, .46, .4), .7); }
+    c.gloss = .15;
+  } else if (part == 2) {
+    let bar = ss(.24, .42, abs(fract(v * 6. + .15) - .5) * 2.);
+    var alb = mix(vec3f(.04, .032, .028), vec3f(.37, .17, .065), bar);
+    alb = mix(alb, vec3f(.82, .79, .72), ss(.9, .945, v)) * webK(u, v, .3);
+    c.alb = mix(alb, alb * .6 + vec3f(.1, .09, .08), f32(!ff));
+    c.gloss = .12;
+  } else if (part == 4) { c.alb = vec3f(.27, .25, .2); c.gloss = .2; }
+  else if (part == 5) { c.alb = vec3f(.012, .008, .006); c.gloss = 1.; }
+  return c;
+}
+// A Sulphur-crested Cockatoo: white all over, its form read in soft shade; the crest sulphur yellow from white
+// roots; a wash of pale yellow on the ear and under the wings and tail; a dark grey bill and feet; a ring of
+// bare bluish-white skin round a dark eye
+fn cockyC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32) -> Coat {
+  let white = vec3f(.80, .80, .77); let lemon = vec3f(.88, .81, .42);
+  var c = Coat(white, .1, 1., 0.); let ax = abs(p.x);
+  if (part == 0) {
+    var alb = white * (.94 + .06 * fluff.a) * (.86 + .14 * tile);
+    let ear = ss(.05, .015, length(vec2f(p.z - .3, h - .122))) * ss(.04, .06, ax);
+    alb = mix(alb, lemon, ear * .4 + ss(-.07, -.12, p.z) * ss(.02, -.03, h) * .45);
+    let ring = ss(.026, .019, length(vec2f(p.z - .345, h - .15))) * ss(.055, .07, ax);
+    alb = mix(alb, vec3f(.70, .76, .80), ring);
+    let bill = ss(.4005, .4018, p.z); alb = mix(alb, vec3f(.045, .045, .05), bill);
+    c.alb = alb; c.gloss = mix(.08, .45, bill); c.occ = mix(.7, 1., ss(-.16, -.02, h));
+  } else if (part == 1 || part == 2) {
+    var alb = white * mix(1., .88, ss(.85, 1., v));
+    if (v < -.05) { let t = fract((v + .3) * 15.); alb *= .84 + .16 * ss(0., .35, t); }
+    else { alb *= webK(u, v, .16); }
+    // (from under, the flight feathers' inner halves and the tail are washed with yellow)
+    if (!ff && (part == 2 || open > .5)) { alb = mix(alb, lemon, select(.25, .4, part == 2) * step(0., v)); }
+    c.alb = alb; c.gloss = .12;
+  } else if (part == 3) {
+    c.alb = mix(white, vec3f(.90, .74, .10), ss(.06, .3, v)) * (.78 + .22 * ss(1., .3, abs(u)));
+  } else if (part == 4) { c.alb = vec3f(.1, .1, .105); c.gloss = .25; }
+  else if (part == 5) { c.alb = vec3f(.01, .008, .008); c.gloss = 1.; }
+  return c;
+}
+// A male Superb Lyrebird: dark umber above, grey-brown below, the throat and the wings tinged rufous; black bill
+// and legs. Its tail from above is dark; from below (the side it shows in display) silver white: each lyrate
+// notched with chestnut along its broad inner half, dark along its outer edge, a black club at its tip; a filmy
+// plume a bare shaft with fine barbs standing well apart (cut out here: the forest shows between them)
+fn lyreC(part: i32, p: vec3f, h: f32, u: f32, v: f32, ff: bool, open: f32, fluff: vec4f, tile: f32, fwv: f32, px: vec2f) -> Coat {
+  let umber = vec3f(.12, .092, .07); let grey = vec3f(.26, .24, .215); let rufous = vec3f(.33, .17, .075);
+  let silver = vec3f(.70, .70, .68);
+  var c = Coat(umber, .08, 1., 0.);
+  if (part == 0) {
+    let mid = mix(.04, .2, ss(.2, .38, p.z)); let under = ss(.02, -.05, h - mid);
+    var alb = mix(umber, grey, under) * (.85 + .3 * fluff.a) * (.8 + .2 * tile);
+    alb = mix(alb, rufous, under * ss(.25, .32, p.z) * ss(.45, .42, p.z) * .65);
+    let bill = ss(.4505, .4518, p.z); alb = mix(alb, vec3f(.03), bill);
+    c.alb = alb; c.gloss = mix(.08, .35, bill); c.occ = mix(.6, 1., ss(-.16, -.02, h));
+  } else if (part == 1) {
+    c.alb = mix(umber, rufous, .32) * select(webK(u, v, .4) * mix(1., .7, ss(.8, 1., v)), .8 + .4 * fluff.a, v < -.05) * .7;
+    if (!ff && open > .5) { c.alb = mix(c.alb, grey, .6); }
+  } else if (part == 8) {
+    let outw = u * sign(p.x); let notch = 1. - ss(.3, .5, abs(fract(v * 11.) - .5) * 2.);
+    let inner = ss(.3, -.1, outw);
+    var alb = mix(mix(silver, vec3f(.42, .2, .08), notch * inner * .9), umber * .9 + rufous * notch * inner * .35, f32(ff));
+    alb = mix(alb, vec3f(.035, .03, .028), max(ss(.55, .9, outw) * .85, ss(.885, .93, v)));
+    c.alb = alb * (1. - .3 * ss(.1, 0., abs(u))); c.gloss = .2;
+  } else if (part == 9) {
+    // the shaft, and barbs slanting out from it toward the tip, a hand apart; too far off to tell them, a share
+    // of its pixels (the same share as the barbs cover)
+    let shaft = step(abs(u), .07);
+    let barb = step(abs(fract(v * 46. - abs(u) * 2.6) - .5), .19) * ss(.02, .12, v);
+    let dots = step(fract(sin(dot(floor(px), vec2f(12.9898, 78.233))) * 43758.5453), .4);
+    let keep = max(shaft, mix(barb, dots, ss(.008, .02, fwv)));
+    c.cut = 1. - keep;
+    c.alb = mix(silver, umber * .95, f32(ff)) * mix(1., .6, shaft * f32(!ff)); c.gloss = .15;
+  } else if (part == 10) { c.alb = mix(silver * .8, umber * .7, f32(ff)); }
+  else if (part == 4) { c.alb = vec3f(.05, .046, .042); c.gloss = .25; }
+  else if (part == 5) { c.alb = vec3f(.01, .008, .007); c.gloss = 1.; }
+  return c;
+}
 @fragment fn fsJay(i: JV, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  let part = i32(i.part + .5); let p = i.op; let h = p.y - JAX; let u = i.fe.x; let v = i.fe.y;
-  let feathery = part == 1 || part == 2 || part == 3 || part == 7;
+  let kind = i32(i.kind + .5);
+  let part = i32(i.part + .5); let p = i.op; let h = p.y - axOf(kind); let u = i.fe.x; let v = i.fe.y;
+  // (how fine the body's feathers are drawn here: not at all once one of them is under two pixels; and how much
+  // of a filmy plume's length a pixel spans)
+  let fineK = ss(.011, .004, fwidth(p.z) + fwidth(p.y)); let fwv = fwidth(v);
+  let feathery = part == 1 || part == 2 || part == 3 || part >= 7;
   var n = normalize(i.n); if (!feathery) { n = n * select(-1., 1., ff); }
   let V = normalize(g.cam.xyz - i.wp); let L = g.sun.xyz;
-  if (i.kind > .5) { return ravenC(i.op, i.fe, i.wp, i.lt, ff, part, n, V, i.open); }
+  if (kind == 1) { return ravenC(i.op, i.fe, i.wp, i.lt, ff, part, n, V, i.open); }
   // A Steller's jay: the whole front of it sooty charcoal with a brown cast (head, crest, neck, breast, shoulders,
   // upper back), melting into a dusky grey-blue on the belly and the rump; only the wings and the tail a deeper
   // blue, barred finely with black; short pale streaks on the forehead, a faint pale arc over the eye
   let coal = vec3f(.19, .168, .152); let dusk = vec3f(.13, .21, .42); let wingB = vec3f(.06, .15, .48);
   let fluff = textureSampleLevel(tD, sR, p.zy * 2.3 + p.x * 1.7, 0.);
   var alb = vec3f(.02, .018, .017); var gloss = .08; var occ = 1.;
-  if (part == 0) {
+  var thru = 0.; // (a spread feather seen from under lets some of the light on its upper side through)
+  if (kind >= 2 && part != 6) {
+    // (the ash forest's: each its own coat)
+    let tile = mix(1., tiles(p, axOf(kind), .021), fineK);
+    var coat = Coat(alb, gloss, occ, 0.);
+    // (top: a feather seen from its upper side. A left wing is the right one mirrored, so its faces are turned;
+    // and the strip of coverts is wound the other way from the feathers behind it)
+    let top = select(ff, (ff == (p.x >= 0.)) != (v < -.05), part == 1);
+    if (kind == 2) { coat = kookaC(part, p, h, u, v, top, i.open, fluff, tile); }
+    else if (kind == 3) { coat = cockyC(part, p, h, u, v, top, i.open, fluff, tile); }
+    else { coat = lyreC(part, p, h, u, v, top, i.open, fluff, tile, fwv, i.cp.xy); }
+    if (coat.cut > .5) { discard; }
+    alb = coat.alb; gloss = coat.gloss; occ = coat.occ;
+    // (a spread feather seen from under is lit from under)
+    if (!top && (part == 2 || part >= 8 || (part == 1 && i.open > .5))) { n = -n; thru = 1.; }
+  } else if (part == 0) {
     // (the charcoal ends at the shoulders and the middle of the breast; the rump is the clearest blue)
     let dark = ss(.1, .26, p.z + h * .2);
     alb = mix(mix(dusk, vec3f(.09, .2, .55), ss(0., -.12, p.z)) * (1. + .25 * ss(0., -.1, h)), coal, dark) * (.7 + .6 * fluff.a);
@@ -2158,6 +2351,7 @@ struct JV { @builtin(position) cp: vec4f, @location(0) wp: vec3f, @location(1) n
   // the sun, the sky's glint in the eye, and a thin rim of sky light along its upper outline
   let E = sunE() * i.lt; let sky = vol(i.wp).g; let up = vec3f(0., 1., 0.);
   var c = alb * (E * sat(dot(n, L)) + amb(n, sky) * occ * 1.5);
+  c += alb * thru * (E * sat(dot(-n, L)) * .4 + amb(-n, sky) * .7);
   c += E * pow(sat(dot(n, normalize(L + V))), mix(20., 90., f32(part == 5))) * gloss * .5;
   c += amb(up, sky) * f32(part == 5) * pow(sat(dot(n, normalize(up + V))), 40.) * 1.2;
   c += amb(up, sky) * alb * pow(1. - sat(dot(n, V)), 3.) * .45 * sat(n.y + .3);
@@ -2216,6 +2410,7 @@ fn ravenC(p: vec3f, fe: vec2f, wp: vec3f, lt: f32, ff: bool, part: i32, n0: vec3
   return fin(fog(c, wp));
 }
 `;
+export const W_ANIM = S_B + W_BIRD;
 
 // ---------------------------------------------------------------- the lake's surface, and the sky behind everything
 export const W_SURF =
@@ -2397,21 +2592,52 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   // gravity): a hump on the upstream face of a rock, a dip beside it, a slope down into a narrows. hump: that
   // height's slope along and across, from the flow a step on each way
   let fa = flowAt(i.t.z + ${f(1.5 / FLOW_W)}, i.t.w, fv); let fb = flowAt(i.t.z, i.t.w, fv + ${f(1.5 / (FC - 1))});
-  let hump = clamp(vec2f((dot(fa.xy, fa.xy) - speed * speed) / ${f(1.5 * FA)}, (dot(fb.xy, fb.xy) - speed * speed) / (hw * ${f(3 / (FC - 1))})) * -.051, vec2f(-.45), vec2f(.45));
+  let hraw = vec2f((dot(fa.xy, fa.xy) - speed * speed) / ${f(1.5 * FA)}, (dot(fb.xy, fb.xy) - speed * speed) / (hw * ${f(3 / (FC - 1))})) * -.051;
+  // (eased toward its most, never cut off at it: a cut left a flat tilted patch beside a rock, mirroring the sky
+  // as one pale many-sided shape)
+  let hump = hraw / (1. + abs(hraw) / .28);
   // how fast it runs down a fall: 0 on a pool, 1 down a fall and just below it (water.js carries it on downstream),
   // uneven across the stream so a fall has a ragged lip
   let lipN = textureSample(tD, sR, uv * vec2f(.9, 2.6));
   let fast = ss(.03, .3, steep * (.1 + 1.9 * lipN.a));
-  // Everything that rides on the water rides at the water's own speed and on its own way: a picture of it is
-  // read twice, each carried along by the flow for a second and a half and then set back, the two a half turn
-  // apart and each faded out as it is set back (ua, ub: where to read; wA, wB: how much of each)
+  // Everything that rides on the water rides at the water's own speed and on its own way. Its way: the pictures
+  // are laid not across the channel but across the lines of the flow (psi, the same all along one line: as
+  // metres, it is the place across the stream where the flow is open, and bends with the lines where they part
+  // round a rock and close behind it), so a ripple's crest lies along the flow there and its length goes round
+  // the rock with the water. Its speed: a picture is read twice, each carried down its line for a second and a
+  // half and then set back, the two a half turn apart and each faded out as it is set back (ua, ub: where to
+  // read; wA, wB: how much of each)
+  let qv = vec2f(uv.x, (fl.z - .5) * 2. * hw);
   let ph = fract(vec2f(t / 1.6, t / 1.6 + .5));
   let wA = 1. - abs(ph.x * 2. - 1.); let wB = 1. - wA;
-  let ua = uv - vel * ((ph.x - .5) * 1.6); let ub = uv - vel * ((ph.y - .5) * 1.6) + vec2f(3.7, 1.3);
+  let ua = qv - vec2f(speed * (ph.x - .5) * 1.6, 0.); let ub = qv - vec2f(speed * (ph.y - .5) * 1.6, 0.) + vec2f(3.7, 1.3);
+  // (and their slopes tilt the surface along the flow and across it, not along and across the channel)
+  let way = normalize(mix(vec2f(1., 0.), vel / max(speed, .02), ss(.03, .12, speed)));
+  let Tf = normalize(T * way.x + B * way.y); let Bf = vec3f(-Tf.z, 0., Tf.x);
   // ripples: two sizes, longer along the flow than across; small on a pool, strong on a run and where it breaks
   let r1 = textureSample(tW, sR, ua * vec2f(.2, .46)).ba * wA + textureSample(tW, sR, ub * vec2f(.2, .46)).ba * wB;
   let r2 = textureSample(tW, sR, ua * vec2f(.47, 1.) + .37).ba * wA + textureSample(tW, sR, ub * vec2f(.47, 1.) + .37).ba * wB;
   var sl = (r1 + r2 * .7) * mix(.4, 3.2, max(sat(speed / 1.3), fast)) * (1. + 1.2 * fl.w) * ss(70., 10., d);
+  // (and a fine one, a hand long: small enough to be seen bending as the lines part round a rock a foot across.
+  // turn: how far the water goes aside here, 0 where it runs straight down the channel)
+  let turn = abs(vel.y) / max(speed, .05) * ss(.03, .12, speed);
+  let r3 = textureSample(tW, sR, ua * vec2f(1.7, 4.1) + .11).ba * wA + textureSample(tW, sR, ub * vec2f(1.7, 4.1) + .11).ba * wB;
+  // (slF: its slopes, kept out of what the water mirrors: so fine, they broke the mirror into specks)
+  let slF = r3 * mix(.25, 1.3, sat(speed / .9)) * (1. + 1.5 * ss(.05, .4, turn)) * ss(26., 5., d);
+  // Behind a rock the water it parted comes together again in a wake: lines that stand where they are, slanting
+  // in from both sides and fading downstream, strongest where the flow is most disturbed (the white water's
+  // share there tells where). They lie along the flow's own lines, a little aslant
+  // (and where the water is pushed aside by a rock it stands in arcs wrapped round it, closer the nearer the
+  // rock: dev is how far a line of the flow has been pushed off its place across the stream)
+  let wake = fl.w * ss(.02, .2, fl.w) * (1. - fast);
+  let dev = abs(qv.y - uv.y);
+  sl += vec2f(sin((qv.x * 2.1 + dev * 9.) * 3.), cos(qv.y * 14.)) * wake * .9 * ss(40., 8., d);
+  // (not along the banks: the water idles there and its lines lie off their places all the way down)
+  // (nor where the lines do not spread: behind a rock they lie all one way, and an arc there is one flat tilted
+  // patch that mirrors the sky as a pale many-sided shape. spreadK: how fast dev changes over the ground)
+  let spreadK = ss(.06, .3, fwidth(dev) / max(.5 * (fwidth(uv.x) + fwidth(uv.y)), 1e-5));
+  let arcs = ss(.08, .4, turn) * (1. - fast) * ss(30., 6., d) * ss(-.12, -.45, e) * spreadK;
+  sl += vec2f(.35, 1.) * cos(sqrt(dev + .002) * 46. - t * .6) * arcs * .8;
   // raindrops' rings on the pools and the slow runs
   var rg = vec3f(0.);
   if (g.wx.z > .01 && d < 22.) { rg = rings(i.wp.xz * 4.2, t) * (sat(g.wx.z * 2.5) * (1. - sat(fast * 2.5)) * ss(22., 6., d)); sl += rg.xy * 1.2; }
@@ -2420,8 +2646,8 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   // N0: the surface's own tilt (it leans downstream where it falls, and by the flow's humps and dips). N: with the
   // ripples, for how much it mirrors. Nr: with the ripples' tilt doubled, for what it mirrors, so the mirror's
   // outline breaks up along them
-  let N0 = normalize(vec3f(0., 1., 0.) + T * (i.a.w - hump.x * 2.) - B * (hump.y * 2.));
-  let N = normalize(N0 - T * sl.x - B * sl.y); let Nr = normalize(N0 - T * sl.x * 2.5 - B * sl.y * 2.5);
+  let N0 = normalize(vec3f(0., 1., 0.) + T * (i.a.w - hump.x * 3.) - B * (hump.y * 3.));
+  let N = normalize(N0 - Tf * (sl.x + slF.x) - Bf * (sl.y + slF.y)); let Nr = normalize(N0 - Tf * (sl.x * 2.5 + slF.x * .6) - Bf * (sl.y * 2.5 + slF.y * .6));
   let R0 = reflect(V, Nr); let R = normalize(vec3f(R0.x, abs(R0.y) + .03, R0.z));
   // how much it mirrors: by the angle it is seen at, never all of it (running water is no pane of glass), and
   // unevenly, in patches that travel with it
@@ -2449,7 +2675,7 @@ fn flowAt(fu: f32, band: f32, v: f32) -> vec4f {
   let foam = fl.w * ss(.04, -.1, e); // (none on the bank itself)
   let churned = f1.b * .55 + f2.a * .45;
   let fth = mix(.8, .36, foam);
-  let white = ss(fth, fth + .13, mix(streak * .6 + churned * .4, churned, foam)) * ss(.03, .16, foam) * .86;
+  let white = ss(fth, fth + .13, mix(streak * .6 + churned * .4, churned, foam)) * ss(.05, .3, foam * (.5 + churned)) * .86;
   // Down a cascade the water between the white is dark and sliding
   let slopeK = ss(.14, .4, i.a.w);
   let slide = slopeK * (.3 + .25 * f1.b);

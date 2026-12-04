@@ -344,6 +344,20 @@ or to a later phone trick (smoke haze, dust, dawn mist).
   the meadow" moment (kangaroos grazing).
 - **Lyrebird.** A ground bird that scratches leaf litter†; the ravens' walking
   behaviour is a starting point, with a new mesh and tail.
+- **Built in v21** (the birds asked for on 4 December 2026): Laughing
+  Kookaburra, Sulphur-crested Cockatoo and a male Superb Lyrebird, replacing
+  the jays and ravens in the ash forest. Sizes and plumage were checked by
+  web search that day, not against papers: a kookaburra 40 to 45 cm, a
+  cockatoo 45 to 50 cm, a male lyrebird 80 to 100 cm of which the tail is up
+  to 70 cm, in 16 feathers (two lyrates, twelve filmy plumes, two wires); he
+  displays on a mound about 90 cm across, mostly from May to August, which
+  the winter setting suits. Behaviour as built: kookaburras sit low beside
+  the path, watch the ground, and laugh with the bill thrown up, the others
+  in hearing joining in; cockatoos keep to forks high in the gums and fly on
+  ahead of the walker as a flock, with stiff shallow beats and glides, and
+  raise the crest on landing; a lyrebird walks and scratches near the path,
+  runs from a walker who comes close, and now and then goes to its mound,
+  throws its tail over its head and sings.
 - **Cassowary.** A person-height walking biped. New rig. Its presence is the
   Daintree's emblem and it deserves doing properly or not at all.
 
@@ -359,6 +373,14 @@ or to a later phone trick (smoke haze, dust, dawn mist).
   to song, and the crack can sweep up or down [10][11][12]. It is recorded
   from the Atherton Tableland to Sherbrooke [29], so one call serves A, C and
   D.
+- **Built in v21, unheard.** The kookaburra's laugh (low "koo", a rising
+  "ka-ka-ka", the loud arched "HA-HA", a sinking "hoo-hoo"), the cockatoo's
+  screech and the lyrebird's song elements (its own whistles, clicks and a
+  quick falling "pew"; copies of a whipbird, a kookaburra, a black cockatoo
+  and a rosella) are synthesised in `sounds.js` from descriptions, and were
+  checked only as spectrograms: the machine they were made on has no
+  speakers. Recordings (xeno-canto, under their Creative Commons terms, at
+  24 kbps) are the upgrade if they do not convince.
 - **Lyrebird.** Males sing mimicry of 20 to 25 other species from a perch, in
   no fixed order, as loudly as their own song, mostly in winter [16][17][18].
   In code that is the biome's other bird buffers played back to back from one
@@ -486,6 +508,9 @@ Still open:
 - **How far to go on animals:** wombat by rig reuse first, or the hop rig
   that wallabies and kangaroos need. Until then the ash forest still has the
   deer, which is accurate (Sambar) and unwelcome.
+- **Bought bird models or the built ones.** The built ones (v21) read as
+  their species from a few metres; a sculpted, textured model with baked
+  animation would be finer close up, at a price and a licence to check.
 - **How a forest is chosen** once there is a second one: a chooser on the
   loader, a signpost in the world, or the host's slides (at most ten [40];
   `AGENTS.md` says slides boot before they are reached, so memory needs
