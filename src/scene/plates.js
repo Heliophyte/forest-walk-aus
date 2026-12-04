@@ -111,6 +111,22 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
         );
       thick[k] = d >= r ? r : Math.sqrt(Math.max(2 * r * d - d * d, 0));
     }
+  // Each row made as wide, at its widest, as the front plate is there: seen from the front the shape's outline is
+  // then the front plate's own (within bounds: the two plates never agree to the pixel)
+  if (front) {
+    const fit = new Float32Array(N).fill(1);
+    for (let j = 0; j < N; j++) {
+      let most = 0;
+      for (let i = 0; i < N; i++) most = Math.max(most, thick[i + j * N]);
+      if (most > cell && wide[j] > cell)
+        fit[j] = Math.min(Math.max(wide[j] / most, 0.6), 2.2);
+    }
+    for (let pass = 0; pass < 3; pass++)
+      for (let j = 1; j < N - 1; j++)
+        fit[j] = (fit[j - 1] + 2 * fit[j] + fit[j + 1]) / 4;
+    for (let j = 0; j < N; j++)
+      for (let i = 0; i < N; i++) thick[i + j * N] *= fit[j];
+  }
   // smoothed a little, so the grid does not show in the light
   for (let pass = 0; pass < 2; pass++) {
     const was = thick.slice();
@@ -180,15 +196,36 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
         else I.push(a, c, b, a, d, c);
       }
     }
+  // Each corner's normal from the faces that meet at it (not from the thickness's slope: along the bird's leading
+  // and trailing edges, where the two sides meet, the faces look forward or back, and must take those plates)
   const n = P.length / 7,
-    vb = new ArrayBuffer(n * 16),
+    Nn = new Float32Array(n * 3);
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t] * 7, I[t + 1] * 7, I[t + 2] * 7],
+      ux = P[b] - P[a],
+      uy = P[b + 1] - P[a + 1],
+      uz = P[b + 2] - P[a + 2],
+      vx = P[c] - P[a],
+      vy = P[c + 1] - P[a + 1],
+      vz = P[c + 2] - P[a + 2],
+      // (wound so that this points out of the shape: the side toward +x was wound facing it)
+      nx = uz * vy - uy * vz,
+      ny = ux * vz - uz * vx,
+      nz = uy * vx - ux * vy;
+    for (const k of [I[t], I[t + 1], I[t + 2]]) {
+      Nn[k * 3] += nx;
+      Nn[k * 3 + 1] += ny;
+      Nn[k * 3 + 2] += nz;
+    }
+  }
+  const vb = new ArrayBuffer(n * 16),
     f = new Float32Array(vb),
     s = new Int8Array(vb);
   for (let k = 0; k < n; k++) {
     const o = k * 7,
-      nx = P[o + 3],
-      ny = P[o + 4],
-      nz = P[o + 5],
+      nx = Nn[k * 3],
+      ny = Nn[k * 3 + 1],
+      nz = Nn[k * 3 + 2],
       l = Math.hypot(nx, ny, nz) || 1;
     f.set([P[o], P[o + 1], P[o + 2]], k * 4);
     s.set(
@@ -205,7 +242,7 @@ export function inflate({ alpha, w, h, front, grid = 96, neck, head }) {
 }
 
 // The plates laid back over the shape. p: a place on the bird in the plate's frame; n: the way its face looks
-// there; cells: how many cells in a row of the sheet, this bird's row, how many rows, and whether it has a top
+// there; v: the way from there to the eye; cells: how many cells in a row of the sheet, this bird's row, how many rows, and whether it has a top
 // plate; the cells in the order side, front, back, top. tP, sP: the sheet (colour, coverage in alpha) and its
 // sampler. Returns the colour and the coverage: seen from the side, the bird's outline is the photograph's
 export const PLATE_WGSL = /*wgsl*/ `
@@ -221,12 +258,16 @@ fn plateAt(k: i32, p: vec3f, cells: vec4f) -> vec4f {
   let uv = clamp(plateUV(k, p), vec2f(.004), vec2f(.996));
   return textureSampleLevel(tP, sP, vec2f((f32(k) + uv.x) / cells.x, (cells.y + uv.y) / cells.z), 0.);
 }
-fn plateC(p: vec3f, n: vec3f, cells: vec4f) -> vec4f {
+fn plateC(p: vec3f, n: vec3f, v: vec3f, cells: vec4f) -> vec4f {
   let side = plateAt(0, p, cells);
   // each plate by how squarely the face looks its way, the side plate the default wherever the others are blank
   let wf = pow(max(n.z, 0.), 3.); let wb = pow(max(-n.z, 0.), 3.); let wt = pow(max(n.y, 0.), 4.) * cells.w;
   let fr = plateAt(1, p, cells); let bk = plateAt(2, p, cells); let tp = plateAt(3, p, cells);
-  let ws = pow(abs(n.x), 2.) + .02;
+  // (rim: the paper-thin edge round the shape, in the plate's own plane. Seen from the side it takes the side
+  // plate alone, so that plate's soft outline is the bird's; seen from the front or behind (v: the way to the
+  // eye, in the plate's frame) it is the bird's leading or trailing edge, and closes the shape)
+  let rim = ss(.012, .003, abs(p.x)) * ss(.3, .7, abs(v.x));
+  let ws = pow(abs(n.x), 2.) + .02 + rim * 8.;
   var c = side.rgb * ws; var w = ws;
   c += fr.rgb * wf * fr.a; w += wf * fr.a;
   c += bk.rgb * wb * bk.a; w += wb * bk.a;

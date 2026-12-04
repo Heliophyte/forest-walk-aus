@@ -29,6 +29,7 @@ struct G { vp: mat4x4f, cam: vec4f, k: vec4f };
 @group(0) @binding(0) var<uniform> g: G;
 @group(0) @binding(1) var sP: sampler;
 @group(0) @binding(2) var tP: texture_2d<f32>;
+fn ss(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 ${PLATE_WGSL}
 struct VI { @location(0) p: vec3f, @location(1) n: vec4f };
 struct VO { @builtin(position) cp: vec4f, @location(0) op: vec3f, @location(1) bn: vec3f, @location(2) wn: vec3f };
@@ -40,7 +41,7 @@ struct VO { @builtin(position) cp: vec4f, @location(0) op: vec3f, @location(1) b
   return o;
 }
 @fragment fn fs(i: VO) -> @location(0) vec4f {
-  let c = plateC(i.op, normalize(i.bn), vec4f(${NC}., 0., 1., 1.));
+  let c = plateC(i.op, normalize(i.bn), normalize(g.cam.xyz - i.op), vec4f(${NC}., 0., 1., 1.));
   if (c.a < .5) { discard; }
   let n = normalize(i.wn);
   // (a plate is lit already: only a little more from above, so the shape reads as it turns)
